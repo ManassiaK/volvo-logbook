@@ -4,5 +4,5 @@
 // Raise VERSION by one with every release, and change the matching number in
 // the CACHE name at the top of sw.js. tests/sw.test.js fails if the two differ.
 
-export const VERSION = 5;
+export const VERSION = 6;
 export const RELEASED = '2026-12-04';

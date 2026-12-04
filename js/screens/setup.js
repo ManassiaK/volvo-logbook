@@ -31,7 +31,12 @@ export async function render(root) {
         !item.intervalMonths ? 'This item goes by mileage, so it needs the odometer.'
           : !item.intervalMiles ? 'This item goes by time, so it needs the date.'
           : 'Fill in what you know. One of the two is enough to start.'));
-    known.addEventListener('change', () => { details.hidden = !known.checked; });
+    // Ticking an item fills in today's date, since it was often just done.
+    // Change it if it was done earlier.
+    known.addEventListener('change', () => {
+      details.hidden = !known.checked;
+      if (known.checked && !date.value) date.value = toDateField(new Date());
+    });
 
     return {
       item, known, date, odo,
