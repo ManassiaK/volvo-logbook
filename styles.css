@@ -278,6 +278,8 @@ button.plain { background: transparent; color: var(--accent); font-weight: 400; 
 }
 .button-link.wide { display: flex; width: 100%; }
 .lead { margin: 0 0 12px; }
+.lead a { display: inline-block; padding: 10px 6px; margin: -10px -2px; }
+.table-view > summary { padding: 10px 0; }
 details > summary { cursor: pointer; }
 
 /* ---------- Due list ---------- */

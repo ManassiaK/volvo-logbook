@@ -78,7 +78,8 @@ export async function render(root, ctx) {
 
     const odo = parseNumber(odometer.value);
     hint.textContent =
-      !editing && last && Number.isFinite(odo) && odo <= last.odometer
+      !editing && last && Number.isFinite(odo) &&
+      (odo < last.odometer || (odo === last.odometer && gallons.value.trim() !== ''))
         ? `That is ${odo < last.odometer ? 'lower than' : 'the same as'} the last reading ` +
           `(${fmtMiles(last.odometer)}). Save anyway if it is right.`
         : '';
@@ -86,6 +87,16 @@ export async function render(root, ctx) {
   }
   for (const input of [odometer, gallons, total]) input.addEventListener('input', refresh);
   refresh();
+
+  // On keyboards with an Enter key, it moves to the next box. Only the last
+  // box saves. (Without this, Enter would try to save a half-filled form.)
+  const boxes = [odometer, gallons, total];
+  boxes.forEach((input, i) => input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || i === boxes.length - 1) return;
+    event.preventDefault();
+    boxes[i + 1].focus();
+  }));
+  total.setAttribute('enterkeyhint', 'done');
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -129,7 +140,7 @@ export async function render(root, ctx) {
     flash = {
       id: saved.id,
       text: mpg != null ? `${fmtMpg(mpg)} MPG, ${price}` : `Saved. ${price}`,
-      note: mpg != null ? '' : whyNoMpg(saved, fillups.length),
+      note: mpg != null ? '' : whyNoMpg(saved, fillups),
     };
     if (fromPhoto) {
       location.hash = '#fillup'; // back to the blank form, which shows the result line
@@ -219,9 +230,13 @@ export async function render(root, ctx) {
 }
 
 /** A short, honest reason for the missing MPG on a just-saved fill-up. */
-function whyNoMpg(saved, countBefore) {
+function whyNoMpg(saved, earlier) {
   if (saved.isPartial) return 'MPG will be worked out at your next full tank.';
   if (saved.missedPrevious) return 'No MPG for this tank, because a fill-up was missed.';
-  if (countBefore === 0) return 'MPG starts with your next full tank.';
-  return 'No MPG for this tank yet.';
+  if (earlier.length === 0) return 'MPG starts with your next full tank.';
+  const previous = lastReading(earlier);
+  if (previous && saved.odometer <= previous.odometer) {
+    return 'No MPG, because the odometer did not go up since the last fill-up. Tap Edit if that was a typo.';
+  }
+  return 'No MPG for this tank. An odometer reading may have been mistyped.';
 }

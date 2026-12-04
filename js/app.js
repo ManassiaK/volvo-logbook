@@ -114,7 +114,7 @@ function startCloudSync() {
     const { name, param } = currentRoute();
     const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
       input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
-    if (['due', 'summary', 'inbox'].includes(name) || (name === 'fillup' && !param && untouched)) showScreen();
+    if (['due', 'summary', 'inbox'].includes(name) || (name === 'fillup' && !param && untouched && !screenEl.querySelector('.flash'))) showScreen();
   }
   let timer = null;
   onChange(() => {

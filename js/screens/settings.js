@@ -37,6 +37,15 @@ export async function render(root, ctx) {
   // ----- odometer update -----
   const odometer = numberInput('odo-update', 'numeric', estimate ? estimate.last.odometer : '', { big: true });
   const odoProblem = el('div', { class: 'small problem', role: 'alert' });
+  // The same gentle warning the Fill-up form gives for a reading that went down.
+  const odoHint = el('div', { class: 'small hint', role: 'status' });
+  odometer.addEventListener('input', () => {
+    const value = parseNumber(odometer.value);
+    odoHint.textContent = estimate && Number.isFinite(value) && value < estimate.last.odometer
+      ? `That is lower than the last reading (${fmtMiles(estimate.last.odometer)}). Save anyway if it is right.`
+      : '';
+    odoProblem.textContent = '';
+  });
 
   async function saveReading(event) {
     event.preventDefault();
@@ -68,7 +77,7 @@ export async function render(root, ctx) {
       // A sync file leaves things out on purpose, so replacing everything with
       // one would lose data. It belongs under Receive, which merges.
       importArea.replaceChildren(el('p', { class: 'problem small', role: 'alert' },
-        'That is a sync file, not a full backup. Use "Receive" under Sync instead.'));
+        'That is a sync file, not a full backup. Use "Receive" under "Sync by hand" instead.'));
       return;
     }
     const c = backup.counts;
@@ -185,6 +194,7 @@ export async function render(root, ctx) {
           : 'No reading yet.',
         ' Even one update a month keeps the due dates sensible.'),
       field('Odometer', odometer, 'mi'),
+      odoHint,
       odoProblem,
       el('button', { type: 'submit', class: 'wide' }, 'Save reading')),
 
@@ -230,7 +240,9 @@ export async function render(root, ctx) {
     el('div', { class: 'card' },
       el('h2', {}, 'Backup'),
       el('p', { class: 'small muted' },
-        'Your data lives only in this browser on this device. ',
+        cloud.on
+          ? 'Automatic sync keeps a copy in your private GitHub file, without photos. A backup file has everything. '
+          : 'Your data lives only in this browser on this device. ',
         lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
       el('ul', { class: 'history' },
         action('Export everything', 'One backup file with all your data',
@@ -241,11 +253,7 @@ export async function render(root, ctx) {
       fileInput,
       importArea),
 
-    el('div', { class: 'card' },
-      el('h2', {}, 'Vehicle'),
-      el('div', {}, `${vehicle.year} ${vehicle.name}`)),
-
     // So you can tell whether this device has picked up the latest update.
-    el('p', { class: 'small muted version' }, `Version ${VERSION} · ${fmtDate(RELEASED + 'T12:00:00')}`)
+    el('p', { class: 'small muted version' }, `${vehicle.year} ${vehicle.name} · Version ${VERSION} · ${fmtDate(RELEASED + 'T12:00:00')}`)
   );
 }

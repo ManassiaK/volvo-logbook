@@ -80,6 +80,7 @@ export function confirmButton(label, onConfirm) {
       if (!armed) {
         armed = true;
         button.textContent = `Tap again to ${label.toLowerCase()}`;
+        setTimeout(() => { armed = false; button.textContent = label; }, 4000);
         return;
       }
       await onConfirm();

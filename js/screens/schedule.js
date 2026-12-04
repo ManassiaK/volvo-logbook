@@ -53,7 +53,11 @@ function renderForm(root, item) {
   const details = el('div', { hidden: !known.checked },
     field('Date it was last done', doneDate),
     field('Odometer then', doneOdo, 'mi'));
-  known.addEventListener('change', () => { details.hidden = !known.checked; });
+  // As in setup: ticking fills in today's date. Change it if it was done earlier.
+  known.addEventListener('change', () => {
+    details.hidden = !known.checked;
+    if (known.checked && !doneDate.value) doneDate.value = toDateField(new Date());
+  });
   const problem = el('div', { class: 'problem small', role: 'alert' });
 
   async function onSubmit(event) {
@@ -73,6 +77,11 @@ function renderForm(root, item) {
 
     const when = fromDateField(doneDate.value, item?.lastDoneDate);
     const odo = parseNumber(doneOdo.value);
+    if (known.checked && everyMiles > 0 && !(everyMonths > 0) && !(odo > 0)) {
+      problem.textContent = 'This item goes by mileage. Enter the odometer from when it was done, or untick the box.';
+      doneOdo.focus();
+      return;
+    }
     const hasHistory = known.checked && (when || odo > 0);
     await save('scheduleItems', {
       // A new item goes to the end of the list.

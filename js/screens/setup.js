@@ -56,6 +56,14 @@ export async function render(root) {
       odometer.focus();
       return;
     }
+    // An item that goes by mileage alone cannot be worked out from a date.
+    const lacking = blocks.find(({ item, known, odo }) =>
+      known.checked && item.intervalMiles && !item.intervalMonths && !(parseNumber(odo.value) > 0));
+    if (lacking) {
+      problem.textContent = `${lacking.item.name} goes by mileage. Enter the odometer from when it was done, or untick it.`;
+      lacking.odo.focus();
+      return;
+    }
     // Only store a reading if it is new information.
     if (reading > 0 && (!last || reading !== last.odometer)) {
       await save('odometerReadings', { date: new Date().toISOString(), odometer: reading });
