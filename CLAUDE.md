@@ -27,21 +27,14 @@ In Claude Code, start the server with the `volvo-logbook` entry in `.claude/laun
 
 ## Releasing
 
-`main` is the live app: GitHub Pages serves it, so anything merged there reaches the owner's devices. Nothing is pushed to `main` directly. Every change goes through a pull request:
+Pushing to `main` is the release: GitHub Pages serves the live app from it. The owner has asked for changes to be committed and pushed straight to `main`, with no pull requests. GitHub then runs the tests (`.github/workflows/test.yml`); check the run passed after pushing. Bugs and ideas can be tracked as GitHub issues on the repo.
 
-1. Start a branch from an up-to-date `main` (`git switch -c short-name`).
-2. Make the change, with the release steps below.
-3. Push the branch and open a pull request. GitHub runs the tests on it (`.github/workflows/test.yml`).
-4. The owner reviews and merges it. Merging is the release.
-
-Bugs and ideas are tracked as GitHub issues on the repo. Mention the issue in the pull request ("Fixes owner/repo#12" style) so it closes on merge.
-
-Release steps, for every change that ships:
+For every change that ships:
 
 1. Raise `VERSION` (and `RELEASED`) in `js/version.js`.
 2. Raise `CACHE` in `sw.js` to the same number. A test fails if they differ.
 3. Add any new file to `FILES` in `sw.js`. A test fails if one is missing.
-4. `npm test`, commit, push the branch.
+4. `npm test`, commit, `git push origin main`.
 
 Installed copies answer from saved files first and refresh in the background, so an update is saved on the first open after a release and runs from the next load. When the new service worker takes over, `app.js` shows a "New version ready. Tap to reload." bar. Settings shows the version number so the owner can check. On localhost the service worker is network-first, so edits show on refresh.
 
