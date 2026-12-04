@@ -5,24 +5,30 @@
 // "hashchange" event, and we draw the matching screen. Because it is a real
 // address change, the phone's back button works for free.
 
-import { ensureVehicle } from './db.js';
+import { ensureVehicle, getSetting } from './db.js';
+import { seedSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
 import * as summary from './screens/summary.js';
 import * as settings from './screens/settings.js';
+import * as setup from './screens/setup.js';
+import * as schedule from './screens/schedule.js';
+import * as service from './screens/service.js';
 
-// Every screen file exports a `title` and a `render(element)` function.
-const SCREENS = { fillup, due, summary, settings };
+// Every screen file exports a `title` and a `render(element, ctx)` function.
+// The first four have a tab. The rest are reached from inside another screen
+// and export `tab` to say which tab should stay highlighted.
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
 const titleEl = document.getElementById('screen-title');
 
 // Splits an address like "#fillup/abc123" into the screen name ("fillup")
-// and an optional extra part ("abc123", here the id of the entry to edit).
+// and whatever follows ("abc123", here the id of the entry to edit).
 function currentRoute() {
-  const [name, param = ''] = location.hash.slice(1).split('/');
-  return SCREENS[name] ? { name, param } : { name: HOME, param: '' };
+  const [name, ...rest] = location.hash.slice(1).split('/');
+  return SCREENS[name] ? { name, param: rest.join('/') } : { name: HOME, param: '' };
 }
 
 function setTitle(text) {
@@ -40,7 +46,7 @@ async function showScreen() {
 
   // Highlight the active tab (and tell screen readers which one it is).
   for (const link of document.querySelectorAll('.tab-bar a')) {
-    if (link.dataset.tab === name) link.setAttribute('aria-current', 'page');
+    if (link.dataset.tab === (screen.tab || name)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 
@@ -75,6 +81,7 @@ function showError(message) {
 async function start() {
   try {
     await ensureVehicle();
+    await seedSchedule();
   } catch (err) {
     console.error(err);
     showError(
@@ -82,6 +89,10 @@ async function start() {
       'Private browsing windows often block it.'
     );
     return;
+  }
+  // First time here? Open the short setup screen instead of the fill-up form.
+  if (!location.hash && !(await getSetting('setupDone', false))) {
+    history.replaceState(null, '', '#setup');
   }
   window.addEventListener('hashchange', showScreen);
   await showScreen();

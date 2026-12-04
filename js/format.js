@@ -29,3 +29,53 @@ export function toDateTimeField(date) {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
+
+/** A date in the shape a date field wants: "2026-12-03", local time. */
+export function toDateField(date) {
+  return date ? toDateTimeField(date).slice(0, 10) : '';
+}
+
+/**
+ * Reads a date field back into a stored date, or null if it is empty.
+ * Midday is used so the day cannot slip to the one before or after when
+ * the clocks change or the phone travels across a time zone.
+ */
+export function fromDateField(text) {
+  if (!text) return null;
+  const d = new Date(`${text}T12:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** "every 7,500 mi or 12 months" */
+export function fmtInterval(item) {
+  const parts = [];
+  if (item.intervalMiles) parts.push(`${fmtMiles(item.intervalMiles)} mi`);
+  if (item.intervalMonths) parts.push(`${item.intervalMonths} months`);
+  return parts.length ? `every ${parts.join(' or ')}` : 'no interval set';
+}
+
+export const STATUS_LABEL = {
+  overdue: 'Overdue',
+  unknown: 'Unknown',
+  soon: 'Coming up',
+  fine: 'Fine',
+};
+
+/**
+ * One line saying what is left on a maintenance item, from the result of
+ * calc.js dueStatus(): "in about 1,200 mi, around Mar 14, 2027".
+ */
+export function fmtDue(due) {
+  if (due.status === 'unknown') return 'No record. Assume due.';
+  const round10 = (n) => Math.round(n / 10) * 10;
+  const parts = [];
+
+  if (due.status === 'overdue') {
+    if (due.milesLeft != null && due.milesLeft < 0) parts.push(`${fmtMiles(round10(-due.milesLeft))} mi over`);
+    if (due.timeDaysLeft != null && due.timeDaysLeft < 0) parts.push(`was due ${fmtDate(due.timeDate)}`);
+    return parts.join(', ');
+  }
+  if (due.milesLeft != null) parts.push(`in about ${fmtMiles(round10(due.milesLeft))} mi`);
+  if (due.dueDate) parts.push(`around ${fmtDate(due.dueDate)}`);
+  return parts.join(', ');
+}

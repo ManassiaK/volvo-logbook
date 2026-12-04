@@ -107,3 +107,155 @@ export function averageMpg(segments) {
   }
   return gallons > 0 ? miles / gallons : null;
 }
+
+// =====================================================================
+// Odometer estimate
+// =====================================================================
+
+const DAY = 24 * 60 * 60 * 1000; // one day in milliseconds
+
+/** Used until there is enough history to work out a real daily mileage. */
+export const DEFAULT_DAILY_MILES = 30;
+
+/**
+ * Gathers odometer values from any mix of records (fill-ups, services,
+ * manual readings) into one list in date order. Records with no usable
+ * odometer or date are dropped.
+ */
+export function collectReadings(...lists) {
+  return sortByDate(
+    lists.flat().filter((r) => Number.isFinite(r.odometer) && !Number.isNaN(Date.parse(r.date)))
+  );
+}
+
+/**
+ * Typical miles driven per day, from recent readings.
+ *
+ * Looks at the readings from the 90 days before the latest one: miles covered
+ * divided by days between them. If those span less than a week (too short to
+ * mean anything; one road trip would look like a habit), it reaches back one
+ * reading further. With too little history it falls back to 30 a day.
+ */
+export function dailyRate(readings) {
+  const sorted = collectReadings(readings);
+  if (sorted.length < 2) return DEFAULT_DAILY_MILES;
+
+  const last = sorted[sorted.length - 1];
+  const lastTime = Date.parse(last.date);
+  let startIndex = sorted.findIndex((r) => lastTime - Date.parse(r.date) <= 90 * DAY);
+  if (lastTime - Date.parse(sorted[startIndex].date) < 7 * DAY && startIndex > 0) startIndex -= 1;
+
+  const start = sorted[startIndex];
+  const days = (lastTime - Date.parse(start.date)) / DAY;
+  if (days < 7) return DEFAULT_DAILY_MILES;
+  return Math.max(0, (last.odometer - start.odometer) / days);
+}
+
+/**
+ * Where the odometer probably is right now: the last reading plus the usual
+ * daily mileage for each day since. Returns null with no readings at all.
+ */
+export function estimateOdometer(readings, now) {
+  const sorted = collectReadings(readings);
+  if (sorted.length === 0) return null;
+  const last = sorted[sorted.length - 1];
+  const rate = dailyRate(sorted);
+  const daysSince = Math.max(0, (+now - Date.parse(last.date)) / DAY);
+  return { odometer: last.odometer + rate * daysSince, dailyRate: rate, last };
+}
+
+// =====================================================================
+// Maintenance due status
+// =====================================================================
+
+export const SOON_MILES = 500;
+export const SOON_DAYS = 30;
+
+/** The same day of the month, `months` later. 31 Jan + 1 month gives 28 Feb. */
+export function addMonths(date, months) {
+  const d = new Date(date);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, daysInMonth));
+  return d;
+}
+
+/**
+ * Works out how urgent one schedule item is.
+ *
+ *   item:  a schedule item (intervalMiles, intervalMonths, lastDoneDate,
+ *          lastDoneOdometer, historyUnknown)
+ *   car:   { odometer, dailyRate, now } - the current odometer estimate
+ *
+ * Returns:
+ *   status        'unknown' | 'overdue' | 'soon' | 'fine'
+ *   milesLeft     miles until due (negative when over), or null
+ *   dueOdometer   the odometer value it falls due at, or null
+ *   timeDate      the calendar due date from the months interval, or null
+ *   timeDaysLeft  days until timeDate (negative when past), or null
+ *   dueDate       best guess at the actual day it falls due: the earlier of
+ *                 timeDate and the day the mileage will run out, or null
+ *
+ * An item is 'unknown' when its history is unknown, or when what is known
+ * is not enough to work out either a mileage or a date.
+ */
+export function dueStatus(item, { odometer, dailyRate: rate, now }) {
+  const result = {
+    status: 'unknown', milesLeft: null, dueOdometer: null,
+    timeDate: null, timeDaysLeft: null, dueDate: null,
+  };
+  if (item.historyUnknown) return result;
+
+  const nowTime = +now;
+  let milesDate = null; // the day the mileage is expected to run out
+
+  if (item.intervalMiles && Number.isFinite(item.lastDoneOdometer)) {
+    result.dueOdometer = item.lastDoneOdometer + item.intervalMiles;
+    if (Number.isFinite(odometer)) {
+      result.milesLeft = result.dueOdometer - odometer;
+      if (result.milesLeft <= 0) milesDate = nowTime;
+      else if (rate > 0) milesDate = nowTime + (result.milesLeft / rate) * DAY;
+    }
+  }
+
+  if (item.intervalMonths && item.lastDoneDate && !Number.isNaN(Date.parse(item.lastDoneDate))) {
+    result.timeDate = addMonths(item.lastDoneDate, item.intervalMonths);
+    result.timeDaysLeft = (+result.timeDate - nowTime) / DAY;
+  }
+
+  if (result.milesLeft == null && result.timeDate == null) return result; // still unknown
+
+  const candidates = [milesDate, result.timeDate && +result.timeDate].filter((t) => t != null);
+  if (candidates.length) result.dueDate = new Date(Math.min(...candidates));
+
+  const { milesLeft, timeDaysLeft } = result;
+  if ((milesLeft != null && milesLeft < 0) || (timeDaysLeft != null && timeDaysLeft < 0)) {
+    result.status = 'overdue';
+  } else if (
+    (milesLeft != null && milesLeft <= SOON_MILES) ||
+    (timeDaysLeft != null && timeDaysLeft <= SOON_DAYS)
+  ) {
+    result.status = 'soon';
+  } else {
+    result.status = 'fine';
+  }
+  return result;
+}
+
+/**
+ * Sorts rows of { item, due } by urgency: overdue first, then unknown
+ * ("assume due"), then coming up, then fine. Within a group, the soonest
+ * due date comes first; ties keep the schedule's own order.
+ */
+export function sortDue(rows) {
+  const rank = { overdue: 0, unknown: 1, soon: 2, fine: 3 };
+  const time = (row) => (row.due.dueDate ? +row.due.dueDate : Infinity);
+  return [...rows].sort(
+    (a, b) =>
+      rank[a.due.status] - rank[b.due.status] ||
+      (time(a) === time(b) ? 0 : time(a) - time(b)) ||
+      (a.item.sortOrder ?? 0) - (b.item.sortOrder ?? 0)
+  );
+}

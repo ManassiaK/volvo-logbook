@@ -1,4 +1,5 @@
-// ui.js: one small helper for building page elements from JavaScript.
+// ui.js: small helpers for building page elements from JavaScript, shared by
+// all the screens.
 //
 //   el('p', { class: 'muted' }, 'Hello')
 //
@@ -16,4 +17,57 @@ export function el(tag, attrs = {}, ...children) {
   }
   node.append(...children.flat().filter((c) => c != null && c !== false));
   return node;
+}
+
+// A text box that brings up the phone's number keypad. (type="text" with an
+// inputmode behaves better than type="number", which fights commas and has
+// tiny up/down arrows.) inputmode is 'numeric' for whole numbers or 'decimal'.
+export function numberInput(id, inputmode, value = '', { big = false } = {}) {
+  return el('input', {
+    type: 'text', id, inputmode, value: value ?? '',
+    autocomplete: 'off', enterkeyhint: 'next', class: big ? 'big-input' : null,
+  });
+}
+
+export function textInput(id, value = '') {
+  return el('input', { type: 'text', id, value: value ?? '', autocomplete: 'off' });
+}
+
+export function dateInput(id, value = '') {
+  return el('input', { type: 'date', id, value: value ?? '' });
+}
+
+/** A drop-down. `options` is a list of [value, label] pairs. */
+export function selectInput(id, options, current) {
+  return el('select', { id },
+    options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
+}
+
+/** A label above an input, with an optional unit ("mi", "$") beside it. */
+export function field(labelText, input, unit) {
+  return el('div', { class: 'field' },
+    el('label', { for: input.id }, labelText),
+    el('div', { class: 'field-row' }, input, unit && el('span', { class: 'unit muted' }, unit)));
+}
+
+/** A labelled checkbox on one line. */
+export function checkRow(checkbox, labelText) {
+  return el('label', { class: 'check' }, checkbox, labelText);
+}
+
+// A button that needs two taps, so a slip of the thumb is harmless.
+export function confirmButton(label, onConfirm) {
+  let armed = false;
+  const button = el('button', {
+    type: 'button', class: 'danger',
+    onclick: async () => {
+      if (!armed) {
+        armed = true;
+        button.textContent = `Tap again to ${label.toLowerCase()}`;
+        return;
+      }
+      await onConfirm();
+    },
+  }, label);
+  return button;
 }

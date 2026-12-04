@@ -144,3 +144,195 @@ test('averageMpg is total miles over total gallons, skipping invalid segments', 
 test('averageMpg is null with nothing to average', () => {
   assert.equal(averageMpg([]), null);
 });
+
+// =====================================================================
+// Odometer estimate
+// =====================================================================
+
+import {
+  DEFAULT_DAILY_MILES,
+  collectReadings,
+  dailyRate,
+  estimateOdometer,
+  addMonths,
+  dueStatus,
+  sortDue,
+} from '../js/calc.js';
+
+const DAY = 24 * 60 * 60 * 1000;
+const day = (n) => new Date(Date.UTC(2026, 0, n)); // day 1 = 1 Jan 2026
+const reading = (n, odometer) => ({ date: day(n).toISOString(), odometer });
+
+test('collectReadings merges lists, sorts them and drops records without an odometer', () => {
+  const out = collectReadings([reading(10, 500)], [reading(1, 100), { date: day(5).toISOString(), odometer: null }]);
+  assert.deepEqual(out.map((r) => r.odometer), [100, 500]);
+});
+
+test('dailyRate falls back to 30 a day with fewer than two readings', () => {
+  assert.equal(dailyRate([]), DEFAULT_DAILY_MILES);
+  assert.equal(dailyRate([reading(1, 1000)]), DEFAULT_DAILY_MILES);
+});
+
+test('dailyRate is miles over days between readings', () => {
+  assert.equal(dailyRate([reading(1, 1000), reading(11, 1400)]), 40);
+});
+
+test('dailyRate only uses the 90 days before the latest reading', () => {
+  // A long trip a year ago should not count. Recent: 600 miles in 30 days.
+  const readings = [reading(-400, 1000), reading(-390, 9000), reading(1, 10000), reading(31, 10600)];
+  assert.equal(dailyRate(readings), 20);
+});
+
+test('dailyRate reaches back one reading when recent ones span under a week', () => {
+  // Only two recent readings 2 days apart, plus one from 200 days earlier.
+  const readings = [reading(-199, 4000), reading(1, 10000), reading(3, 10400)];
+  assert.equal(dailyRate(readings), (10400 - 4000) / 202);
+});
+
+test('dailyRate will not judge from less than a week of history', () => {
+  assert.equal(dailyRate([reading(1, 1000), reading(3, 1600)]), DEFAULT_DAILY_MILES);
+});
+
+test('dailyRate never goes negative', () => {
+  assert.equal(dailyRate([reading(1, 2000), reading(11, 1000)]), 0);
+});
+
+test('estimateOdometer is null with no readings', () => {
+  assert.equal(estimateOdometer([], day(1)), null);
+});
+
+test('estimateOdometer adds the daily rate for each day since the last reading', () => {
+  const est = estimateOdometer([reading(1, 1000), reading(11, 1400)], day(16));
+  assert.equal(est.dailyRate, 40);
+  assert.equal(est.odometer, 1600); // 1400 + 5 days x 40
+  assert.equal(est.last.odometer, 1400);
+});
+
+test('estimateOdometer with one reading uses 30 miles a day', () => {
+  assert.equal(estimateOdometer([reading(1, 1000)], day(11)).odometer, 1300);
+});
+
+test('a month of silence still gives a sensible estimate', () => {
+  // Monthly odometer updates only: 900 miles in 30 days, then nothing for 30 more.
+  const est = estimateOdometer([reading(1, 50000), reading(31, 50900)], day(61));
+  assert.equal(est.odometer, 51800);
+});
+
+// =====================================================================
+// Due status
+// =====================================================================
+
+test('addMonths keeps the day of the month and clamps at month end', () => {
+  const a = addMonths(new Date(2026, 0, 15, 12), 12);
+  assert.deepEqual([a.getFullYear(), a.getMonth(), a.getDate()], [2027, 0, 15]);
+  const b = addMonths(new Date(2026, 0, 31, 12), 1);
+  assert.deepEqual([b.getFullYear(), b.getMonth(), b.getDate()], [2026, 1, 28]);
+});
+
+const NOW = new Date(2026, 5, 15, 12); // 15 June 2026, local time
+const daysAgo = (n) => new Date(+NOW - n * DAY).toISOString();
+const car = { odometer: 100000, dailyRate: 40, now: NOW };
+
+function sched(extra) {
+  return {
+    intervalMiles: null, intervalMonths: null,
+    lastDoneDate: null, lastDoneOdometer: null,
+    historyUnknown: false, ...extra,
+  };
+}
+
+test('unknown history is unknown, whatever else is set', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 99000, historyUnknown: true }), car);
+  assert.equal(due.status, 'unknown');
+  assert.equal(due.milesLeft, null);
+});
+
+test('fine: plenty of miles and time left', () => {
+  const due = dueStatus(
+    sched({ intervalMiles: 7500, intervalMonths: 12, lastDoneOdometer: 98000, lastDoneDate: daysAgo(60) }), car);
+  assert.equal(due.status, 'fine');
+  assert.equal(due.milesLeft, 5500);
+  assert.equal(due.dueOdometer, 105500);
+});
+
+test('estimated due date by mileage is today plus miles left over daily rate', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 98000 }), car);
+  // 5,500 miles at 40 a day = 137.5 days
+  assert.equal(+due.dueDate, +NOW + 137.5 * DAY);
+});
+
+test('coming up: within 500 miles', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 92900 }), car);
+  assert.equal(due.milesLeft, 400);
+  assert.equal(due.status, 'soon');
+});
+
+test('coming up: within 30 days by the calendar', () => {
+  const lastDone = addMonths(new Date(+NOW + 20 * DAY), -12).toISOString(); // due in 20 days
+  const due = dueStatus(sched({ intervalMonths: 12, lastDoneDate: lastDone }), car);
+  assert.equal(due.status, 'soon');
+  assert.equal(Math.round(due.timeDaysLeft), 20);
+});
+
+test('overdue by miles', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 92000 }), car);
+  assert.equal(due.milesLeft, -500);
+  assert.equal(due.status, 'overdue');
+  assert.equal(+due.dueDate, +NOW);
+});
+
+test('overdue by date even with miles to spare', () => {
+  const due = dueStatus(
+    sched({ intervalMiles: 7500, intervalMonths: 12, lastDoneOdometer: 99000, lastDoneDate: daysAgo(400) }), car);
+  assert.equal(due.status, 'overdue');
+  assert.equal(due.milesLeft, 6500);
+});
+
+test('whichever comes first sets the due date', () => {
+  // Miles run out in 25 days (1,000 mi at 40/day); the calendar says ~5 months.
+  const lastDone = addMonths(new Date(+NOW + 150 * DAY), -12).toISOString();
+  const due = dueStatus(
+    sched({ intervalMiles: 7500, intervalMonths: 12, lastDoneOdometer: 93500, lastDoneDate: lastDone }), car);
+  assert.equal(+due.dueDate, +NOW + 25 * DAY);
+  assert.equal(due.status, 'fine'); // more than 500 miles and more than 30 calendar days
+});
+
+test('an item with only a months interval works without any odometer', () => {
+  const due = dueStatus(sched({ intervalMonths: 12, lastDoneDate: daysAgo(30) }),
+    { odometer: null, dailyRate: 30, now: NOW });
+  assert.equal(due.status, 'fine');
+  assert.equal(due.milesLeft, null);
+});
+
+test('not enough to go on is unknown, not a guess', () => {
+  // Miles-only item where only the date is known.
+  assert.equal(dueStatus(sched({ intervalMiles: 7500, lastDoneDate: daysAgo(30) }), car).status, 'unknown');
+  // Miles-only item but the car has no odometer reading at all.
+  assert.equal(
+    dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 99000 }), { odometer: null, dailyRate: 30, now: NOW }).status,
+    'unknown');
+});
+
+test('a parked car (zero daily rate) gives miles left but no mileage date', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 98000 }), { ...car, dailyRate: 0 });
+  assert.equal(due.milesLeft, 5500);
+  assert.equal(due.dueDate, null);
+  assert.equal(due.status, 'fine');
+});
+
+test('sortDue puts overdue first, then unknown, then coming up, then fine', () => {
+  const row = (name, status, daysAway, sortOrder = 0) => ({
+    item: { name, sortOrder },
+    due: { status, dueDate: daysAway == null ? null : new Date(+NOW + daysAway * DAY) },
+  });
+  const sorted = sortDue([
+    row('fine-later', 'fine', 300),
+    row('soon', 'soon', 10),
+    row('unknown-b', 'unknown', null, 2),
+    row('fine-sooner', 'fine', 100),
+    row('overdue', 'overdue', 0),
+    row('unknown-a', 'unknown', null, 1),
+  ]);
+  assert.deepEqual(sorted.map((r) => r.item.name),
+    ['overdue', 'unknown-a', 'unknown-b', 'soon', 'fine-sooner', 'fine-later']);
+});

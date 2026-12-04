@@ -1,0 +1,99 @@
+// First-run setup: one short screen, shown the first time the app opens.
+// Enter the odometer, then tick any maintenance item whose last service you
+// can actually confirm. Everything left unticked stays "unknown", and the
+// whole screen can be skipped.
+
+import { el, numberInput, dateInput, field, checkRow } from '../ui.js';
+import { getAll, save, setSetting } from '../db.js';
+import { lastReading } from '../calc.js';
+import { loadReadings } from '../maintenance.js';
+import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
+
+export const title = 'Setup';
+export const tab = 'settings';
+
+export async function render(root) {
+  const items = (await getAll('scheduleItems')).sort((a, b) => a.sortOrder - b.sortOrder);
+  const last = lastReading(await loadReadings());
+
+  const odometer = numberInput('setup-odometer', 'numeric', last ? last.odometer : '', { big: true });
+  const problem = el('div', { class: 'problem small', role: 'alert' });
+
+  // One block per schedule item: a tick box that reveals date and odometer fields.
+  const blocks = items.map((item) => {
+    const known = el('input', { type: 'checkbox', checked: !item.historyUnknown });
+    const date = dateInput(`date-${item.id}`, toDateField(item.lastDoneDate));
+    const odo = numberInput(`odo-${item.id}`, 'numeric', item.lastDoneOdometer ?? '');
+    const details = el('div', { class: 'setup-details', hidden: item.historyUnknown },
+      field('Date it was last done', date),
+      field('Odometer then', odo, 'mi'),
+      el('p', { class: 'small muted' }, 'Fill in what you know. One of the two is enough to start.'));
+    known.addEventListener('change', () => { details.hidden = !known.checked; });
+
+    return {
+      item, known, date, odo,
+      node: el('div', { class: 'setup-item' },
+        checkRow(known, el('span', {},
+          el('strong', {}, item.name),
+          el('span', { class: 'small muted' }, ` ${fmtInterval(item)}${item.enabled ? '' : ' (off)'}`))),
+        details),
+    };
+  });
+
+  async function finish(event) {
+    event.preventDefault();
+    const reading = parseNumber(odometer.value);
+    if (odometer.value.trim() && !(reading > 0)) {
+      problem.textContent = 'That odometer reading does not look right.';
+      odometer.focus();
+      return;
+    }
+    // Only store a reading if it is new information.
+    if (reading > 0 && (!last || reading !== last.odometer)) {
+      await save('odometerReadings', { date: new Date().toISOString(), odometer: reading });
+    }
+
+    for (const { item, known, date, odo } of blocks) {
+      const doneDate = fromDateField(date.value);
+      const doneOdo = parseNumber(odo.value);
+      const hasInfo = known.checked && (doneDate || doneOdo > 0);
+      const next = hasInfo
+        ? { historyUnknown: false, lastDoneDate: doneDate, lastDoneOdometer: doneOdo > 0 ? doneOdo : null }
+        : { historyUnknown: true, lastDoneDate: null, lastDoneOdometer: null };
+      const changed =
+        next.historyUnknown !== item.historyUnknown ||
+        next.lastDoneDate !== item.lastDoneDate ||
+        next.lastDoneOdometer !== item.lastDoneOdometer;
+      if (changed) await save('scheduleItems', { ...item, ...next });
+    }
+
+    await setSetting('setupDone', true);
+    location.hash = '#due';
+  }
+
+  async function skip() {
+    await setSetting('setupDone', true);
+    location.hash = '#fillup';
+  }
+
+  root.append(
+    el('form', { onsubmit: finish, novalidate: true },
+      el('div', { class: 'card' },
+        el('h2', {}, 'Where is the odometer now?'),
+        field('Odometer', odometer, 'mi')),
+      el('div', { class: 'card' },
+        el('h2', {}, 'What do you know has been done?'),
+        el('p', { class: 'small muted' },
+          'Tick only the items you can confirm, and say when. Anything unticked stays ' +
+          '"unknown" and is treated as due until you log it.'),
+        el('p', { class: 'small muted' },
+          'The intervals are starting values. Check them against the owner\'s manual or a ' +
+          'Volvo specialist; you can change them any time in Settings.'),
+        blocks.map((b) => b.node)),
+      problem,
+      el('button', { type: 'submit', class: 'wide' }, 'Save and finish'),
+      el('div', { class: 'button-row' },
+        el('button', { type: 'button', class: 'plain', onclick: skip }, 'Skip for now'))
+    )
+  );
+}

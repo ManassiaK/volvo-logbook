@@ -6,7 +6,7 @@
 //
 // The form is three numbers and one tap. Everything else has a default.
 
-import { el } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { pricePerGallon, lastReading, mpgByFillup } from '../calc.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
@@ -36,9 +36,9 @@ export async function render(root, ctx) {
 
   // ----- the fields -----
   const odometer = numberInput('odometer', 'numeric',
-    editing ? String(editing.odometer) : last ? String(last.odometer) : '');
-  const gallons = numberInput('gallons', 'decimal', editing ? String(editing.gallons) : '');
-  const total = numberInput('total', 'decimal', editing ? editing.totalCost.toFixed(2) : '');
+    editing ? String(editing.odometer) : last ? String(last.odometer) : '', { big: true });
+  const gallons = numberInput('gallons', 'decimal', editing ? String(editing.gallons) : '', { big: true });
+  const total = numberInput('total', 'decimal', editing ? editing.totalCost.toFixed(2) : '', { big: true });
   const when = el('input', {
     type: 'datetime-local', id: 'when',
     value: toDateTimeField(editing ? editing.date : new Date()),
@@ -126,20 +126,23 @@ export async function render(root, ctx) {
 
   root.append(
     el('form', { class: 'card', onsubmit: onSubmit, novalidate: true },
-      field('Odometer', 'odometer', odometer, 'mi'),
-      field('Gallons', 'gallons', gallons, 'gal'),
-      field('Total paid', 'total', total, '$'),
+      field('Odometer', odometer, 'mi'),
+      field('Gallons', gallons, 'gal'),
+      field('Total paid', total, '$'),
       priceLine,
       hint,
       el('div', { class: 'minor-field' },
         el('label', { for: 'when' }, 'When'), when),
-      el('label', { class: 'check' }, partial, 'Didn\'t fill to full'),
-      el('label', { class: 'check' }, missed, 'Missed a fill-up before this one'),
+      checkRow(partial, 'Didn\'t fill to full'),
+      checkRow(missed, 'Missed a fill-up before this one'),
       problem,
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       editing && el('div', { class: 'button-row' },
         el('a', { href: '#summary', class: 'button-link' }, 'Cancel'),
-        deleteButton(editing.id))
+        confirmButton('Delete', async () => {
+          await remove('fillups', editing.id);
+          location.hash = '#summary';
+        }))
     )
   );
 
@@ -159,38 +162,4 @@ function whyNoMpg(saved, countBefore) {
   if (saved.missedPrevious) return 'No MPG for this tank, because a fill-up was missed.';
   if (countBefore === 0) return 'MPG starts with your next full tank.';
   return 'No MPG for this tank yet.';
-}
-
-// A text box that brings up the phone's number keypad. (type="text" with an
-// inputmode behaves better than type="number", which fights commas and has
-// tiny up/down arrows.)
-function numberInput(id, inputmode, value) {
-  return el('input', {
-    type: 'text', id, inputmode, value,
-    autocomplete: 'off', enterkeyhint: 'next', class: 'big-input',
-  });
-}
-
-function field(labelText, id, input, unit) {
-  return el('div', { class: 'field' },
-    el('label', { for: id }, labelText),
-    el('div', { class: 'field-row' }, input, el('span', { class: 'unit muted' }, unit)));
-}
-
-// Deleting takes two taps on the same button, so a slip of the thumb is harmless.
-function deleteButton(id) {
-  let armed = false;
-  const button = el('button', {
-    type: 'button', class: 'danger',
-    onclick: async () => {
-      if (!armed) {
-        armed = true;
-        button.textContent = 'Tap again to delete';
-        return;
-      }
-      await remove('fillups', id);
-      location.hash = '#summary';
-    },
-  }, 'Delete');
-  return button;
 }
