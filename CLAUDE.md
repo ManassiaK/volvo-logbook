@@ -1,0 +1,89 @@
+# Working on Volvo Logbook
+
+A personal phone-first web app (PWA) for one car: fuel, maintenance, cost per mile, reminders. What the app does and the rules it follows are in [VOLVO_LOGBOOK_HANDOFF.md](VOLVO_LOGBOOK_HANDOFF.md). This file is how to change it safely.
+
+- Live: https://manassiak.github.io/volvo-logbook/ (GitHub Pages, served from `main`)
+- Repo: `ManassiaK/volvo-logbook` (public, so nothing private goes in any file)
+
+## The owner
+
+Still learning HTML, CSS and JS. Explain what you built and why in plain terms. Keep code readable over clever: every file opens with a comment saying what it is for, and that habit should continue.
+
+## Commands
+
+```
+npm start     dev server at http://localhost:8000 (tools/serve.js)
+npm test      node --test, must pass before every commit
+```
+
+In Claude Code, start the server with the `volvo-logbook` entry in `.claude/launch.json`, not by hand.
+
+## Hard constraints
+
+- Plain HTML, CSS and JS modules. No framework, no build step, no dependencies.
+- Logging a fill-up takes about ten seconds. A missed entry must never produce a wrong number, only a blank one.
+- All data stays on the device. The only network call the app makes is automatic sync to the owner's own private gist, and only if they turned it on.
+- The GitHub access token is typed into the app by the owner. Never ask for it, log it, or write it into a gist, sync file or backup.
+
+## Releasing
+
+Pushing to `main` is the release. For every change that ships:
+
+1. Raise `VERSION` (and `RELEASED`) in `js/version.js`.
+2. Raise `CACHE` in `sw.js` to the same number. A test fails if they differ.
+3. Add any new file to `FILES` in `sw.js`. A test fails if one is missing.
+4. `npm test`, commit, `git push origin main`.
+
+Installed copies answer from saved files first and refresh in the background, so an update shows on the **second** open. Settings shows the version number so the owner can check. On localhost the service worker is network-first, so edits show on refresh.
+
+Commits use the GitHub noreply address already set in this repo's git config. Do not change it.
+
+## Where things are
+
+```
+index.html, styles.css     the page shell and all styling
+sw.js                      offline file cache
+js/app.js                  startup, hash routing, automatic sync triggers
+js/db.js                   the only file that touches IndexedDB
+js/calc.js                 all maths (pure, tested)
+js/sync.js                 merge rules (pure, tested)
+js/exportformat.js         backup/sync file format and CSV (pure, tested)
+js/ics.js                  calendar files (pure, tested)
+js/charts.js               SVG charts for Summary
+js/backup.js               export, import, Send/Receive by hand
+js/cloud.js                automatic sync through a private gist
+js/photos.js               shrink, store, link and show photos
+js/maintenance.js          schedule seeding, due list, saving services
+js/schedule.js             the starter maintenance schedule
+js/format.js, js/ui.js     number/date formatting, small DOM helpers
+js/screens/                one file per screen
+tests/                     node --test
+tools/                     dev server, icon generator (not part of the app)
+```
+
+## Patterns to follow
+
+**Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
+
+**Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
+
+**Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Seven stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `photos`, `settings`. Adding a store means raising `DB_VERSION`.
+
+- `save` fills in `id`, `createdAt`, `updatedAt`. `remove` is a soft delete: it sets `deletedAt`, so the deletion can sync. `getAll` hides deleted records unless asked.
+- Fixed ids where two devices must agree: the car is `vehicle-1`, starter schedule items are `sched-*`. Starter items are stamped `2000-01-01` so any real edit beats them in a merge.
+- Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`. To erase one, set it to `null` (a soft delete would keep the value).
+- `putMany` writes merge results in one transaction. `replaceEverything` is only for Import.
+
+**Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings each schedule item up to its newest service. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
+
+**Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
+
+**Photos** are blobs in the `photos` store, shrunk to 1280 px JPEG. `linkedTo` is `null` in the inbox, otherwise `{ store, id }`. Deleting nulls the blob and sets `deletedAt`. In files a blob becomes a data URL under `data`.
+
+## Checking a change
+
+Tests cover the maths, not the screens. After changing a screen, open it in the browser at phone width and try it. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
+
+Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet.
+
+When editing files by script, never use `String.replace` with a replacement containing `$`. Use `split`/`join` and assert exactly one match.
