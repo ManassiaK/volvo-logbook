@@ -1,6 +1,6 @@
 // Settings screen: update the odometer without a fill-up ("lazy mode"),
-// the schedule editor and setup, the monthly calendar nudge, and backup.
-// Sync arrives in stage 6b.
+// the schedule editor and setup, the monthly calendar nudge, sync with the
+// other device, and backup.
 
 import { el, numberInput, field, confirmButton } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
@@ -9,7 +9,7 @@ import { loadReadings } from '../maintenance.js';
 import { monthlyNudge } from '../ics.js';
 import {
   LAST_BACKUP_KEY, downloadFile, exportEverything, exportFillupsCsv, exportServicesCsv,
-  checkBackupFile, restoreBackup,
+  checkBackupFile, restoreBackup, sendSync, receiveSync,
 } from '../backup.js';
 import { fmtDate, fmtMiles, parseNumber } from '../format.js';
 
@@ -59,6 +59,13 @@ export async function render(root, ctx) {
       importArea.replaceChildren(el('p', { class: 'problem small', role: 'alert' }, backup.error));
       return;
     }
+    if (backup.kind === 'sync') {
+      // A sync file leaves things out on purpose, so replacing everything with
+      // one would lose data. It belongs under Receive, which merges.
+      importArea.replaceChildren(el('p', { class: 'problem small', role: 'alert' },
+        'That is a sync file, not a full backup. Use "Receive" under Sync instead.'));
+      return;
+    }
     const c = backup.counts;
     importArea.replaceChildren(
       el('p', { class: 'small' },
@@ -74,6 +81,33 @@ export async function render(root, ctx) {
           await redraw('Backup restored.');
         })));
   });
+
+  // ----- sync -----
+  // Receiving merges straight away. It never removes anything from this
+  // device, so there is nothing to confirm.
+  const syncProblem = el('div', { class: 'small problem', role: 'alert' });
+  const syncInput = el('input', {
+    type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true,
+  });
+  syncInput.addEventListener('change', async () => {
+    const file = syncInput.files[0];
+    syncInput.value = '';
+    if (!file) return;
+    const result = await receiveSync(file);
+    if (!result.ok) {
+      syncProblem.textContent = result.error;
+      return;
+    }
+    await redraw(`Received. ${result.summary}`);
+  });
+
+  async function send() {
+    const how = await sendSync();
+    if (how === 'shared') await redraw('Sync file sent. Open it with "Receive" on the other device.');
+    if (how === 'downloaded') {
+      await redraw('Sync file saved to your downloads. Get it to the other device, then use "Receive" there.');
+    }
+  }
 
   const action = (label, detail, onclick) =>
     el('li', {}, el('button', { type: 'button', class: 'row-button', onclick }, label,
@@ -114,10 +148,21 @@ export async function render(root, ctx) {
         'Reminders for individual items are on the Due screen: "Add to calendar" on each row.')),
 
     el('div', { class: 'card' },
+      el('h2', {}, 'Sync with other device'),
+      el('p', { class: 'small muted' },
+        'Send from one device, receive on the other. The two logbooks are merged, so nothing is lost on either side. ',
+        'To bring both fully up to date, do it once in each direction.'),
+      el('ul', { class: 'history' },
+        action('Send', 'Makes a sync file to pass to the other device', send),
+        action('Receive', 'Pick a sync file from the other device and merge it in', () => syncInput.click())),
+      syncInput,
+      syncProblem),
+
+    el('div', { class: 'card' },
       el('h2', {}, 'Backup'),
       el('p', { class: 'small muted' },
         'Your data lives only in this browser on this device. ',
-        lastBackup ? `Last backup: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
+        lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
       el('ul', { class: 'history' },
         action('Export everything', 'One backup file with all your data',
           async () => { await exportEverything(); await redraw('Backup file saved. Keep it somewhere off this device.'); }),

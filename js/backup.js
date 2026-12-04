@@ -2,9 +2,10 @@
 // The file shapes themselves are defined (and tested) in exportformat.js
 // and ics.js; this file connects them to the database and the browser.
 
-import { STORES, getAll, setSetting, replaceEverything, ensureVehicle } from './db.js';
+import { STORES, getAll, setSetting, replaceEverything, putMany, ensureVehicle } from './db.js';
 import { seedSchedule } from './maintenance.js';
 import { buildBackup, readBackup, fillupsCsv, servicesCsv } from './exportformat.js';
+import { mergeAll, syncStores, syncSummary } from './sync.js';
 
 // Settings whose key starts with "local:" describe this device only (such as
 // when it was last backed up) and are never copied to another device.
@@ -29,10 +30,16 @@ function today() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Saves every record on this device, deleted ones included, to one file. */
-export async function exportEverything() {
+/** Every record on this device, deleted ones included. */
+async function readEverything() {
   const stores = {};
   for (const name of STORES) stores[name] = await getAll(name, { includeDeleted: true });
+  return stores;
+}
+
+/** Saves every record on this device, deleted ones included, to one file. */
+export async function exportEverything() {
+  const stores = await readEverything();
   const text = JSON.stringify(buildBackup(stores, new Date()), null, 2);
   downloadFile(`volvo-logbook-backup-${today()}.json`, text, 'application/json');
   await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
@@ -61,4 +68,55 @@ export async function restoreBackup(backup) {
   await ensureVehicle();
   await seedSchedule();
   await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
+}
+
+// ---------- sync with the other device ----------
+
+/**
+ * Makes a sync file and hands it over: to the phone's share sheet where the
+ * browser allows that, otherwise as an ordinary download.
+ * Returns 'shared', 'downloaded' or 'cancelled'.
+ */
+export async function sendSync() {
+  const stores = syncStores(await readEverything());
+  const text = JSON.stringify(buildBackup(stores, new Date(), 'sync'));
+  const name = `volvo-logbook-sync-${today()}`;
+
+  // Browsers only let certain kinds of file into the share sheet. Some refuse
+  // .json but accept plain text, so offer it both ways before giving up.
+  // Receive reads either, because it looks at the contents, not the name.
+  const candidates = [
+    new File([text], `${name}.json`, { type: 'application/json' }),
+    new File([text], `${name}.txt`, { type: 'text/plain' }),
+  ];
+  const shareable = navigator.canShare && candidates.find((file) => navigator.canShare({ files: [file] }));
+
+  let how = 'downloaded';
+  if (shareable) {
+    try {
+      await navigator.share({ files: [shareable], title: 'Volvo Logbook sync' });
+      how = 'shared';
+    } catch (err) {
+      if (err.name === 'AbortError') return 'cancelled'; // the share sheet was closed
+      downloadFile(`${name}.json`, text, 'application/json');
+    }
+  } else {
+    downloadFile(`${name}.json`, text, 'application/json');
+  }
+  // A copy now exists off this device, which is what a backup is.
+  await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
+  return how;
+}
+
+/**
+ * Merges a sync file (or a full backup) into this device. Nothing here is
+ * ever removed; see sync.js for the rules. Returns { ok, summary } or
+ * { ok: false, error }.
+ */
+export async function receiveSync(file) {
+  const incoming = await checkBackupFile(file);
+  if (!incoming.ok) return incoming;
+  const { writes, tallies } = mergeAll(await readEverything(), incoming.stores, STORES);
+  await putMany(writes);
+  return { ok: true, summary: syncSummary(tallies) };
 }

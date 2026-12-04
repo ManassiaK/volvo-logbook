@@ -152,6 +152,24 @@ export async function ensureVehicle() {
 }
 
 /**
+ * Writes many records across several stores, exactly as given, in one
+ * transaction: either all of them are saved or none are. Nothing is removed.
+ * Used by sync. `data` is { storeName: [records] }.
+ */
+export async function putMany(data) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORES, 'readwrite');
+    for (const name of STORES) {
+      for (const record of data[name] || []) tx.objectStore(name).put(record);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/**
  * Empties every store and fills it from `data` ({ storeName: [records] }).
  * It all happens in one transaction: if anything fails part-way, the
  * database is left exactly as it was. Used only by Import.

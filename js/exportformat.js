@@ -15,10 +15,11 @@ export const BACKUP_VERSION = 1;
  * `stores` is { fillups: [...], services: [...], ... } and includes deleted
  * records, so a restore is an exact copy.
  */
-export function buildBackup(stores, now) {
+export function buildBackup(stores, now, kind = 'backup') {
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
+    kind, // 'backup' is a full copy; 'sync' is made for merging and leaves some things out
     exportedAt: new Date(now).toISOString(),
     stores,
   };
@@ -26,7 +27,7 @@ export function buildBackup(stores, now) {
 
 /**
  * Checks the text of a file someone picked and reads it as a backup.
- * Returns { ok: true, stores, exportedAt, counts } or { ok: false, error }.
+ * Returns { ok: true, kind, stores, exportedAt, counts } or { ok: false, error }.
  * `counts` is how many live (not deleted) records each store holds.
  */
 export function readBackup(text, storeNames) {
@@ -54,7 +55,7 @@ export function readBackup(text, storeNames) {
     stores[name] = rows;
     counts[name] = rows.filter((r) => !r.deletedAt).length;
   }
-  return { ok: true, stores, exportedAt: data.exportedAt ?? null, counts };
+  return { ok: true, kind: data.kind === 'sync' ? 'sync' : 'backup', stores, exportedAt: data.exportedAt ?? null, counts };
 }
 
 // ---------- CSV ----------

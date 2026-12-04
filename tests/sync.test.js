@@ -1,0 +1,171 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mergeRecords, mergeAll, settleLastDone, syncStores, syncSummary } from '../js/sync.js';
+
+const STORES = ['fillups', 'services', 'scheduleItems', 'settings'];
+const day = (d, h = 12) => new Date(2026, 0, d, h).toISOString();
+const rec = (id, updated, extra = {}) => ({ id, updatedAt: day(updated), deletedAt: null, ...extra });
+
+/** Applies a merge result the way the database would, for round-trip tests. */
+function apply(local, result) {
+  const out = {};
+  for (const name of STORES) {
+    const key = name === 'settings' ? 'key' : 'id';
+    const map = new Map((local[name] ?? []).map((r) => [r[key], r]));
+    for (const r of result.writes[name]) map.set(r[key], r);
+    out[name] = [...map.values()].sort((a, b) => String(a[key]).localeCompare(String(b[key])));
+  }
+  return out;
+}
+const sync = (into, from) => apply(into, mergeAll(into, syncStores(from), STORES));
+
+// ---------- one store ----------
+
+test('a record only the other device has is added', () => {
+  const { toWrite, tally } = mergeRecords([rec('a', 1)], [rec('b', 2)]);
+  assert.deepEqual(toWrite.map((r) => r.id), ['b']);
+  assert.deepEqual(tally, { added: 1, updated: 0, deleted: 0 });
+});
+
+test('a record only this device has is left alone', () => {
+  const { toWrite } = mergeRecords([rec('a', 1)], []);
+  assert.deepEqual(toWrite, []);
+});
+
+test('when both have it, the later change wins', () => {
+  const newer = mergeRecords([rec('a', 1, { v: 'old' })], [rec('a', 2, { v: 'new' })]);
+  assert.equal(newer.toWrite[0].v, 'new');
+  assert.equal(newer.tally.updated, 1);
+
+  const older = mergeRecords([rec('a', 3, { v: 'mine' })], [rec('a', 2, { v: 'theirs' })]);
+  assert.deepEqual(older.toWrite, []);
+});
+
+test('identical records change nothing', () => {
+  const { toWrite, tally } = mergeRecords([rec('a', 1)], [rec('a', 1)]);
+  assert.deepEqual(toWrite, []);
+  assert.deepEqual(tally, { added: 0, updated: 0, deleted: 0 });
+});
+
+test('a deletion on the other device travels here', () => {
+  const { toWrite, tally } = mergeRecords([rec('a', 1)], [rec('a', 2, { deletedAt: day(2) })]);
+  assert.ok(toWrite[0].deletedAt);
+  assert.deepEqual(tally, { added: 0, updated: 0, deleted: 1 });
+});
+
+test('a deleted record stays deleted when the other copy is older', () => {
+  const { toWrite } = mergeRecords([rec('a', 3, { deletedAt: day(3) })], [rec('a', 2)]);
+  assert.deepEqual(toWrite, []);
+});
+
+test('a deleted record comes back if the other device edited it later', () => {
+  const { toWrite, tally } = mergeRecords([rec('a', 3, { deletedAt: day(3) })], [rec('a', 4)]);
+  assert.equal(toWrite[0].deletedAt, null);
+  assert.equal(tally.added, 1);
+});
+
+test('a record created and deleted elsewhere is stored but not reported', () => {
+  const { toWrite, tally } = mergeRecords([], [rec('a', 2, { deletedAt: day(2) })]);
+  assert.equal(toWrite.length, 1);
+  assert.deepEqual(tally, { added: 0, updated: 0, deleted: 0 });
+});
+
+// ---------- everything ----------
+
+test('device-only settings never travel, in either direction', () => {
+  const phone = { settings: [
+    { key: 'setupDone', value: true, updatedAt: day(2) },
+    { key: 'local:lastBackupAt', value: 'phone', updatedAt: day(9) },
+  ] };
+  const desktop = { settings: [{ key: 'local:lastBackupAt', value: 'desktop', updatedAt: day(1) }] };
+
+  assert.deepEqual(syncStores(phone).settings.map((s) => s.key), ['setupDone']);
+  // Even a file that does contain one (a full backup) must not overwrite ours.
+  const result = mergeAll(desktop, phone, STORES);
+  assert.deepEqual(result.writes.settings.map((s) => s.key), ['setupDone']);
+});
+
+test('photos are left out of a sync file unless asked for', () => {
+  const stores = { photos: [rec('p', 1)], fillups: [rec('f', 1)] };
+  assert.deepEqual(syncStores(stores).photos, []);
+  assert.equal(syncStores(stores, { includePhotos: true }).photos.length, 1);
+  assert.equal(syncStores(stores).fillups.length, 1);
+});
+
+test('a sync each way leaves both devices identical, with nothing lost or doubled', () => {
+  const shared = rec('shared', 1, { v: 'original' });
+  let phone = {
+    fillups: [shared, rec('phone-only', 2), rec('gone', 5, { deletedAt: day(5) })],
+    services: [rec('s1', 3, { v: 'phone edit' })],
+    scheduleItems: [], settings: [],
+  };
+  let desktop = {
+    fillups: [{ ...shared, v: 'desktop edit', updatedAt: day(4) }, rec('desktop-only', 2), rec('gone', 1)],
+    services: [rec('s1', 2, { v: 'desktop edit' })],
+    scheduleItems: [], settings: [],
+  };
+
+  desktop = sync(desktop, phone);
+  phone = sync(phone, desktop);
+
+  assert.deepEqual(phone, desktop);
+  assert.deepEqual(phone.fillups.map((f) => f.id), ['desktop-only', 'gone', 'phone-only', 'shared']);
+  assert.equal(phone.fillups.find((f) => f.id === 'shared').v, 'desktop edit');
+  assert.ok(phone.fillups.find((f) => f.id === 'gone').deletedAt);
+  assert.equal(phone.services[0].v, 'phone edit');
+});
+
+test('receiving the same file twice changes nothing the second time', () => {
+  const phone = { fillups: [rec('a', 1), rec('b', 2)], services: [], scheduleItems: [], settings: [] };
+  const once = sync({ fillups: [rec('c', 1)] }, phone);
+  const second = mergeAll(once, syncStores(phone), STORES);
+  for (const name of STORES) assert.deepEqual(second.writes[name], []);
+  assert.equal(syncSummary(second.tallies), 'Nothing new. This device was already up to date.');
+});
+
+// ---------- schedule items keep up with services ----------
+
+const item = (updated, extra = {}) => rec('sched-oil', updated, {
+  intervalMiles: 5000, lastDoneDate: null, lastDoneOdometer: null, historyUnknown: true, ...extra,
+});
+const oilChange = (d, odometer) => rec(`svc-${d}`, d, { scheduleItemId: 'sched-oil', date: day(d), odometer });
+
+test('an item edited on one device still picks up a service logged on the other', () => {
+  // Phone: logged an oil change on the 3rd. Desktop: changed the interval on the 5th.
+  let phone = {
+    fillups: [], settings: [], services: [oilChange(3, 98000)],
+    scheduleItems: [item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false })],
+  };
+  let desktop = { fillups: [], settings: [], services: [], scheduleItems: [item(5, { intervalMiles: 7500 })] };
+
+  desktop = sync(desktop, phone);
+  phone = sync(phone, desktop);
+
+  assert.deepEqual(phone, desktop);
+  const merged = phone.scheduleItems[0];
+  assert.equal(merged.intervalMiles, 7500);          // the later edit
+  assert.equal(merged.lastDoneOdometer, 98000);      // and the service
+  assert.equal(merged.historyUnknown, false);
+});
+
+test('settleLastDone ignores deleted services and leaves newer history alone', () => {
+  const deleted = { ...oilChange(6, 99000), deletedAt: day(7) };
+  assert.deepEqual(settleLastDone([item(1)], [deleted]), []);
+
+  const known = item(1, { lastDoneDate: day(8), lastDoneOdometer: 99500, historyUnknown: false });
+  assert.deepEqual(settleLastDone([known], [oilChange(3, 98000)]), []);
+});
+
+// ---------- the report ----------
+
+test('syncSummary reads like a sentence', () => {
+  assert.equal(
+    syncSummary({
+      fillups: { added: 4, updated: 0, deleted: 0 },
+      services: { added: 0, updated: 1, deleted: 0 },
+      odometerReadings: { added: 1, updated: 0, deleted: 2 },
+      vehicles: { added: 0, updated: 1, deleted: 0 }, // not worth mentioning
+    }),
+    '4 fill-ups added, 1 service updated, 1 odometer update added, 2 odometer updates deleted.'
+  );
+});
