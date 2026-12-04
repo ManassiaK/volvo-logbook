@@ -11,6 +11,7 @@ import { estimateOdometer } from '../calc.js';
 import { loadReadings, saveService, deleteService } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
+import { play } from '../sound.js';
 
 export const title = 'Service';
 export const tab = 'due';
@@ -125,6 +126,7 @@ export async function render(root, ctx) {
     }, editing);
     if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
     if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
+    play(item && !editing ? 'done' : 'save'); // ticking off maintenance gets the fuller sound
     location.hash = backTo;
   }
 
@@ -147,6 +149,7 @@ export async function render(root, ctx) {
         editing && confirmButton('Delete', async () => {
           await deleteService(editing);
           await deletePhoto(editing.photoId);
+          play('delete');
           location.hash = backTo;
         }))
     )

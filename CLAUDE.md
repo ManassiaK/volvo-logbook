@@ -53,6 +53,7 @@ js/charts.js               SVG charts for Summary
 js/backup.js               export, import, Send/Receive by hand
 js/cloud.js                automatic sync through a private gist
 js/photos.js               shrink, store, link and show photos
+js/sound.js                synthesized sounds for save, done, delete, error
 js/maintenance.js          schedule seeding, due list, saving services
 js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
@@ -71,12 +72,14 @@ tools/                     dev server, icon generator (not part of the app)
 
 - `save` fills in `id`, `createdAt`, `updatedAt`. `remove` is a soft delete: it sets `deletedAt`, so the deletion can sync. `getAll` hides deleted records unless asked.
 - Fixed ids where two devices must agree: the car is `vehicle-1`, starter schedule items are `sched-*`. Starter items are stamped `2000-01-01` so any real edit beats them in a merge.
-- Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`. To erase one, set it to `null` (a soft delete would keep the value).
+- Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`, `local:sounds`. To erase one, set it to `null` (a soft delete would keep the value).
 - `putMany` writes merge results in one transaction. `replaceEverything` is only for Import.
 
 **Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings a schedule item up to its newest service, but only if one side had not seen that item's services, so a deliberate "unknown" survives. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
 
 **Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
+
+**Sounds** (`sound.js`) are synthesized with Web Audio, no files. Call `play('save' | 'done' | 'delete' | 'error')` after the action succeeds. The error sound is played centrally by `once()` in `ui.js` whenever a form leaves text in its `.problem` line. Nobody but the owner can hear them, so tune by their feedback.
 
 **Photos** are blobs in the `photos` store, shrunk to 1280 px JPEG. `linkedTo` is `null` in the inbox, otherwise `{ store, id }`. Deleting nulls the blob and sets `deletedAt`. In files a blob becomes a data URL under `data`.
 

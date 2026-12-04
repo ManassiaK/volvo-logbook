@@ -6,6 +6,7 @@
 import { el, numberInput, textInput, dateInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
+import { play } from '../sound.js';
 
 export const title = 'Maintenance schedule';
 export const tab = 'settings';
@@ -95,6 +96,7 @@ function renderForm(root, item) {
       lastDoneDate: hasHistory ? when : null,
       lastDoneOdometer: hasHistory && odo > 0 ? odo : null,
     });
+    play('save');
     location.hash = '#schedule';
   }
 
@@ -114,6 +116,7 @@ function renderForm(root, item) {
         el('a', { href: '#schedule', class: 'button-link' }, 'Cancel'),
         item && confirmButton('Delete', async () => {
           await remove('scheduleItems', item.id);
+          play('delete');
           location.hash = '#schedule';
         }))
     )

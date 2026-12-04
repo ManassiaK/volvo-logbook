@@ -4,6 +4,7 @@
 import { el, confirmButton } from '../ui.js';
 import { inboxPhotos, deletePhoto, thumbnail } from '../photos.js';
 import { fmtDate } from '../format.js';
+import { play } from '../sound.js';
 
 export const title = 'Photo inbox';
 export const tab = 'settings';
@@ -37,6 +38,7 @@ export async function render(root, ctx) {
           el('div', { class: 'button-row' },
             confirmButton('Delete', async () => {
               await deletePhoto(photo.id);
+              play('delete');
               root.replaceChildren();
               await render(root, ctx);
             }),

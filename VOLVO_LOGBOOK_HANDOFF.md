@@ -42,7 +42,8 @@ Four tabs.
 - Maintenance schedule: intervals, enable or disable, custom items.
 - Reminders: monthly odometer nudge for the calendar.
 - Automatic sync, Sync by hand, Backup (see below).
-- Vehicle details and the version number.
+- Sounds on or off (per device).
+- The version number.
 
 **First-run setup:** current odometer, then the schedule with every item unknown. Tick what can be confirmed. Skippable.
 

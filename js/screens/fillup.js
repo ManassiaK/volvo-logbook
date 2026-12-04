@@ -12,6 +12,7 @@ import { get, getAll, save, remove } from '../db.js';
 import { pricePerGallon, priceLooksWrong, lastReading, mpgByFillup } from '../calc.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
+import { play } from '../sound.js';
 
 export const title = 'Fill-up';
 
@@ -133,6 +134,7 @@ export async function render(root, ctx) {
     });
 
     if (fromPhoto) await linkPhoto(fromPhoto.id, { store: 'fillups', id: saved.id });
+    play('save');
 
     if (editing) {
       location.hash = '#summary';
@@ -161,6 +163,7 @@ export async function render(root, ctx) {
   const snapProblem = el('div', { class: 'problem small', role: 'alert' });
   const camera = photoPicker(async (blob) => {
     await addPhoto(blob);
+    play('save');
     snapNote = 'Photo saved for later.';
     root.replaceChildren();
     await render(root, ctx);
@@ -207,6 +210,7 @@ export async function render(root, ctx) {
         confirmButton('Delete', async () => {
           await remove('fillups', editing.id);
           await deletePhoto(editing.photoId);
+          play('delete');
           location.hash = '#summary';
         }))
     )

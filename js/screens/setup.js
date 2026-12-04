@@ -8,6 +8,7 @@ import { getAll, save, setSetting } from '../db.js';
 import { lastReading } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
+import { play } from '../sound.js';
 
 export const title = 'Setup';
 export const tab = 'settings';
@@ -84,6 +85,7 @@ export async function render(root) {
     }
 
     await setSetting('setupDone', true);
+    play('done');
     location.hash = '#due';
   }
 

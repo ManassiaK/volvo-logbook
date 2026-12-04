@@ -15,6 +15,7 @@ import { fmtDate, fmtMiles, parseNumber } from '../format.js';
 import { inboxPhotos } from '../photos.js';
 import { VERSION, RELEASED } from '../version.js';
 import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
+import { play, soundsOn, setSoundsOn } from '../sound.js';
 
 export const title = 'Settings';
 
@@ -66,6 +67,7 @@ export async function render(root, ctx) {
       return;
     }
     await save('odometerReadings', { date: new Date().toISOString(), odometer: value });
+    play('save');
     await redraw(`Saved ${fmtMiles(value)} mi.`);
   }
 
@@ -176,6 +178,13 @@ export async function render(root, ctx) {
     await redraw(`Received. ${result.summary}`);
   });
 
+  // ----- sounds -----
+  const sounds = el('input', { type: 'checkbox', id: 'sounds', checked: soundsOn() });
+  sounds.addEventListener('change', async () => {
+    await setSoundsOn(sounds.checked);
+    play('save'); // a taste of what was just switched on (silent if switched off)
+  });
+
   const withPhotos = el('input', { type: 'checkbox', id: 'sync-photos' });
 
   async function send() {
@@ -230,6 +239,12 @@ export async function render(root, ctx) {
           () => downloadFile('volvo-odometer-nudge.ics', monthlyNudge(new Date()), 'text/calendar'))),
       el('p', { class: 'small muted' },
         'Reminders for individual items are on the Due screen: "Add to calendar" on each row.')),
+
+    el('div', { class: 'card' },
+      el('h2', {}, 'Sounds'),
+      checkRow(sounds, 'Play a sound when something is saved or deleted'),
+      el('p', { class: 'small muted' },
+        'On this device only. A phone set to silent stays silent.')),
 
     cloudCard,
 

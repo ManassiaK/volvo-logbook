@@ -7,6 +7,8 @@
 // plain text, never as HTML, so nothing typed into a notes field can break
 // the page.
 
+import { play } from './sound.js';
+
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [name, value] of Object.entries(attrs)) {
@@ -65,6 +67,10 @@ export function once(handler) {
     busy = true;
     try {
       await handler(event);
+      // If the form refused the entry, it has written why in its red
+      // "problem" line. That is the moment for the error sound.
+      const refused = [...event.target.querySelectorAll('.problem')].some((p) => p.textContent.trim());
+      if (refused && event.target.isConnected) play('error');
     } finally {
       busy = false;
     }
