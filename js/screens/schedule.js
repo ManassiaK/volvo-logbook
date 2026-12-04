@@ -3,7 +3,7 @@
 //   #schedule/new     add a custom item
 //   #schedule/<id>    edit one item: interval, on or off, note, when last done
 
-import { el, numberInput, textInput, dateInput, field, checkRow, confirmButton } from '../ui.js';
+import { el, numberInput, textInput, dateInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 
@@ -90,7 +90,7 @@ function renderForm(root, item) {
   }
 
   root.append(
-    el('form', { class: 'card', onsubmit: onSubmit, novalidate: true },
+    el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       field('Name', name),
       field('Every', miles, 'mi'),
       field('Or every', months, 'months'),

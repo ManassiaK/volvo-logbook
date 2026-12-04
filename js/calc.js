@@ -42,13 +42,20 @@ export function lastReading(records) {
  * "missed a fill-up before this one", because then some fuel went in that we
  * never recorded and the sum would be wrong. It is simply left out; nothing
  * else is affected and the next segment starts clean.
+ *
+ * Mistyped odometers are left blank too. If the odometer did not go up between
+ * two full fills, one of the two readings is wrong, so the segment after it is
+ * not trusted either. And no figure above MAX_PLAUSIBLE_MPG is believed.
  */
+export const MAX_PLAUSIBLE_MPG = 100;
+
 export function mpgSegments(fillups) {
   const segments = [];
   let start = null;   // the full fill-up that opened the current segment
   let gallons = 0;    // fuel added since `start`
   let cost = 0;       // money spent since `start`
   let missed = false; // did we lose track of a fill-up since `start`?
+  let doubtful = false; // might the odometer at `start` be mistyped?
 
   for (const f of sortByDate(fillups)) {
     if (start) {
@@ -61,7 +68,9 @@ export function mpgSegments(fillups) {
     if (start) {
       const miles = f.odometer - start.odometer;
       // miles > 0 also catches a mistyped odometer that goes backwards.
-      const valid = !missed && miles > 0 && gallons > 0;
+      const valid = !missed && !doubtful && miles > 0 && gallons > 0 &&
+        miles / gallons <= MAX_PLAUSIBLE_MPG;
+      doubtful = miles <= 0;
       segments.push({
         startId: start.id,
         endId: f.id,
@@ -340,6 +349,11 @@ export function monthlySpending(fillups, services) {
 // =====================================================================
 // Reminders and backup
 // =====================================================================
+
+/** The day to put on the calendar: the due date, or today if that has passed. */
+export function reminderDate(dueDate, now) {
+  return new Date(Math.max(+new Date(dueDate), +new Date(now)));
+}
 
 /**
  * Has a maintenance item's estimated due date drifted more than 14 days

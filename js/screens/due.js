@@ -4,7 +4,7 @@
 
 import { el } from '../ui.js';
 import { save } from '../db.js';
-import { calendarOutOfDate } from '../calc.js';
+import { calendarOutOfDate, reminderDate } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
@@ -18,16 +18,17 @@ export async function render(root) {
   // Makes a calendar file for one item and remembers which date went out,
   // so the row can say later if the estimate has moved away from it.
   async function addToCalendar(item, due) {
-    const file = itemReminder({ item, dueDate: due.dueDate, dueOdometer: due.dueOdometer, now: new Date() });
+    const date = reminderDate(due.dueDate, new Date());
+    const file = itemReminder({ item, dueDate: date, dueOdometer: due.dueOdometer, now: new Date() });
     const slug = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     downloadFile(`volvo-${slug}.ics`, file, 'text/calendar');
-    await save('scheduleItems', { ...item, calendarDate: due.dueDate.toISOString() });
+    await save('scheduleItems', { ...item, calendarDate: date.toISOString() });
     root.replaceChildren();
     await render(root);
   }
 
   function row({ item, due }) {
-    const stale = calendarOutOfDate(item.calendarDate, due.dueDate);
+    const stale = calendarOutOfDate(item.calendarDate, due.dueDate && reminderDate(due.dueDate, new Date()));
     return el('li', { class: `due-row status-${due.status}` },
       el('a', { href: `#service/done/${item.id}`, class: 'due-main' },
         el('div', { class: 'due-top' },

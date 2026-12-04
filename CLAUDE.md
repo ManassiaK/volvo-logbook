@@ -74,7 +74,7 @@ tools/                     dev server, icon generator (not part of the app)
 - Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`. To erase one, set it to `null` (a soft delete would keep the value).
 - `putMany` writes merge results in one transaction. `replaceEverything` is only for Import.
 
-**Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings each schedule item up to its newest service. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
+**Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings a schedule item up to its newest service, but only if one side had not seen that item's services, so a deliberate "unknown" survives. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
 
 **Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
 

@@ -459,3 +459,24 @@ test('fitWithin shrinks the longest side to the limit and keeps the shape', asyn
   assert.deepEqual(fitWithin(3000, 4000), { width: 960, height: 1280 });
   assert.deepEqual(fitWithin(800, 600), { width: 800, height: 600 }); // never enlarged
 });
+
+test('an odometer that did not go up blanks that tank and the next', async () => {
+  const { mpgSegments } = await import('../js/calc.js');
+  const fill = (id, d, odometer) => ({ id, date: new Date(2026, 0, d).toISOString(), odometer, gallons: 10, totalCost: 35 });
+  const mpg = mpgSegments([fill('a', 1, 100000), fill('b', 8, 100000), fill('c', 15, 100600), fill('d', 22, 100900)])
+    .map((s) => s.mpg);
+  assert.deepEqual(mpg, [null, null, 30]);
+});
+
+test('an impossible MPG from an extra digit is left blank', async () => {
+  const { mpgSegments } = await import('../js/calc.js');
+  const fill = (id, d, odometer) => ({ id, date: new Date(2026, 0, d).toISOString(), odometer, gallons: 10, totalCost: 35 });
+  assert.equal(mpgSegments([fill('a', 1, 100000), fill('b', 8, 1003000)])[0].mpg, null);
+});
+
+test('a reminder for something already overdue is dated today', async () => {
+  const { reminderDate } = await import('../js/calc.js');
+  const now = new Date(2026, 5, 1);
+  assert.equal(+reminderDate(new Date(2025, 0, 1), now), +now);
+  assert.equal(+reminderDate(new Date(2026, 8, 1), now), +new Date(2026, 8, 1));
+});

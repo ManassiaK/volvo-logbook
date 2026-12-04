@@ -5,7 +5,7 @@
 //
 // For "Done today" everything is prefilled, so it is normally one tap on Save.
 
-import { el, numberInput, textInput, dateInput, selectInput, field, confirmButton } from '../ui.js';
+import { el, numberInput, textInput, dateInput, selectInput, field, confirmButton, once } from '../ui.js';
 import { get } from '../db.js';
 import { estimateOdometer } from '../calc.js';
 import { loadReadings, saveService, deleteService } from '../maintenance.js';
@@ -46,6 +46,24 @@ export async function render(root, ctx) {
   const doneBy = selectInput('doneBy', DONE_BY, editing?.doneBy ?? '');
   const notes = el('textarea', { id: 'notes', rows: '3' }, editing?.notes ?? '');
   const problem = el('div', { class: 'problem small', role: 'alert' });
+
+  // The prefilled odometer is today's estimate. If the date is moved to an
+  // earlier day it no longer applies, so it is cleared (unless typed over).
+  const estimateNote = !editing && estimate && el('p', { class: 'small muted' },
+    'The odometer is an estimate. Correct it if you know the real figure.');
+  if (estimateNote) {
+    const prefill = odometer.value;
+    let typed = false;
+    odometer.addEventListener('input', () => { typed = true; });
+    date.addEventListener('change', () => {
+      if (typed) return;
+      const earlier = date.value && date.value < toDateField(new Date());
+      odometer.value = earlier ? '' : prefill;
+      estimateNote.textContent = earlier
+        ? 'Enter the odometer from that day if you know it.'
+        : 'The odometer is an estimate. Correct it if you know the real figure.';
+    });
+  }
 
   // ----- receipt photo -----
   // Nothing is saved or deleted until the form itself is saved, so Cancel
@@ -111,14 +129,13 @@ export async function render(root, ctx) {
   }
 
   root.append(
-    el('form', { class: 'card', onsubmit: onSubmit, novalidate: true },
+    el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       item
         ? el('h2', {}, item.name)
         : [field('What was done', titleInput), field('Type', kind)],
       field('Date', date),
       field('Odometer', odometer, 'mi'),
-      !editing && estimate && el('p', { class: 'small muted' },
-        'The odometer is an estimate. Correct it if you know the real figure.'),
+      estimateNote,
       field('Cost (optional)', cost, '$'),
       field('Who did it (optional)', doneBy),
       field('Notes (optional)', notes),

@@ -36,7 +36,7 @@ export async function turnOn(token) {
   await setSetting(TOKEN_KEY, token.trim());
   const result = await syncNow();
   // A token GitHub refuses is no use; do not leave it switched on.
-  if (result.refused) await turnOff();
+  if (result.refused || result.forbidden) await turnOff();
   return result;
 }
 
@@ -184,9 +184,10 @@ async function syncOnce() {
       problem = 'GitHub refused the token. It may have been mistyped, cancelled or expired.';
       return { ok: false, refused: true, error: problem };
     }
-    problem = /^status 40[34]$/.test(err.message)
+    const forbidden = /^status 40[34]$/.test(err.message);
+    problem = forbidden
       ? 'GitHub would not allow that. Check the token has the "gist" permission ticked.'
       : err.message || 'Sync failed.';
-    return { ok: false, error: problem };
+    return { ok: false, forbidden, error: problem };
   }
 }

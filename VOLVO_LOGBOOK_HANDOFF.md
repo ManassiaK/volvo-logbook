@@ -73,6 +73,7 @@ All in `js/calc.js`, each tested.
 - A segment runs from one full fill-up to the next.
 - MPG = miles between them ÷ all gallons added after the first, up to and including the second. Partial fills fold in.
 - A segment containing a "missed previous" fill-up has no MPG and is left out of averages.
+- Likely typos are left blank: if the odometer did not go up, that segment and the next have no MPG; nor does anything above 100 MPG.
 
 **Cost per mile**
 - Fuel-only = fuel cost in valid segments ÷ miles in valid segments.

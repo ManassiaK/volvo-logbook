@@ -2,7 +2,7 @@
 // the schedule editor and setup, the monthly calendar nudge, sync with the
 // other device, and backup.
 
-import { el, numberInput, field, checkRow, confirmButton } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
 import { estimateOdometer } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
@@ -128,7 +128,7 @@ export async function render(root, ctx) {
             cloudProblem.textContent = 'Syncing…';
             await report(await syncNow(), 'Synced.');
           } }, 'Sync now')))
-    : el('form', { class: 'card', onsubmit: startCloud, novalidate: true },
+    : el('form', { class: 'card', onsubmit: once(startCloud), novalidate: true },
         el('h2', {}, 'Automatic sync'),
         el('p', { class: 'small muted' },
           'Keeps this device and your other one in step through a private file on your GitHub account. ',
@@ -176,7 +176,7 @@ export async function render(root, ctx) {
 
   root.append(
 
-    el('form', { class: 'card', onsubmit: saveReading, novalidate: true },
+    el('form', { class: 'card', onsubmit: once(saveReading), novalidate: true },
       el('h2', {}, 'Update odometer'),
       el('p', { class: 'small muted' },
         estimate

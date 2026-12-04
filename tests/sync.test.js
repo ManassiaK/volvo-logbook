@@ -185,3 +185,27 @@ test('hasNews tells an empty merge from one with something to write', async () =
   assert.equal(hasNews(mergeAll(same, same, STORES).writes), false);
   assert.equal(hasNews(mergeAll(same, { fillups: [rec('b', 1)] }, STORES).writes), true);
 });
+
+test('marking an item unknown is not undone when both sides already have the service', () => {
+  const service = oilChange(3, 98000);
+  const done = item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false });
+  const cloud = { fillups: [], settings: [], services: [service], scheduleItems: [done] };
+  const mine = { ...cloud, scheduleItems: [item(9)] };
+
+  assert.deepEqual(mergeAll(mine, cloud, STORES).writes.scheduleItems, []);
+  const other = sync(cloud, mine);
+  assert.equal(other.scheduleItems[0].historyUnknown, true);
+});
+
+test('either device syncing first ends with the same schedule item', () => {
+  const phone = {
+    fillups: [], settings: [], services: [oilChange(3, 98000)],
+    scheduleItems: [item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false })],
+  };
+  const desktop = { fillups: [], settings: [], services: [], scheduleItems: [item(5, { intervalMiles: 7500 })] };
+
+  const phoneFirst = sync(phone, desktop);
+  const desktopAfter = sync(desktop, phoneFirst);
+  assert.deepEqual(desktopAfter, phoneFirst);
+  assert.equal(desktopAfter.scheduleItems[0].lastDoneOdometer, 98000);
+});

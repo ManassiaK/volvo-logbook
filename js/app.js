@@ -110,7 +110,11 @@ function startCloudSync() {
     const result = await syncNow();
     // If the other device's entries just arrived, redraw the screens that
     // list things. Forms are left alone so nothing being typed is lost.
-    if (result.received && ['due', 'summary', 'inbox'].includes(currentRoute().name)) showScreen();
+    if (!result.received) return;
+    const { name, param } = currentRoute();
+    const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
+      input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
+    if (['due', 'summary', 'inbox'].includes(name) || (name === 'fillup' && !param && untouched)) showScreen();
   }
   let timer = null;
   onChange(() => {

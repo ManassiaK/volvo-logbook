@@ -7,7 +7,7 @@
 //
 // The form is three numbers and one tap. Everything else has a default.
 
-import { el, numberInput, field, checkRow, confirmButton } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { pricePerGallon, lastReading, mpgByFillup } from '../calc.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
@@ -23,7 +23,8 @@ let snapNote = null;
 export async function render(root, ctx) {
   // "from/<photoId>" means: a new entry, with that inbox photo shown to copy from.
   const fromId = ctx.param.startsWith('from/') ? ctx.param.slice(5) : null;
-  const fromPhoto = await getPhoto(fromId);
+  const picked = await getPhoto(fromId);
+  const fromPhoto = picked && !picked.linkedTo ? picked : null;
   const editId = fromId ? '' : ctx.param;
 
   const editing = editId ? await get('fillups', editId) : null;
@@ -58,6 +59,10 @@ export async function render(root, ctx) {
     // From a photo, start with the moment the photo was taken.
     value: toDateTimeField(editing ? editing.date : fromPhoto ? new Date(fromPhoto.takenAt) : new Date()),
   });
+  // The app can sit open for days. Unless the date was changed by hand, a new
+  // entry is dated the moment Save is tapped, not when the form appeared.
+  let whenTouched = false;
+  when.addEventListener('input', () => { whenTouched = true; });
   const partial = el('input', { type: 'checkbox', id: 'partial', checked: editing?.isPartial });
   const missed = el('input', { type: 'checkbox', id: 'missed', checked: editing?.missedPrevious });
 
@@ -73,8 +78,9 @@ export async function render(root, ctx) {
 
     const odo = parseNumber(odometer.value);
     hint.textContent =
-      !editing && last && Number.isFinite(odo) && odo < last.odometer
-        ? `That is lower than the last reading (${fmtMiles(last.odometer)}). Save anyway if it is right.`
+      !editing && last && Number.isFinite(odo) && odo <= last.odometer
+        ? `That is ${odo < last.odometer ? 'lower than' : 'the same as'} the last reading ` +
+          `(${fmtMiles(last.odometer)}). Save anyway if it is right.`
         : '';
     problem.textContent = '';
   }
@@ -88,7 +94,7 @@ export async function render(root, ctx) {
       gallons: parseNumber(gallons.value),
       totalCost: parseNumber(total.value),
     };
-    const date = new Date(when.value);
+    const date = !editing && !fromPhoto && !whenTouched ? new Date() : new Date(when.value);
 
     // Say what is wrong and put the cursor there, rather than saving bad data.
     const bad =
@@ -163,7 +169,7 @@ export async function render(root, ctx) {
   }
 
   root.append(
-    el('form', { class: 'card', onsubmit: onSubmit, novalidate: true },
+    el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       field('Odometer', odometer, 'mi'),
       field('Gallons', gallons, 'gal'),
       field('Total paid', total, '$'),

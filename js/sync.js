@@ -58,8 +58,9 @@ export function mergeRecords(local, incoming, keyField = 'id') {
  * logged the service, the other edited the item afterwards and won. This
  * brings each item up to its newest service record.
  *
- * The corrected item is stamped with the later of the two change times rather
- * than "now", so both devices arrive at exactly the same record.
+ * The corrected item is stamped just after the later of the two change times
+ * rather than "now", so both devices arrive at exactly the same record, and it
+ * beats a copy that has not been corrected yet.
  */
 export function settleLastDone(items, services) {
   const newest = new Map();
@@ -78,11 +79,23 @@ export function settleLastDone(items, services) {
         lastDoneDate: service.date,
         lastDoneOdometer: service.odometer,
         historyUnknown: false,
-        updatedAt: time(service.updatedAt) > time(item.updatedAt) ? service.updatedAt : item.updatedAt,
+        updatedAt: new Date(Math.max(time(service.updatedAt), time(item.updatedAt)) + 1).toISOString(),
       });
     }
   }
   return fixed;
+}
+
+/** Ids of schedule items that have a service the two sides do not share. */
+function itemsWithUnseenServices(ours, theirs) {
+  const stamps = (list) => new Map(list.map((s) => [s.id, time(s.updatedAt)]));
+  const a = stamps(ours);
+  const b = stamps(theirs);
+  const ids = new Set();
+  for (const service of [...ours, ...theirs]) {
+    if (a.get(service.id) !== b.get(service.id)) ids.add(service.scheduleItemId);
+  }
+  return ids;
 }
 
 /**
@@ -107,7 +120,12 @@ export function mergeAll(local, incoming, storeNames) {
       return merged;
     };
     const items = after('scheduleItems');
-    for (const item of settleLastDone([...items.values()], [...after('services').values()])) {
+    // Only items with a service that one side has not seen. If both sides
+    // already have the same services, then an item marked "unknown" or given
+    // an older date was set that way on purpose, and must be left alone.
+    const unseen = itemsWithUnseenServices(local.services ?? [], incoming.services ?? []);
+    const candidates = [...items.values()].filter((item) => unseen.has(item.id));
+    for (const item of settleLastDone(candidates, [...after('services').values()])) {
       items.set(item.id, item);
       writes.scheduleItems = [...writes.scheduleItems.filter((r) => r.id !== item.id), item];
     }

@@ -3,7 +3,7 @@
 // can actually confirm. Everything left unticked stays "unknown", and the
 // whole screen can be skipped.
 
-import { el, numberInput, dateInput, field, checkRow } from '../ui.js';
+import { el, numberInput, dateInput, field, checkRow, once } from '../ui.js';
 import { getAll, save, setSetting } from '../db.js';
 import { lastReading } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
@@ -27,7 +27,10 @@ export async function render(root) {
     const details = el('div', { class: 'setup-details', hidden: item.historyUnknown },
       field('Date it was last done', date),
       field('Odometer then', odo, 'mi'),
-      el('p', { class: 'small muted' }, 'Fill in what you know. One of the two is enough to start.'));
+      el('p', { class: 'small muted' },
+        !item.intervalMonths ? 'This item goes by mileage, so it needs the odometer.'
+          : !item.intervalMiles ? 'This item goes by time, so it needs the date.'
+          : 'Fill in what you know. One of the two is enough to start.'));
     known.addEventListener('change', () => { details.hidden = !known.checked; });
 
     return {
@@ -77,7 +80,7 @@ export async function render(root) {
   }
 
   root.append(
-    el('form', { onsubmit: finish, novalidate: true },
+    el('form', { onsubmit: once(finish), novalidate: true },
       el('div', { class: 'card' },
         el('h2', {}, 'Where is the odometer now?'),
         field('Odometer', odometer, 'mi')),

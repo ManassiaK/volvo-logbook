@@ -55,6 +55,22 @@ export function checkRow(checkbox, labelText) {
   return el('label', { class: 'check' }, checkbox, labelText);
 }
 
+// Wraps a form's submit handler so a double tap cannot save the same thing
+// twice: further submits are ignored until the first one has finished.
+export function once(handler) {
+  let busy = false;
+  return async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      await handler(event);
+    } finally {
+      busy = false;
+    }
+  };
+}
+
 // A button that needs two taps, so a slip of the thumb is harmless.
 export function confirmButton(label, onConfirm) {
   let armed = false;
