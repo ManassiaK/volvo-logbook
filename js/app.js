@@ -18,17 +18,25 @@ const HOME = 'fillup';
 const screenEl = document.getElementById('screen');
 const titleEl = document.getElementById('screen-title');
 
-function currentScreenName() {
-  const name = location.hash.slice(1);
-  return SCREENS[name] ? name : HOME;
+// Splits an address like "#fillup/abc123" into the screen name ("fillup")
+// and an optional extra part ("abc123", here the id of the entry to edit).
+function currentRoute() {
+  const [name, param = ''] = location.hash.slice(1).split('/');
+  return SCREENS[name] ? { name, param } : { name: HOME, param: '' };
 }
 
-async function showScreen() {
-  const name = currentScreenName();
-  const screen = SCREENS[name];
+function setTitle(text) {
+  titleEl.textContent = text;
+  document.title = `${text} · Volvo Logbook`;
+}
 
-  titleEl.textContent = screen.title;
-  document.title = `${screen.title} · Volvo Logbook`;
+let latestShow = 0;
+
+async function showScreen() {
+  const { name, param } = currentRoute();
+  const screen = SCREENS[name];
+  const thisShow = ++latestShow;
+  setTitle(screen.title);
 
   // Highlight the active tab (and tell screen readers which one it is).
   for (const link of document.querySelectorAll('.tab-bar a')) {
@@ -36,13 +44,24 @@ async function showScreen() {
     else link.removeAttribute('aria-current');
   }
 
-  screenEl.replaceChildren();
+  // Each screen draws into its own fresh box. Reading the database takes a
+  // moment, so if another tab was tapped meanwhile, this box is thrown away
+  // instead of landing on top of the newer screen.
+  const box = document.createElement('div');
+  let failed = null;
   try {
-    await screen.render(screenEl);
+    await screen.render(box, {
+      param,
+      setTitle: (text) => { if (thisShow === latestShow) setTitle(text); },
+    });
   } catch (err) {
     console.error(err);
-    showError(`Something went wrong showing this screen: ${err.message}`);
+    failed = err;
   }
+  if (thisShow !== latestShow) return;
+
+  if (failed) showError(`Something went wrong showing this screen: ${failed.message}`);
+  else screenEl.replaceChildren(box);
   window.scrollTo(0, 0);
 }
 
