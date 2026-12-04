@@ -1,0 +1,22 @@
+# Runs the app's tests on GitHub every time something is pushed to main or a
+# pull request is opened or updated. A red cross on a pull request means a
+# test failed and it should not be merged yet.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
