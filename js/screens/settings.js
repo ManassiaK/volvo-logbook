@@ -2,7 +2,7 @@
 // the schedule editor and setup, the monthly calendar nudge, sync with the
 // other device, and backup.
 
-import { el, numberInput, field, confirmButton } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
 import { estimateOdometer } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
@@ -12,6 +12,8 @@ import {
   checkBackupFile, restoreBackup, sendSync, receiveSync,
 } from '../backup.js';
 import { fmtDate, fmtMiles, parseNumber } from '../format.js';
+import { inboxPhotos } from '../photos.js';
+import { VERSION, RELEASED } from '../version.js';
 
 export const title = 'Settings';
 
@@ -22,6 +24,7 @@ export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
   const estimate = estimateOdometer(await loadReadings(), new Date());
   const lastBackup = await getSetting(LAST_BACKUP_KEY);
+  const waiting = (await inboxPhotos()).length;
 
   async function redraw(message) {
     notice = message;
@@ -71,7 +74,7 @@ export async function render(root, ctx) {
       el('p', { class: 'small' },
         `Backup from ${backup.exportedAt ? fmtDate(backup.exportedAt) : 'an unknown date'}: ` +
         `${c.fillups} fill-ups, ${c.services} services, ${c.odometerReadings} odometer updates, ` +
-        `${c.scheduleItems} schedule items.`),
+        `${c.scheduleItems} schedule items, ${c.photos} photos.`),
       el('p', { class: 'small stale' },
         'Importing replaces everything on this device with this backup. It cannot be undone.'),
       el('div', { class: 'button-row' },
@@ -101,8 +104,10 @@ export async function render(root, ctx) {
     await redraw(`Received. ${result.summary}`);
   });
 
+  const withPhotos = el('input', { type: 'checkbox', id: 'sync-photos' });
+
   async function send() {
-    const how = await sendSync();
+    const how = await sendSync({ includePhotos: withPhotos.checked });
     if (how === 'shared') await redraw('Sync file sent. Open it with "Receive" on the other device.');
     if (how === 'downloaded') {
       await redraw('Sync file saved to your downloads. Get it to the other device, then use "Receive" there.');
@@ -131,6 +136,14 @@ export async function render(root, ctx) {
       el('button', { type: 'submit', class: 'wide' }, 'Save reading')),
 
     el('div', { class: 'card' },
+      el('h2', {}, 'Photos'),
+      el('ul', { class: 'history' },
+        el('li', {}, el('a', { href: '#inbox' }, 'Photo inbox',
+          el('div', { class: 'small muted' },
+            waiting === 0 ? 'Nothing waiting'
+              : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`))))),
+
+    el('div', { class: 'card' },
       el('h2', {}, 'Maintenance'),
       el('ul', { class: 'history' },
         el('li', {}, el('a', { href: '#schedule' }, 'Maintenance schedule',
@@ -155,6 +168,7 @@ export async function render(root, ctx) {
       el('ul', { class: 'history' },
         action('Send', 'Makes a sync file to pass to the other device', send),
         action('Receive', 'Pick a sync file from the other device and merge it in', () => syncInput.click())),
+      checkRow(withPhotos, 'Include photos when sending (bigger file)'),
       syncInput,
       syncProblem),
 
@@ -174,6 +188,9 @@ export async function render(root, ctx) {
 
     el('div', { class: 'card' },
       el('h2', {}, 'Vehicle'),
-      el('div', {}, `${vehicle.year} ${vehicle.name}`))
+      el('div', {}, `${vehicle.year} ${vehicle.name}`)),
+
+    // So you can tell whether this device has picked up the latest update.
+    el('p', { class: 'small muted version' }, `Version ${VERSION} · ${fmtDate(RELEASED + 'T12:00:00')}`)
   );
 }

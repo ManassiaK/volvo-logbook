@@ -30,6 +30,30 @@ function today() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// A backup file is text, and a picture is not. So on the way out each photo
+// is rewritten as a long string of letters (a "data URL"), and on the way
+// back in it is turned into a picture again.
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function photosToText(photos) {
+  return Promise.all(photos.map(async ({ blob, ...rest }) =>
+    ({ ...rest, data: blob ? await blobToDataUrl(blob) : null })));
+}
+
+async function photosFromText(photos) {
+  return Promise.all(photos.map(async ({ data, ...rest }) => {
+    const isPicture = typeof data === 'string' && data.startsWith('data:image/');
+    return { ...rest, blob: isPicture ? await (await fetch(data)).blob() : null };
+  }));
+}
+
 /** Every record on this device, deleted ones included. */
 async function readEverything() {
   const stores = {};
@@ -40,6 +64,7 @@ async function readEverything() {
 /** Saves every record on this device, deleted ones included, to one file. */
 export async function exportEverything() {
   const stores = await readEverything();
+  stores.photos = await photosToText(stores.photos);
   const text = JSON.stringify(buildBackup(stores, new Date()), null, 2);
   downloadFile(`volvo-logbook-backup-${today()}.json`, text, 'application/json');
   await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
@@ -55,7 +80,9 @@ export async function exportServicesCsv() {
 
 /** Reads a picked file and checks it, without changing anything yet. */
 export async function checkBackupFile(file) {
-  return readBackup(await file.text(), STORES);
+  const backup = readBackup(await file.text(), STORES);
+  if (backup.ok) backup.stores.photos = await photosFromText(backup.stores.photos);
+  return backup;
 }
 
 /**
@@ -75,10 +102,12 @@ export async function restoreBackup(backup) {
 /**
  * Makes a sync file and hands it over: to the phone's share sheet where the
  * browser allows that, otherwise as an ordinary download.
+ * Photos make the file much bigger, so they only go along when asked for.
  * Returns 'shared', 'downloaded' or 'cancelled'.
  */
-export async function sendSync() {
-  const stores = syncStores(await readEverything());
+export async function sendSync({ includePhotos = false } = {}) {
+  const stores = syncStores(await readEverything(), { includePhotos });
+  stores.photos = await photosToText(stores.photos);
   const text = JSON.stringify(buildBackup(stores, new Date(), 'sync'));
   const name = `volvo-logbook-sync-${today()}`;
 

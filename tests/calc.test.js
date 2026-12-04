@@ -450,3 +450,12 @@ test('backupOverdue after 60 days without a backup', () => {
   // Nothing recorded at all: nothing to nag about.
   assert.equal(backupOverdue(null, null, now), false);
 });
+
+// ---------- photos ----------
+
+test('fitWithin shrinks the longest side to the limit and keeps the shape', async () => {
+  const { fitWithin } = await import('../js/calc.js');
+  assert.deepEqual(fitWithin(4000, 3000), { width: 1280, height: 960 });
+  assert.deepEqual(fitWithin(3000, 4000), { width: 960, height: 1280 });
+  assert.deepEqual(fitWithin(800, 600), { width: 800, height: 600 }); // never enlarged
+});

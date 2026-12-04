@@ -10,6 +10,7 @@ import { get } from '../db.js';
 import { estimateOdometer } from '../calc.js';
 import { loadReadings, saveService, deleteService } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField } from '../format.js';
+import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 
 export const title = 'Service';
 export const tab = 'due';
@@ -46,6 +47,29 @@ export async function render(root, ctx) {
   const notes = el('textarea', { id: 'notes', rows: '3' }, editing?.notes ?? '');
   const problem = el('div', { class: 'problem small', role: 'alert' });
 
+  // ----- receipt photo -----
+  // Nothing is saved or deleted until the form itself is saved, so Cancel
+  // really does cancel. `receipt` is what the form currently shows:
+  //   { photo }  the one already stored    { blob }  a new one just picked    null  none
+  const stored = editing ? await getPhoto(editing.photoId) : null;
+  let receipt = stored ? { photo: stored } : null;
+  const receiptArea = el('div', { class: 'field' });
+  const picker = photoPicker(
+    (blob) => { receipt = { blob }; drawReceipt(); },
+    (message) => { problem.textContent = message; });
+
+  function drawReceipt() {
+    receiptArea.replaceChildren(
+      el('div', { class: 'label' }, 'Receipt photo (optional)'),
+      receipt
+        ? el('div', { class: 'photo-row' },
+            thumbnail(receipt.photo ?? { blob: receipt.blob }, 'Receipt'),
+            el('button', { type: 'button', class: 'plain', onclick: () => { receipt = null; drawReceipt(); } }, 'Remove'))
+        : el('button', { type: 'button', class: 'outline', onclick: () => picker.click() }, 'Add receipt photo'),
+      picker);
+  }
+  drawReceipt();
+
   async function onSubmit(event) {
     event.preventDefault();
     const when = fromDateField(date.value);
@@ -64,8 +88,14 @@ export async function render(root, ctx) {
       return;
     }
 
-    await saveService({
-      ...(editing || { photoId: null }),
+    // Work out the photo first: keep the stored one, save a new one, or none.
+    let photoId = receipt?.photo ? receipt.photo.id : null;
+    const fresh = receipt?.blob ? await addPhoto(receipt.blob) : null;
+    if (fresh) photoId = fresh.id;
+
+    const saved = await saveService({
+      ...editing,
+      photoId,
       date: when,
       odometer: Number.isFinite(odo) ? odo : null,
       scheduleItemId: item ? item.id : null,
@@ -75,6 +105,8 @@ export async function render(root, ctx) {
       doneBy: doneBy.value || null,
       notes: notes.value.trim(),
     }, editing);
+    if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
+    if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
     location.hash = backTo;
   }
 
@@ -90,12 +122,14 @@ export async function render(root, ctx) {
       field('Cost (optional)', cost, '$'),
       field('Who did it (optional)', doneBy),
       field('Notes (optional)', notes),
+      receiptArea,
       problem,
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
         editing && confirmButton('Delete', async () => {
           await deleteService(editing);
+          await deletePhoto(editing.photoId);
           location.hash = backTo;
         }))
     )

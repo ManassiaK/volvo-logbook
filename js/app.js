@@ -14,11 +14,12 @@ import * as settings from './screens/settings.js';
 import * as setup from './screens/setup.js';
 import * as schedule from './screens/schedule.js';
 import * as service from './screens/service.js';
+import * as inbox from './screens/inbox.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
 // and export `tab` to say which tab should stay highlighted.
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service };
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, inbox };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');

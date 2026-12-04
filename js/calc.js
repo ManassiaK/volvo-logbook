@@ -360,3 +360,14 @@ export function backupOverdue(lastBackupAt, firstRecordAt, now, days = 60) {
   if (!since) return false;
   return +now - Date.parse(since) > days * DAY;
 }
+
+// ---------- photos ----------
+
+/**
+ * The size to shrink a photo to so its longest side is at most `max` pixels,
+ * keeping its shape. Photos already small enough are left as they are.
+ */
+export function fitWithin(width, height, max = 1280) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}

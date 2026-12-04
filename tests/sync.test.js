@@ -169,3 +169,12 @@ test('syncSummary reads like a sentence', () => {
     '4 fill-ups added, 1 service updated, 1 odometer update added, 2 odometer updates deleted.'
   );
 });
+
+test('a photo record without its picture takes the picture from the other side', () => {
+  const empty = rec('p', 5, { blob: null });
+  const full = rec('p', 5, { blob: 'picture' });
+  assert.equal(mergeRecords([empty], [full]).toWrite[0].blob, 'picture');
+  assert.deepEqual(mergeRecords([full], [empty]).toWrite, []);
+  // A deleted photo has no picture on purpose and must not be refilled.
+  assert.deepEqual(mergeRecords([{ ...empty, deletedAt: day(5) }], [full]).toWrite, []);
+});

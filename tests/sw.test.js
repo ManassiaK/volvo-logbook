@@ -32,6 +32,12 @@ test('the offline list has no files that do not exist', () => {
   }
 });
 
+test('the saved-files name in sw.js carries the current version number', async () => {
+  const { VERSION } = await import('../js/version.js');
+  assert.match(read('sw.js'), new RegExp(`const CACHE = 'volvo-logbook-v${VERSION}';`),
+    'VERSION in js/version.js and CACHE in sw.js must be raised together');
+});
+
 test('the manifest only points at icons that exist', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const icon of manifest.icons) assert.doesNotThrow(() => readFileSync(new URL(icon.src, root)));

@@ -20,6 +20,12 @@ export const LOCAL_PREFIX = 'local:';
 const keyFieldOf = (storeName) => (storeName === 'settings' ? 'key' : 'id');
 const time = (iso) => (iso ? Date.parse(iso) : 0);
 
+// A photo record can arrive without its picture (a backup made on a device
+// that never had it). If the other side has the same photo with the picture,
+// take theirs even though it is no newer.
+const isMissingPicture = (ours, theirs) =>
+  !ours.deletedAt && !theirs.deletedAt && 'blob' in ours && !ours.blob && Boolean(theirs.blob);
+
 /**
  * Merges one store. Returns the records that need writing on this device and
  * a tally of what they mean to the user.
@@ -36,7 +42,7 @@ export function mergeRecords(local, incoming, keyField = 'id') {
       // A record that was created and deleted elsewhere is still stored, so
       // the deletion is remembered, but it is not news worth reporting.
       if (!theirs.deletedAt) tally.added += 1;
-    } else if (time(theirs.updatedAt) > time(ours.updatedAt)) {
+    } else if (time(theirs.updatedAt) > time(ours.updatedAt) || isMissingPicture(ours, theirs)) {
       toWrite.push(theirs);
       if (theirs.deletedAt && !ours.deletedAt) tally.deleted += 1;
       else if (!theirs.deletedAt && ours.deletedAt) tally.added += 1; // brought back
