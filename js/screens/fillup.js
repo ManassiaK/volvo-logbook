@@ -218,7 +218,7 @@ export async function render(root, ctx) {
 
   if (!editing && !fromPhoto) {
     root.append(
-      el('div', { class: 'card' },
+      el('div', { class: 'snap-area' },
         el('button', { type: 'button', class: 'outline wide', onclick: () => camera.click() },
           'No time? Snap a photo for later'),
         camera,

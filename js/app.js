@@ -71,7 +71,7 @@ async function showScreen() {
 
   if (failed) showError(`Something went wrong showing this screen: ${failed.message}`);
   else screenEl.replaceChildren(box);
-  window.scrollTo(0, 0);
+  document.getElementById('scroller').scrollTop = 0;
 }
 
 function showError(message) {

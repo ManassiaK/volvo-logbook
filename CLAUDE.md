@@ -67,6 +67,8 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 ## Patterns to follow
 
+**Layout.** The page never scrolls; only `#scroller` (around `#screen`) does, so the title and tabs stay put and a screen that fits does not move or bounce. Keep the blank Fill-up screen short enough to fit an iPhone without scrolling. The owner uses an iPhone 16 Pro Max.
+
 **Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
 
 **Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.

@@ -22,7 +22,11 @@
   </header>
 
   <!-- Each screen draws itself inside this element. See js/app.js. -->
-  <main id="screen" tabindex="-1"></main>
+  <!-- Only this box scrolls. The title above and the tabs below stay put, and a
+       screen short enough to fit does not move at all. See styles.css. -->
+  <div id="scroller">
+    <main id="screen" tabindex="-1"></main>
+  </div>
 
   <!-- The tabs are ordinary links. Tapping one changes the part of the address
        after the # sign, and app.js swaps the screen to match. -->
