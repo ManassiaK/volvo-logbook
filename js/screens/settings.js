@@ -14,6 +14,7 @@ import {
 import { fmtDate, fmtMiles, parseNumber } from '../format.js';
 import { inboxPhotos } from '../photos.js';
 import { VERSION, RELEASED } from '../version.js';
+import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
 
 export const title = 'Settings';
 
@@ -25,6 +26,7 @@ export async function render(root, ctx) {
   const estimate = estimateOdometer(await loadReadings(), new Date());
   const lastBackup = await getSetting(LAST_BACKUP_KEY);
   const waiting = (await inboxPhotos()).length;
+  const cloud = await cloudStatus();
 
   async function redraw(message) {
     notice = message;
@@ -84,6 +86,57 @@ export async function render(root, ctx) {
           await redraw('Backup restored.');
         })));
   });
+
+  // ----- automatic sync -----
+  const token = el('input', {
+    type: 'password', id: 'cloud-token', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+  });
+  const cloudProblem = el('div', { class: 'small problem', role: 'alert' }, cloud.problem ?? '');
+
+  async function report(result, done) {
+    if (result.ok) await redraw(done);
+    else if (result.offline) cloudProblem.textContent = 'No connection right now. It will sync when there is one.';
+    else cloudProblem.textContent = result.error;
+  }
+
+  async function startCloud(event) {
+    event.preventDefault();
+    if (!token.value.trim()) {
+      cloudProblem.textContent = 'Paste the access token first.';
+      token.focus();
+      return;
+    }
+    cloudProblem.textContent = 'Checking with GitHub…';
+    const result = await turnOn(token.value);
+    if (result.offline) await redraw('Automatic sync is on. It will start when there is a connection.');
+    else await report(result, 'Automatic sync is on.');
+  }
+
+  const syncedLine = cloud.lastSyncAt
+    ? `Last synced: ${fmtDate(cloud.lastSyncAt)}, ` +
+      new Date(cloud.lastSyncAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + '.'
+    : 'Not synced yet.';
+
+  const cloudCard = cloud.on
+    ? el('div', { class: 'card' },
+        el('h2', {}, 'Automatic sync'),
+        el('p', { class: 'small muted' }, `On. ${syncedLine} Photos are not included.`),
+        cloudProblem,
+        el('div', { class: 'button-row' },
+          confirmButton('Turn off', async () => { await turnOff(); await redraw('Automatic sync is off on this device.'); }),
+          el('button', { type: 'button', class: 'outline', onclick: async () => {
+            cloudProblem.textContent = 'Syncing…';
+            await report(await syncNow(), 'Synced.');
+          } }, 'Sync now')))
+    : el('form', { class: 'card', onsubmit: startCloud, novalidate: true },
+        el('h2', {}, 'Automatic sync'),
+        el('p', { class: 'small muted' },
+          'Keeps this device and your other one in step through a private file on your GitHub account. ',
+          'Create an access token at github.com/settings/tokens (classic token, with only "gist" ticked) ',
+          'and paste it here on each device.'),
+        field('Access token', token),
+        cloudProblem,
+        el('button', { type: 'submit', class: 'wide' }, 'Turn on'));
 
   // ----- sync -----
   // Receiving merges straight away. It never removes anything from this
@@ -160,8 +213,10 @@ export async function render(root, ctx) {
       el('p', { class: 'small muted' },
         'Reminders for individual items are on the Due screen: "Add to calendar" on each row.')),
 
+    cloudCard,
+
     el('div', { class: 'card' },
-      el('h2', {}, 'Sync with other device'),
+      el('h2', {}, 'Sync by hand'),
       el('p', { class: 'small muted' },
         'Send from one device, receive on the other. The two logbooks are merged, so nothing is lost on either side. ',
         'To bring both fully up to date, do it once in each direction.'),

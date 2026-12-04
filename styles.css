@@ -121,7 +121,7 @@ a { color: var(--accent); }
 .field-row { display: flex; align-items: baseline; gap: 8px; }
 .unit { width: 2rem; }
 
-input[type="text"], input[type="datetime-local"] {
+input[type="text"], input[type="password"], input[type="datetime-local"] {
   font: inherit;
   color: var(--text);
   background: var(--bg);

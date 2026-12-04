@@ -35,6 +35,13 @@ export const DEFAULT_VEHICLE_ID = 'vehicle-1';
 
 let dbPromise = null;
 
+// Automatic sync wants to know when something has been saved, so it can
+// upload it. It registers a function here, and save() calls it.
+let changeListener = null;
+export function onChange(listener) {
+  changeListener = listener;
+}
+
 /** Opens the database, creating the stores the first time the app runs. */
 export function openDb() {
   if (!dbPromise) {
@@ -111,6 +118,9 @@ export async function save(storeName, record) {
   };
   if (storeName !== 'settings' && !saved.id) saved.id = newId();
   await run(storeName, 'readwrite', (store) => store.put(saved));
+  // Device-only settings ("local:...") are never synced, so they are not news.
+  const deviceOnly = storeName === 'settings' && String(saved.key).startsWith('local:');
+  if (changeListener && !deviceOnly && storeName !== 'photos') changeListener();
   return saved;
 }
 

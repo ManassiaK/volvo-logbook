@@ -178,3 +178,10 @@ test('a photo record without its picture takes the picture from the other side',
   // A deleted photo has no picture on purpose and must not be refilled.
   assert.deepEqual(mergeRecords([{ ...empty, deletedAt: day(5) }], [full]).toWrite, []);
 });
+
+test('hasNews tells an empty merge from one with something to write', async () => {
+  const { hasNews } = await import('../js/sync.js');
+  const same = { fillups: [rec('a', 1)], services: [], scheduleItems: [], settings: [] };
+  assert.equal(hasNews(mergeAll(same, same, STORES).writes), false);
+  assert.equal(hasNews(mergeAll(same, { fillups: [rec('b', 1)] }, STORES).writes), true);
+});

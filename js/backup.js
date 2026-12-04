@@ -5,7 +5,7 @@
 import { STORES, getAll, setSetting, replaceEverything, putMany, ensureVehicle } from './db.js';
 import { seedSchedule } from './maintenance.js';
 import { buildBackup, readBackup, fillupsCsv, servicesCsv } from './exportformat.js';
-import { mergeAll, syncStores, syncSummary } from './sync.js';
+import { mergeAll, syncStores, syncSummary, LOCAL_PREFIX } from './sync.js';
 
 // Settings whose key starts with "local:" describe this device only (such as
 // when it was last backed up) and are never copied to another device.
@@ -65,6 +65,9 @@ async function readEverything() {
 export async function exportEverything() {
   const stores = await readEverything();
   stores.photos = await photosToText(stores.photos);
+  // Device-only settings stay out of the file. One of them is the access
+  // token for automatic sync, which must never end up in a backup.
+  stores.settings = stores.settings.filter((row) => !String(row.key).startsWith(LOCAL_PREFIX));
   const text = JSON.stringify(buildBackup(stores, new Date()), null, 2);
   downloadFile(`volvo-logbook-backup-${today()}.json`, text, 'application/json');
   await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
@@ -90,7 +93,13 @@ export async function checkBackupFile(file) {
  * This is the only place in the app that wipes data.
  */
 export async function restoreBackup(backup) {
-  await replaceEverything(backup.stores);
+  // This device's own settings (such as automatic sync) survive the restore.
+  const isLocal = (row) => String(row.key).startsWith(LOCAL_PREFIX);
+  const mine = (await getAll('settings', { includeDeleted: true })).filter(isLocal);
+  await replaceEverything({
+    ...backup.stores,
+    settings: [...backup.stores.settings.filter((row) => !isLocal(row)), ...mine],
+  });
   // An old or partial backup might lack the car or the schedule; put them back.
   await ensureVehicle();
   await seedSchedule();

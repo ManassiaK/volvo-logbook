@@ -148,3 +148,8 @@ export function syncSummary(tallies) {
   }
   return parts.length ? `${parts.join(', ')}.` : 'Nothing new. This device was already up to date.';
 }
+
+/** True if a merge result contains anything at all to write. */
+export function hasNews(writes) {
+  return Object.values(writes).some((records) => records.length > 0);
+}

@@ -5,7 +5,8 @@
 // "hashchange" event, and we draw the matching screen. Because it is a real
 // address change, the phone's back button works for free.
 
-import { ensureVehicle, getSetting } from './db.js';
+import { ensureVehicle, getSetting, onChange } from './db.js';
+import { syncNow } from './cloud.js';
 import { seedSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -98,6 +99,29 @@ async function start() {
   window.addEventListener('hashchange', showScreen);
   await showScreen();
   goOffline();
+  startCloudSync();
+}
+
+// Automatic sync (see cloud.js). It does nothing unless it has been turned
+// on in Settings, and it never gets in the way: everything is saved on this
+// device first, and the upload follows a moment later.
+function startCloudSync() {
+  async function sync() {
+    const result = await syncNow();
+    // If the other device's entries just arrived, redraw the screens that
+    // list things. Forms are left alone so nothing being typed is lost.
+    if (result.received && ['due', 'summary', 'inbox'].includes(currentRoute().name)) showScreen();
+  }
+  let timer = null;
+  onChange(() => {
+    clearTimeout(timer);
+    timer = setTimeout(sync, 2000); // wait for a pause, so several saves go up together
+  });
+  // Coming back to the app (switching to it, unlocking the phone) checks for news.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') sync();
+  });
+  sync();
 }
 
 // Two things that make the app dependable on a phone. Neither is needed for
