@@ -2,8 +2,8 @@
 // calc.js does the sums; this file fetches what the sums need and saves
 // the results. The screens call these instead of repeating the steps.
 
-import { DEFAULT_VEHICLE_ID, get, getAll, save, putRaw, remove } from './db.js';
-import { DEFAULT_SCHEDULE } from './schedule.js';
+import { DEFAULT_VEHICLE_ID, get, getAll, save, putRaw, remove, getSetting, setSetting } from './db.js';
+import { DEFAULT_SCHEDULE, scheduleCorrections } from './schedule.js';
 import {
   DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, sortByDate,
 } from './calc.js';
@@ -34,6 +34,18 @@ export async function seedSchedule() {
       deletedAt: null,
     });
   }
+}
+
+/**
+ * Brings a logbook started before version 11 into line with Volvo's booklet
+ * (see schedule.js). Saved the normal way, so the fix syncs to the other
+ * device. It runs once only: if you later set a value back on purpose, it
+ * stays as you set it.
+ */
+export async function correctSchedule() {
+  if (await getSetting('scheduleCheckedV11', false)) return;
+  for (const item of scheduleCorrections(await getAll('scheduleItems'))) await save('scheduleItems', item);
+  await setSetting('scheduleCheckedV11', true);
 }
 
 /** Every odometer value on record, from fill-ups, services and manual updates. */

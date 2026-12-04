@@ -8,7 +8,7 @@
 import { ensureVehicle, getSetting, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
-import { seedSchedule } from './maintenance.js';
+import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
 import * as summary from './screens/summary.js';
@@ -85,6 +85,7 @@ async function start() {
   try {
     await ensureVehicle();
     await seedSchedule();
+    await correctSchedule();
     await loadSoundSetting();
   } catch (err) {
     console.error(err);

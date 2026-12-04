@@ -46,3 +46,48 @@ export const DEFAULT_SCHEDULE = [
   item('sched-underbody-wash', 'Underbody wash', null, 12, 'Not in Volvo\'s schedule. After road-salt season'),
   item('sched-winter-tyres', 'Winter tyre swap', null, 6, '', false),
 ];
+
+// ---------- corrections for logbooks started before version 11 ----------
+//
+// The first starter list had three intervals that did not match Volvo's
+// booklet, and thinner notes. A logbook that already exists keeps its own
+// copy of the list, so the app corrects that copy once, when it starts.
+
+// What the starter list used to say: [intervalMiles, intervalMonths, note].
+const BEFORE_V11 = {
+  'sched-timing-belt': [120000, 120, 'Highest priority while history is unknown'],
+  'sched-tyre-rotation': [7500, null, ''],
+  'sched-brake-inspection': [10000, 12, ''],
+  'sched-cabin-filter': [20000, 24, ''],
+  'sched-air-filter': [40000, 48, 'Sooner in dusty conditions'],
+  'sched-brake-fluid': [40000, 24, ''],
+  'sched-spark-plugs': [60000, null, ''],
+  'sched-trans-fluid': [50000, null, 'Not in Volvo\'s schedule; a common precaution'],
+  'sched-coolant': [100000, 120, 'Verify'],
+  'sched-accessory-belt': [120000, 120, 'Often done with the timing belt'],
+  'sched-battery': [null, 12, 'Before winter'],
+  'sched-wipers': [null, 12, ''],
+  'sched-underbody-wash': [null, 12, 'After road-salt season'],
+};
+
+/**
+ * Given the schedule items in a logbook, returns corrected copies of the ones
+ * that need it. A value is only changed if it is still exactly what the old
+ * starter list had, so anything the owner set by hand is left alone.
+ */
+export function scheduleCorrections(items) {
+  const corrected = [];
+  for (const item of items) {
+    const old = BEFORE_V11[item.id];
+    const now = DEFAULT_SCHEDULE.find((entry) => entry.id === item.id);
+    if (!old || !now || item.deletedAt) continue;
+    const next = { ...item };
+    if (item.intervalMiles === old[0]) next.intervalMiles = now.intervalMiles;
+    if (item.intervalMonths === old[1]) next.intervalMonths = now.intervalMonths;
+    if ((item.note ?? '') === old[2]) next.note = now.note;
+    const changed = next.intervalMiles !== item.intervalMiles ||
+      next.intervalMonths !== item.intervalMonths || next.note !== (item.note ?? '');
+    if (changed) corrected.push(next);
+  }
+  return corrected;
+}

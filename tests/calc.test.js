@@ -497,3 +497,24 @@ test('priceLooksWrong flags swapped numbers but not ordinary prices or blanks', 
   assert.equal(priceLooksWrong(3.459), false);
   assert.equal(priceLooksWrong(null), false);
 });
+
+test('old starter values are corrected, hand-set values are left alone', async () => {
+  const { scheduleCorrections, DEFAULT_SCHEDULE } = await import('../js/schedule.js');
+  const old = (id, intervalMiles, intervalMonths, note = '') => ({ id, intervalMiles, intervalMonths, note, deletedAt: null });
+  const fixed = scheduleCorrections([
+    old('sched-spark-plugs', 60000, null),
+    old('sched-brake-fluid', 30000, 24),                 // miles set by hand
+    old('sched-cabin-filter', 20000, 24, 'my own note'), // note set by hand
+    old('sched-oil', 7500, 12, 'anything'),              // never needed correcting
+    old('custom-item', 60000, 24),
+  ]);
+  const byId = Object.fromEntries(fixed.map((item) => [item.id, item]));
+  assert.deepEqual(Object.keys(byId).sort(), ['sched-brake-fluid', 'sched-cabin-filter', 'sched-spark-plugs']);
+  assert.equal(byId['sched-spark-plugs'].intervalMiles, 70000);
+  assert.match(byId['sched-spark-plugs'].note, /70,000/);
+  assert.deepEqual([byId['sched-brake-fluid'].intervalMiles, byId['sched-brake-fluid'].intervalMonths], [30000, 36]);
+  assert.deepEqual([byId['sched-cabin-filter'].intervalMonths, byId['sched-cabin-filter'].note], [12, 'my own note']);
+  // The new starter list itself needs no correcting, and a second pass changes nothing.
+  assert.deepEqual(scheduleCorrections(DEFAULT_SCHEDULE.map((item) => ({ ...item, deletedAt: null }))), []);
+  assert.deepEqual(scheduleCorrections(fixed), []);
+});
