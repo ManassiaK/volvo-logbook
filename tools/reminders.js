@@ -87,7 +87,7 @@ async function readLogbook(gistToken) {
 }
 
 export async function main() {
-  const { GIST_TOKEN, GITHUB_TOKEN, GITHUB_REPOSITORY } = process.env;
+  const { GIST_TOKEN, GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER } = process.env;
   if (!GIST_TOKEN) {
     console.log('No GIST_TOKEN secret is set, so reminders are switched off. Nothing to do.');
     return;
@@ -104,7 +104,9 @@ export async function main() {
 
   for (const { title, body } of plan.open) {
     await github(GITHUB_TOKEN, `/repos/${GITHUB_REPOSITORY}/issues`, {
-      method: 'POST', body: JSON.stringify({ title, body }),
+      // Assigning the issue to the owner is what makes GitHub email them, even
+      // if they are not "watching" the repo.
+      method: 'POST', body: JSON.stringify({ title, body, assignees: [GITHUB_REPOSITORY_OWNER].filter(Boolean) }),
     });
   }
   for (const title of plan.close) {
