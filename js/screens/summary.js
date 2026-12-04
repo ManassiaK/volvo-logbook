@@ -5,10 +5,11 @@
 // Everything else (charts and the full history) sits behind a "More" tap.
 
 import { el } from '../ui.js';
-import { getAll } from '../db.js';
+import { getAll, getSetting } from '../db.js';
+import { LAST_BACKUP_KEY } from '../backup.js';
 import {
   sortByDate, pricePerGallon, mpgSegments, mpgByFillup, averageMpg, lastMpg,
-  costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN,
+  costPerMile, monthlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
 } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { lineChart, columnChart, dataTable } from '../charts.js';
@@ -33,6 +34,13 @@ export async function render(root) {
       costLine(cost),
       mpgLine(segments))
   );
+
+  // One quiet line if nothing has been backed up for a while.
+  const firstRecordAt = [...fillups, ...services, ...manual].map((r) => r.createdAt).sort()[0] ?? null;
+  if (backupOverdue(await getSetting(LAST_BACKUP_KEY), firstRecordAt, new Date())) {
+    root.append(el('p', { class: 'small muted lead' },
+      'No backup in over 60 days. ', el('a', { href: '#settings' }, 'Export one from Settings')));
+  }
 
   const more = el('details', { class: 'more', open: moreOpen },
     el('summary', {}, 'More'),

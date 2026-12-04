@@ -420,3 +420,33 @@ test('monthlySpending totals by month and fills empty months with zeros', () => 
 test('monthlySpending is empty with no records', () => {
   assert.deepEqual(monthlySpending([], []), []);
 });
+
+// =====================================================================
+// Reminders and backup
+// =====================================================================
+
+import { calendarOutOfDate, backupOverdue } from '../js/calc.js';
+
+test('calendarOutOfDate allows 14 days of drift either way', () => {
+  const onCalendar = new Date(2027, 2, 14, 12).toISOString();
+  assert.equal(calendarOutOfDate(onCalendar, new Date(2027, 2, 24, 12)), false);
+  assert.equal(calendarOutOfDate(onCalendar, new Date(2027, 2, 30, 12)), true);
+  assert.equal(calendarOutOfDate(onCalendar, new Date(2027, 1, 20, 12)), true);
+});
+
+test('calendarOutOfDate is false when nothing was exported or there is no date', () => {
+  assert.equal(calendarOutOfDate(null, new Date()), false);
+  assert.equal(calendarOutOfDate(new Date().toISOString(), null), false);
+});
+
+test('backupOverdue after 60 days without a backup', () => {
+  const now = new Date(2026, 5, 15);
+  const daysBefore = (n) => new Date(+now - n * DAY).toISOString();
+  assert.equal(backupOverdue(daysBefore(10), daysBefore(300), now), false);
+  assert.equal(backupOverdue(daysBefore(61), daysBefore(300), now), true);
+  // Never backed up: counted from the first record.
+  assert.equal(backupOverdue(null, daysBefore(20), now), false);
+  assert.equal(backupOverdue(null, daysBefore(90), now), true);
+  // Nothing recorded at all: nothing to nag about.
+  assert.equal(backupOverdue(null, null, now), false);
+});

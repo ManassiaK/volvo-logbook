@@ -336,3 +336,27 @@ export function monthlySpending(fillups, services) {
   }
   return out;
 }
+
+// =====================================================================
+// Reminders and backup
+// =====================================================================
+
+/**
+ * Has a maintenance item's estimated due date drifted more than 14 days
+ * from the date that was last put on the calendar?
+ */
+export function calendarOutOfDate(calendarDate, dueDate, toleranceDays = 14) {
+  if (!calendarDate || !dueDate) return false;
+  return Math.abs(+new Date(dueDate) - Date.parse(calendarDate)) > toleranceDays * DAY;
+}
+
+/**
+ * Is it time for the quiet "no recent backup" line? True when the last
+ * export or sync (or, if there has never been one, the first record) is
+ * more than 60 days old. False when there is nothing to back up.
+ */
+export function backupOverdue(lastBackupAt, firstRecordAt, now, days = 60) {
+  const since = lastBackupAt || firstRecordAt;
+  if (!since) return false;
+  return +now - Date.parse(since) > days * DAY;
+}
