@@ -61,7 +61,7 @@ js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
 js/screens/                one file per screen
 tests/                     node --test
-tools/                     dev server, icon generator (not part of the app)
+tools/                     dev server, icon generator, daily reminder job (not part of the app)
 .github/workflows/         tests that GitHub runs on every push and pull request
 ```
 
@@ -81,6 +81,8 @@ tools/                     dev server, icon generator (not part of the app)
 **Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings a schedule item up to its newest service, but only if one side had not seen that item's services, so a deliberate "unknown" survives. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
 
 **Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
+
+**Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public and the job must never print logbook data to its log.
 
 **Sounds** (`sound.js`) are synthesized with Web Audio, no files. Call `play('save' | 'done' | 'delete' | 'error')` after the action succeeds. The error sound is played centrally by `once()` in `ui.js` whenever a form leaves text in its `.problem` line. Nobody but the owner can hear them, so tune by their feedback.
 

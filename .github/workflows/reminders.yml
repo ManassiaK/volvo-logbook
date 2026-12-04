@@ -1,0 +1,32 @@
+# The daily maintenance reminder (see tools/reminders.js).
+#
+# Every morning GitHub reads the synced logbook and opens an issue on this
+# repo for anything overdue or coming up. GitHub emails the owner about each
+# new issue, and that email is the reminder.
+#
+# It does nothing until a secret called GIST_TOKEN is added under
+# Settings > Secrets and variables > Actions: an access token with only the
+# "gist" permission, the same kind the app's automatic sync uses.
+name: Reminders
+
+on:
+  schedule:
+    - cron: '0 13 * * *'   # once a day at 13:00 UTC (morning in North America)
+  workflow_dispatch:        # also adds a "Run workflow" button on the Actions page
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/reminders.js
+        env:
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { reminderPlan } from '../tools/reminders.js';
+
+const NOW = new Date(2026, 5, 1, 12);
+const ago = (days) => new Date(+NOW - days * 86400000).toISOString();
+const item = (name, extra = {}) => ({
+  id: name, name, enabled: true, intervalMiles: null, intervalMonths: 12,
+  historyUnknown: false, lastDoneDate: ago(30), lastDoneOdometer: null, deletedAt: null, ...extra,
+});
+const logbook = (scheduleItems) => ({
+  scheduleItems,
+  odometerReadings: [{ id: 'r', date: ago(1), odometer: 100000, deletedAt: null }],
+});
+
+test('overdue and coming-up items get a reminder; fine and unknown ones do not', () => {
+  const plan = reminderPlan(logbook([
+    item('Wipers', { lastDoneDate: ago(400) }),            // overdue
+    item('Battery', { lastDoneDate: ago(350) }),           // due in about two weeks
+    item('Oil'),                                           // fine
+    item('Belt', { historyUnknown: true }),                // no record
+    item('Winter tyres', { lastDoneDate: ago(400), enabled: false }),
+    item('Old item', { lastDoneDate: ago(400), deletedAt: ago(2) }),
+  ]), [], NOW);
+  assert.deepEqual(plan.open.map((issue) => issue.title), ['Reminder: Wipers', 'Reminder: Battery']);
+  assert.match(plan.open[0].body, /Overdue/);
+  assert.match(plan.open[1].body, /Coming up/);
+  assert.deepEqual(plan.close, []);
+});
+
+test('an item that already has an open reminder is not sent again', () => {
+  const plan = reminderPlan(logbook([item('Wipers', { lastDoneDate: ago(400) })]), ['Reminder: Wipers'], NOW);
+  assert.deepEqual(plan, { open: [], close: [] });
+});
+
+test('a reminder is closed once the item has been logged as done', () => {
+  const plan = reminderPlan(logbook([item('Wipers', { lastDoneDate: ago(1) })]), ['Reminder: Wipers'], NOW);
+  assert.deepEqual(plan, { open: [], close: ['Reminder: Wipers'] });
+});
+
+test('mileage counts too, using the estimated odometer', () => {
+  const oil = item('Oil', { intervalMiles: 5000, intervalMonths: null, lastDoneDate: null, lastDoneOdometer: 95200 });
+  const plan = reminderPlan(logbook([oil]), [], NOW);
+  assert.deepEqual(plan.open.map((issue) => issue.title), ['Reminder: Oil']);
+});
+
+test('an empty logbook asks for nothing', () => {
+  assert.deepEqual(reminderPlan({}, [], NOW), { open: [], close: [] });
+});

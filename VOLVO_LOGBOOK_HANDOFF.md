@@ -93,7 +93,11 @@ The starter list is in `js/schedule.js`. The values are starting points, not gos
 
 ## Reminders
 
-A web app cannot send its own notifications without a server, so reminders are calendar files (`.ics`).
+A web app cannot send its own notifications without a server. There are two kinds of reminder.
+
+**Email (optional).** With automatic sync on and a token added to the repo as the `GIST_TOKEN` secret, GitHub checks the logbook once a day and opens an issue for each item that is overdue or coming up. GitHub emails the owner about it, and the issue closes itself once the item is logged as done.
+
+**Calendar files (`.ics`).**
 
 - Per item: an all-day event on the estimated due date.
 - Monthly: one repeating "Update Volvo odometer" event.
