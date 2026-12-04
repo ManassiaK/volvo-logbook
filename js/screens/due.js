@@ -1,4 +1,6 @@
-// Due screen: every enabled maintenance item, most urgent first.
+// Due screen: every enabled maintenance item, most urgent first. Items with
+// no record are gathered into one group underneath, so they do not bury the
+// ones that have a real date.
 // Tapping a row opens the "Done today" form for that item. Rows with a due
 // date also have an "Add to calendar" button.
 
@@ -11,6 +13,9 @@ import { downloadFile } from '../backup.js';
 import { fmtDate, fmtDue, fmtMiles, STATUS_LABEL } from '../format.js';
 
 export const title = 'Due';
+
+// Remembers whether the "no record" group was opened.
+let unknownOpen = false;
 
 export async function render(root) {
   const { estimate, rows } = await loadDueList();
@@ -45,6 +50,17 @@ export async function render(root) {
           stale ? 'Export a fresh event' : item.calendarDate ? 'Export again' : 'Add to calendar')));
   }
 
+  const known = rows.filter((r) => r.due.status !== 'unknown');
+  const unknown = rows.filter((r) => r.due.status === 'unknown');
+  // With nothing else to show (a brand new logbook), the group starts open.
+  const unknownGroup = el('details', { class: 'unknown-group', open: unknownOpen || known.length === 0 },
+    el('summary', {},
+      `${unknown.length} with no record`,
+      el('span', { class: 'small muted' }, ' · assume due until you log them')),
+    el('ul', { class: 'due-list' }, unknown.map(row)));
+  // Only remember taps. When the group starts open by itself, that is not a choice.
+  if (known.length > 0) unknownGroup.addEventListener('toggle', () => { unknownOpen = unknownGroup.open; });
+
   // Where the odometer is thought to be, since every mileage figure below depends on it.
   root.append(
     estimate
@@ -55,7 +71,8 @@ export async function render(root) {
       : el('div', { class: 'card' },
           el('p', {}, 'No odometer reading yet, so mileage-based items cannot be worked out.'),
           el('a', { href: '#settings' }, 'Enter the odometer')),
-    el('ul', { class: 'due-list' }, rows.map(row)),
+    known.length > 0 && el('ul', { class: 'due-list' }, known.map(row)),
+    unknown.length > 0 && unknownGroup,
     el('p', { class: 'small muted' }, 'Tap an item when it has been done.'),
     el('a', { href: '#service/new', class: 'button-link outline wide' }, 'Log a repair or other cost')
   );

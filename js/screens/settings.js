@@ -21,6 +21,16 @@ export const title = 'Settings';
 // A one-off message to show after the screen is redrawn ("Backup restored").
 let notice = null;
 
+// Rarely used cards are folded shut. This remembers which ones were opened,
+// so a card does not snap shut when the screen is redrawn after an action.
+const openFolds = new Set();
+function fold(name, ...children) {
+  const box = el('details', { class: 'card fold', open: openFolds.has(name) },
+    el('summary', {}, name), children);
+  box.addEventListener('toggle', () => { if (box.open) openFolds.add(name); else openFolds.delete(name); });
+  return box;
+}
+
 export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
   const estimate = estimateOdometer(await loadReadings(), new Date());
@@ -77,7 +87,7 @@ export async function render(root, ctx) {
       // A sync file leaves things out on purpose, so replacing everything with
       // one would lose data. It belongs under Receive, which merges.
       importArea.replaceChildren(el('p', { class: 'problem small', role: 'alert' },
-        'That is a sync file, not a full backup. Use "Receive" under "Sync by hand" instead.'));
+        'That is a sync file, not a full backup. Open "Sync by hand" above and use "Receive" instead.'));
       return;
     }
     const c = backup.counts;
@@ -210,9 +220,7 @@ export async function render(root, ctx) {
       el('h2', {}, 'Maintenance'),
       el('ul', { class: 'history' },
         el('li', {}, el('a', { href: '#schedule' }, 'Maintenance schedule',
-          el('div', { class: 'small muted' }, 'Intervals, turn items on or off, add your own'))),
-        el('li', {}, el('a', { href: '#setup' }, 'Run setup again',
-          el('div', { class: 'small muted' }, 'Tick off what you know has been done'))))),
+          el('div', { class: 'small muted' }, 'Intervals, when each was last done, add your own'))))),
 
     el('div', { class: 'card' },
       el('h2', {}, 'Reminders'),
@@ -225,8 +233,7 @@ export async function render(root, ctx) {
 
     cloudCard,
 
-    el('div', { class: 'card' },
-      el('h2', {}, 'Sync by hand'),
+    fold('Sync by hand',
       el('p', { class: 'small muted' },
         'Send from one device, receive on the other. The two logbooks are merged, so nothing is lost on either side. ',
         'To bring both fully up to date, do it once in each direction.'),
@@ -237,8 +244,7 @@ export async function render(root, ctx) {
       syncInput,
       syncProblem),
 
-    el('div', { class: 'card' },
-      el('h2', {}, 'Backup'),
+    fold('Backup and export',
       el('p', { class: 'small muted' },
         cloud.on
           ? 'Automatic sync keeps a copy in your private GitHub file, without photos. A backup file has everything. '

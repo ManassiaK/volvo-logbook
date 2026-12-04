@@ -27,7 +27,7 @@ Four tabs.
 - Save shows a one-line result ("31.2 MPG, $3.19/gal") and returns to an empty form.
 
 **Due**
-- Maintenance items sorted by urgency: overdue, coming up, fine, unknown.
+- Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below.
 - Each row shows what is left in miles and time. Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional.
 - "Add to calendar" per row, and a button to log a one-off repair or cost.
 
@@ -81,7 +81,7 @@ All in `js/calc.js`, each tested.
 - A dash until there is enough data. Never a misleading number.
 
 **Due status**
-- Unknown history: "assume due", sorted near the top.
+- Unknown history: "assume due", ranked after overdue and coming up.
 - Otherwise the next due point by miles and by date, whichever comes first.
 - Overdue: past either. Coming up: within 500 miles or 30 days. Fine: the rest.
 - Due date by mileage = today + miles remaining ÷ daily rate.

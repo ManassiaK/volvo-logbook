@@ -34,7 +34,7 @@ Pushing to `main` is the release. For every change that ships:
 3. Add any new file to `FILES` in `sw.js`. A test fails if one is missing.
 4. `npm test`, commit, `git push origin main`.
 
-Installed copies answer from saved files first and refresh in the background, so an update shows on the **second** open. Settings shows the version number so the owner can check. On localhost the service worker is network-first, so edits show on refresh.
+Installed copies answer from saved files first and refresh in the background, so an update is saved on the first open after a release and runs from the next load. When the new service worker takes over, `app.js` shows a "New version ready. Tap to reload." bar. Settings shows the version number so the owner can check. On localhost the service worker is network-first, so edits show on refresh.
 
 Commits use the GitHub noreply address already set in this repo's git config. Do not change it.
 

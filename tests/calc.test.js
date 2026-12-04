@@ -320,7 +320,7 @@ test('a parked car (zero daily rate) gives miles left but no mileage date', () =
   assert.equal(due.status, 'fine');
 });
 
-test('sortDue puts overdue first, then unknown, then coming up, then fine', () => {
+test('sortDue puts overdue first, then coming up, then unknown, then fine', () => {
   const row = (name, status, daysAway, sortOrder = 0) => ({
     item: { name, sortOrder },
     due: { status, dueDate: daysAway == null ? null : new Date(+NOW + daysAway * DAY) },
@@ -334,7 +334,7 @@ test('sortDue puts overdue first, then unknown, then coming up, then fine', () =
     row('unknown-a', 'unknown', null, 1),
   ]);
   assert.deepEqual(sorted.map((r) => r.item.name),
-    ['overdue', 'unknown-a', 'unknown-b', 'soon', 'fine-sooner', 'fine-later']);
+    ['overdue', 'soon', 'unknown-a', 'unknown-b', 'fine-sooner', 'fine-later']);
 });
 
 // =====================================================================
@@ -488,4 +488,12 @@ test('a date field means now for today, midday for other days, unchanged if not 
   assert.equal(fromDateField('2026-06-09', null, now), new Date(2026, 5, 9, 12).toISOString());
   const stored = new Date(2026, 5, 9, 17, 45).toISOString();
   assert.equal(fromDateField('2026-06-09', stored, now), stored);
+});
+
+test('priceLooksWrong flags swapped numbers but not ordinary prices or blanks', async () => {
+  const { priceLooksWrong, pricePerGallon } = await import('../js/calc.js');
+  assert.equal(priceLooksWrong(pricePerGallon(11.5, 40)), true);  // gallons and dollars swapped
+  assert.equal(priceLooksWrong(pricePerGallon(40, 1.15)), true);  // decimal point slipped
+  assert.equal(priceLooksWrong(3.459), false);
+  assert.equal(priceLooksWrong(null), false);
 });

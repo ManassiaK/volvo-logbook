@@ -9,7 +9,7 @@
 
 import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
-import { pricePerGallon, lastReading, mpgByFillup } from '../calc.js';
+import { pricePerGallon, priceLooksWrong, lastReading, mpgByFillup } from '../calc.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 
@@ -68,6 +68,7 @@ export async function render(root, ctx) {
 
   const priceLine = el('div', { class: 'price-line' });
   const hint = el('div', { class: 'hint small', role: 'status' });
+  const priceHint = el('div', { class: 'hint small', role: 'status' });
   const problem = el('div', { class: 'problem small', role: 'alert' });
 
   // Recalculate the price and the "lower than last time" hint on every keystroke.
@@ -75,6 +76,10 @@ export async function render(root, ctx) {
     const price = pricePerGallon(parseNumber(total.value), parseNumber(gallons.value));
     // Three decimals here, so it can be checked against the pump's price.
     priceLine.textContent = price == null ? 'Price per gallon: —' : `Price per gallon: $${price.toFixed(3)}`;
+
+    priceHint.textContent = priceLooksWrong(price)
+      ? 'That price looks unusual. Check gallons and total paid are in the right boxes.'
+      : '';
 
     const odo = parseNumber(odometer.value);
     hint.textContent =
@@ -185,6 +190,7 @@ export async function render(root, ctx) {
       field('Gallons', gallons, 'gal'),
       field('Total paid', total, '$'),
       priceLine,
+      priceHint,
       hint,
       el('div', { class: 'minor-field' },
         el('label', { for: 'when' }, 'When'), when),

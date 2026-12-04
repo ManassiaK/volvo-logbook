@@ -14,6 +14,14 @@ export function pricePerGallon(totalCost, gallons) {
   return totalCost / gallons;
 }
 
+/**
+ * Is this price per gallon so far from normal that the numbers were probably
+ * typed in the wrong boxes? Only used for a gentle hint; nothing is blocked.
+ */
+export function priceLooksWrong(price) {
+  return price != null && (price < 1 || price > 10);
+}
+
 /** A copy of the records in date order, oldest first. Ties go by odometer. */
 export function sortByDate(records) {
   return [...records].sort(
@@ -254,12 +262,12 @@ export function dueStatus(item, { odometer, dailyRate: rate, now }) {
 }
 
 /**
- * Sorts rows of { item, due } by urgency: overdue first, then unknown
- * ("assume due"), then coming up, then fine. Within a group, the soonest
+ * Sorts rows of { item, due } by urgency: overdue first, then coming up,
+ * then unknown ("assume due"), then fine. Within a group, the soonest
  * due date comes first; ties keep the schedule's own order.
  */
 export function sortDue(rows) {
-  const rank = { overdue: 0, unknown: 1, soon: 2, fine: 3 };
+  const rank = { overdue: 0, soon: 1, unknown: 2, fine: 3 };
   const time = (row) => (row.due.dueDate ? +row.due.dueDate : Infinity);
   return [...rows].sort(
     (a, b) =>

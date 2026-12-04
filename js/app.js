@@ -133,12 +133,35 @@ function startCloudSync() {
 function goOffline() {
   // 1. The service worker (sw.js) saves the app's files so it opens with no signal.
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Offline mode unavailable:', err));
+    // If a service worker was already in charge when the page loaded and a
+    // different one takes over, a new version of the app has just been saved.
+    // The page is still running the old code, so offer to reload. (Not done
+    // automatically: you might be half way through typing an entry.)
+    const hadOne = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadOne) offerReload(); });
+    navigator.serviceWorker.register('sw.js')
+      .then((registration) => {
+        // An installed app can stay open for days, so also look when coming back to it.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') registration.update().catch(() => {});
+        });
+      })
+      .catch((err) => console.warn('Offline mode unavailable:', err));
   }
   // 2. Ask the browser not to clear the logbook data when the device runs low on space.
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {});
   }
+}
+
+function offerReload() {
+  if (document.querySelector('.update-bar')) return;
+  const bar = document.createElement('button');
+  bar.type = 'button';
+  bar.className = 'update-bar';
+  bar.textContent = 'New version ready. Tap to reload.';
+  bar.addEventListener('click', () => location.reload());
+  screenEl.before(bar);
 }
 
 start();
