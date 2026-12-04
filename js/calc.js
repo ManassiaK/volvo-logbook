@@ -259,3 +259,80 @@ export function sortDue(rows) {
       (a.item.sortOrder ?? 0) - (b.item.sortOrder ?? 0)
   );
 }
+
+// =====================================================================
+// Summary figures
+// =====================================================================
+
+/** MPG of the most recent tank that has an honest figure, or null. */
+export function lastMpg(segments) {
+  const valid = segments.filter((s) => s.valid);
+  return valid.length ? valid[valid.length - 1].mpg : null;
+}
+
+/** All-in cost per mile is held back until this many miles have been tracked. */
+export const MIN_MILES_FOR_ALL_IN = 1000;
+
+/**
+ * Cost per mile.
+ *
+ *   fuelOnly  fuel cost in the valid MPG segments ÷ miles in those segments.
+ *             Using only valid segments means a missed fill-up cannot skew it.
+ *   allIn     fuelOnly + (every service, repair and other cost ÷ all miles
+ *             tracked, from the first odometer reading to the latest).
+ *   totalMiles  the miles tracked, so the screen can say how far there is to go.
+ *
+ * Either figure is null until there is enough to go on. All-in waits for
+ * 1,000 tracked miles: one repair bill spread over the first 200 miles would
+ * give a frightening number that means nothing.
+ */
+export function costPerMile(fillups, services, readings) {
+  let fuelCost = 0;
+  let fuelMiles = 0;
+  for (const s of mpgSegments(fillups)) {
+    if (!s.valid) continue;
+    fuelCost += s.cost;
+    fuelMiles += s.miles;
+  }
+  const fuelOnly = fuelMiles > 0 ? fuelCost / fuelMiles : null;
+
+  const sorted = collectReadings(readings);
+  const totalMiles = sorted.length >= 2 ? sorted[sorted.length - 1].odometer - sorted[0].odometer : 0;
+
+  let otherCost = 0;
+  for (const s of services) {
+    if (Number.isFinite(s.cost)) otherCost += s.cost;
+  }
+
+  const allIn =
+    fuelOnly != null && totalMiles >= MIN_MILES_FOR_ALL_IN ? fuelOnly + otherCost / totalMiles : null;
+  return { fuelOnly, allIn, totalMiles: Math.max(0, totalMiles) };
+}
+
+/**
+ * Spending for each calendar month from the first record to the last, with
+ * empty months included as zeros so a chart has no holes.
+ * Returns [{ month: '2026-11', fuel, other }], oldest first.
+ */
+export function monthlySpending(fillups, services) {
+  const totals = new Map();
+  const keyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const add = (record, field, amount) => {
+    const d = new Date(record.date);
+    if (Number.isNaN(d.getTime()) || !Number.isFinite(amount)) return;
+    const key = keyOf(d);
+    if (!totals.has(key)) totals.set(key, { month: key, fuel: 0, other: 0 });
+    totals.get(key)[field] += amount;
+  };
+  for (const f of fillups) add(f, 'fuel', f.totalCost);
+  for (const s of services) add(s, 'other', s.cost);
+  if (totals.size === 0) return [];
+
+  const keys = [...totals.keys()].sort();
+  const [year, month] = keys[0].split('-').map(Number);
+  const out = [];
+  for (let d = new Date(year, month - 1, 1); keyOf(d) <= keys[keys.length - 1]; d.setMonth(d.getMonth() + 1)) {
+    out.push(totals.get(keyOf(d)) || { month: keyOf(d), fuel: 0, other: 0 });
+  }
+  return out;
+}

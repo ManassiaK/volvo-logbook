@@ -336,3 +336,87 @@ test('sortDue puts overdue first, then unknown, then coming up, then fine', () =
   assert.deepEqual(sorted.map((r) => r.item.name),
     ['overdue', 'unknown-a', 'unknown-b', 'soon', 'fine-sooner', 'fine-later']);
 });
+
+// =====================================================================
+// Summary figures
+// =====================================================================
+
+import { lastMpg, costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN } from '../js/calc.js';
+
+test('lastMpg is the newest valid tank, skipping a blanked one', () => {
+  const segs = mpgSegments([
+    fill('a', 1, 1000, 12),
+    fill('b', 8, 1300, 10),                             // 30
+    fill('c', 15, 1500, 10),                            // 20
+    fill('d', 30, 2400, 10, { missedPrevious: true }),  // none
+  ]);
+  assert.equal(lastMpg(segs), 20);
+  assert.equal(lastMpg([]), null);
+});
+
+test('cost per mile is blank with a single fill-up', () => {
+  const fills = [fill('a', 1, 1000, 12)];
+  const cpm = costPerMile(fills, [], fills);
+  assert.equal(cpm.fuelOnly, null);
+  assert.equal(cpm.allIn, null);
+});
+
+test('fuel-only cost per mile uses only valid segments', () => {
+  const fills = [
+    fill('a', 1, 1000, 12),
+    fill('b', 8, 1300, 10),                             // $30 over 300 mi
+    fill('c', 20, 1900, 10, { missedPrevious: true }),  // left out
+    fill('d', 27, 2200, 10),                            // $30 over 300 mi
+  ];
+  assert.equal(costPerMile(fills, [], fills).fuelOnly, 0.1);
+});
+
+test('all-in adds other costs spread over every mile tracked', () => {
+  const fills = [fill('a', 1, 10000, 12), fill('b', 20, 12000, 50)]; // $150 over 2,000 mi
+  const services = [{ date: fills[1].date, odometer: 12000, cost: 400 }, { date: fills[1].date, cost: null }];
+  const cpm = costPerMile(fills, services, [...fills, ...services]);
+  assert.equal(cpm.fuelOnly, 0.075);
+  assert.equal(cpm.totalMiles, 2000);
+  assert.equal(cpm.allIn, 0.075 + 400 / 2000);
+});
+
+test('all-in with no other costs equals fuel-only', () => {
+  const fills = [fill('a', 1, 10000, 12), fill('b', 20, 12000, 50)];
+  const cpm = costPerMile(fills, [], fills);
+  assert.equal(cpm.allIn, cpm.fuelOnly);
+});
+
+test('all-in stays blank until enough miles are tracked', () => {
+  const fills = [fill('a', 1, 10000, 12), fill('b', 8, 10300, 10)];
+  const services = [{ date: fills[1].date, odometer: 10300, cost: 400 }];
+  const cpm = costPerMile(fills, services, [...fills, ...services]);
+  assert.ok(cpm.totalMiles < MIN_MILES_FOR_ALL_IN);
+  assert.equal(cpm.fuelOnly, 0.1);
+  assert.equal(cpm.allIn, null); // not $1.43 a mile
+});
+
+test('total miles tracked counts manual odometer readings too', () => {
+  const fills = [fill('a', 10, 10000, 12), fill('b', 20, 10500, 20)];
+  const manual = [reading(1, 9000)];
+  assert.equal(costPerMile(fills, [], [...fills, ...manual]).totalMiles, 1500);
+});
+
+test('monthlySpending totals by month and fills empty months with zeros', () => {
+  const at = (y, m, d) => new Date(y, m - 1, d, 12).toISOString(); // local time, like the app
+  const fills = [
+    { date: at(2026, 1, 5), totalCost: 40 },
+    { date: at(2026, 1, 25), totalCost: 35 },
+    { date: at(2026, 4, 2), totalCost: 50 },
+  ];
+  const services = [{ date: at(2026, 4, 10), cost: 120 }, { date: at(2026, 4, 11), cost: null }];
+  assert.deepEqual(monthlySpending(fills, services), [
+    { month: '2026-01', fuel: 75, other: 0 },
+    { month: '2026-02', fuel: 0, other: 0 },
+    { month: '2026-03', fuel: 0, other: 0 },
+    { month: '2026-04', fuel: 50, other: 120 },
+  ]);
+});
+
+test('monthlySpending is empty with no records', () => {
+  assert.deepEqual(monthlySpending([], []), []);
+});
