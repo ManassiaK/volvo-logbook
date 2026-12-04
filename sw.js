@@ -1,0 +1,101 @@
+// sw.js: the service worker. This is what makes the app open with no signal.
+//
+// A service worker is a small script the browser keeps running in the
+// background for this site. Every time the app asks for one of its own files
+// (the page, the styles, the JavaScript), the request passes through here
+// first, and this script can answer from a saved copy instead of the network.
+//
+// It only ever handles the app's own files. Your logbook data is not stored
+// here; that lives in the database (see js/db.js) and never leaves the device.
+
+const CACHE = 'volvo-logbook-v1';
+
+// Every file the app needs to run. tests/sw.test.js fails if a file is added
+// to the project and forgotten here, because a missing file would mean a
+// broken app at the pump.
+const FILES = [
+  './',
+  'index.html',
+  'styles.css',
+  'manifest.webmanifest',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/apple-touch-icon.png',
+  'js/app.js',
+  'js/backup.js',
+  'js/calc.js',
+  'js/charts.js',
+  'js/db.js',
+  'js/exportformat.js',
+  'js/format.js',
+  'js/ics.js',
+  'js/maintenance.js',
+  'js/schedule.js',
+  'js/ui.js',
+  'js/screens/due.js',
+  'js/screens/fillup.js',
+  'js/screens/schedule.js',
+  'js/screens/service.js',
+  'js/screens/settings.js',
+  'js/screens/setup.js',
+  'js/screens/summary.js',
+];
+
+// While developing on this computer, always prefer fresh files so edits show
+// up on refresh. Saved copies are still used if the dev server is stopped.
+const DEVELOPING = ['localhost', '127.0.0.1'].includes(self.location.hostname);
+
+// "install" runs once, the first time the app is opened: save every file.
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+// "activate" runs when this version takes over: clear out any older saved set.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  event.respondWith(DEVELOPING ? freshFirst(request) : savedFirst(event));
+});
+
+// The normal way, on the phone: answer instantly from the saved copy, and
+// quietly fetch a newer one in the background for next time. So after the
+// app is updated, the change appears the second time you open it.
+async function savedFirst(event) {
+  const cache = await caches.open(CACHE);
+  const saved = await cache.match(event.request, { ignoreSearch: true });
+  const refresh = fetch(event.request, { cache: 'no-cache' }).then((response) => {
+    if (response.ok) cache.put(event.request, response.clone());
+    return response;
+  });
+  if (saved) {
+    event.waitUntil(refresh.catch(() => {})); // offline: nothing to refresh, and that is fine
+    return saved;
+  }
+  return refresh;
+}
+
+// The development way: network first, saved copy only if the network fails.
+async function freshFirst(request) {
+  const cache = await caches.open(CACHE);
+  try {
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+  } catch (err) {
+    const saved = await cache.match(request, { ignoreSearch: true });
+    if (saved) return saved;
+    throw err;
+  }
+}

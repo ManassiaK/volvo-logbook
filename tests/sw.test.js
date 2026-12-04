@@ -1,0 +1,38 @@
+// Guards the offline file list in sw.js. If a file the app needs is missing
+// from that list, the app would break with no signal, and nobody would
+// notice until they were standing at a pump.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const list = (dir) => readdirSync(new URL(dir, root), { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => `${dir}${entry.name}`);
+
+// Pull the quoted names out of "const FILES = [ ... ];"
+const listed = [...read('sw.js').match(/const FILES = \[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)]
+  .map((m) => m[1]);
+
+test('every app file is in the offline list', () => {
+  const needed = [
+    'index.html', 'styles.css', 'manifest.webmanifest',
+    ...list('icons/'), ...list('js/'), ...list('js/screens/'),
+  ];
+  const missing = needed.filter((file) => !listed.includes(file));
+  assert.deepEqual(missing, [], 'add these to FILES in sw.js');
+});
+
+test('the offline list has no files that do not exist', () => {
+  for (const file of listed) {
+    if (file === './') continue; // the folder itself, which serves index.html
+    assert.doesNotThrow(() => read(file), `sw.js lists ${file}, which is not in the project`);
+  }
+});
+
+test('the manifest only points at icons that exist', () => {
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  for (const icon of manifest.icons) assert.doesNotThrow(() => readFileSync(new URL(icon.src, root)));
+});

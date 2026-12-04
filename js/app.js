@@ -96,6 +96,20 @@ async function start() {
   }
   window.addEventListener('hashchange', showScreen);
   await showScreen();
+  goOffline();
+}
+
+// Two things that make the app dependable on a phone. Neither is needed for
+// the app to work, so a browser that refuses is simply ignored.
+function goOffline() {
+  // 1. The service worker (sw.js) saves the app's files so it opens with no signal.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Offline mode unavailable:', err));
+  }
+  // 2. Ask the browser not to clear the logbook data when the device runs low on space.
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist().catch(() => {});
+  }
 }
 
 start();

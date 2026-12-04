@@ -409,3 +409,10 @@ details > summary { cursor: pointer; }
 }
 .table-view th:first-child, .table-view td:first-child { text-align: left; }
 .table-view th { color: var(--muted); font-weight: 600; border-top: 0; }
+
+/* ---------- Wide screens: charts side by side ---------- */
+@media (min-width: 800px) {
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .charts .card { margin-bottom: 0; }
+  .charts { margin-bottom: 12px; }
+}
