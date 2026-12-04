@@ -1,0 +1,9 @@
+{
+  "name": "volvo-logbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test"
+  }
+}

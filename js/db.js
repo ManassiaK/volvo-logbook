@@ -1,0 +1,152 @@
+// db.js: the only file that talks to the browser's built-in database (IndexedDB).
+//
+// IndexedDB's own API is clumsy (lots of callbacks), so this file wraps it in
+// a handful of simple functions. Every other file calls these and never
+// touches IndexedDB directly:
+//
+//   getAll('fillups')            -> list of records (deleted ones hidden)
+//   get('fillups', id)           -> one record, or undefined
+//   save('fillups', {...})       -> adds or updates; fills in id and timestamps
+//   remove('fillups', id)        -> marks as deleted (see below)
+//   getSetting(key, fallback)    -> a stored setting
+//   setSetting(key, value)
+//
+// Deleting does not erase a record. It sets `deletedAt` and hides it. That way
+// the deletion can be passed to the other device during a sync; if the record
+// simply vanished, the other device would just add it back.
+
+const DB_NAME = 'volvo-logbook';
+const DB_VERSION = 1;
+
+// One "store" is like one table in a spreadsheet workbook.
+export const STORES = [
+  'vehicles',
+  'fillups',
+  'odometerReadings',
+  'scheduleItems',
+  'services',
+  'photos',
+  'settings',
+];
+
+// The one car gets a fixed id rather than a random one. If the phone and the
+// desktop each invented their own, a sync would end up with two cars.
+export const DEFAULT_VEHICLE_ID = 'vehicle-1';
+
+let dbPromise = null;
+
+/** Opens the database, creating the stores the first time the app runs. */
+export function openDb() {
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+      // Runs only when the database is new or DB_VERSION has gone up.
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        for (const name of STORES) {
+          if (!db.objectStoreNames.contains(name)) {
+            // Settings are looked up by their name ("key"); everything else by id.
+            db.createObjectStore(name, { keyPath: name === 'settings' ? 'key' : 'id' });
+          }
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+  return dbPromise;
+}
+
+/**
+ * Runs one database operation and returns its result as a Promise.
+ * `work` receives the store and returns an IndexedDB request.
+ */
+async function run(storeName, mode, work) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, mode);
+    const request = work(tx.objectStore(storeName));
+    // Wait for the whole transaction, so a save is truly on disk when we return.
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/** A random id that will never clash between devices. */
+export function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  // Fallback for pages not served over HTTPS (e.g. testing over home wifi).
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/** All records in a store. Deleted ones are hidden unless you ask for them. */
+export async function getAll(storeName, { includeDeleted = false } = {}) {
+  const all = await run(storeName, 'readonly', (store) => store.getAll());
+  return includeDeleted ? all : all.filter((r) => !r.deletedAt);
+}
+
+/** One record by id (or by key, for settings). */
+export function get(storeName, id) {
+  return run(storeName, 'readonly', (store) => store.get(id));
+}
+
+/**
+ * Adds a new record or updates an existing one, and returns the saved copy.
+ * Fills in the housekeeping fields so callers never have to think about them.
+ */
+export async function save(storeName, record) {
+  const now = new Date().toISOString();
+  const saved = {
+    vehicleId: DEFAULT_VEHICLE_ID,
+    createdAt: now,
+    deletedAt: null,
+    ...record,
+    updatedAt: now,
+  };
+  if (storeName !== 'settings' && !saved.id) saved.id = newId();
+  await run(storeName, 'readwrite', (store) => store.put(saved));
+  return saved;
+}
+
+/**
+ * Writes a record exactly as given, without touching its timestamps.
+ * Only sync and import use this, because they must keep the original times.
+ */
+export function putRaw(storeName, record) {
+  return run(storeName, 'readwrite', (store) => store.put(record));
+}
+
+/** Marks a record as deleted. */
+export async function remove(storeName, id) {
+  const existing = await get(storeName, id);
+  if (!existing || existing.deletedAt) return;
+  await save(storeName, { ...existing, deletedAt: new Date().toISOString() });
+}
+
+export async function getSetting(key, fallback = null) {
+  const row = await get('settings', key);
+  return row && !row.deletedAt ? row.value : fallback;
+}
+
+export function setSetting(key, value) {
+  return save('settings', { key, value });
+}
+
+/** Makes sure the car itself exists in the database. Safe to call every start. */
+export async function ensureVehicle() {
+  const existing = await get('vehicles', DEFAULT_VEHICLE_ID);
+  if (existing) return existing;
+  return save('vehicles', {
+    id: DEFAULT_VEHICLE_ID,
+    name: 'Volvo S60 T5',
+    year: 2013,
+    model: 'S60 T5',
+    notes: '',
+  });
+}

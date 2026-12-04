@@ -1,0 +1,53 @@
+// A tiny web server for development only. Run it with:  npm start
+// Then open http://localhost:8000 in a browser.
+//
+// Why it exists: browsers refuse to load JavaScript modules (and, later, the
+// service worker) from a file opened by double-clicking. They need a real
+// http:// address. This serves the project folder at one, using nothing but
+// what ships with Node. It is not part of the app and is never uploaded.
+
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const PORT = Number(process.env.PORT) || 8000;
+
+// Tells the browser what kind of file it is receiving.
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+createServer(async (req, res) => {
+  try {
+    let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (path.endsWith('/')) path += 'index.html';
+
+    // Never serve anything outside the project folder.
+    const file = normalize(join(ROOT, path));
+    if (file !== ROOT && !file.startsWith(ROOT + sep)) {
+      res.writeHead(403).end('Forbidden');
+      return;
+    }
+
+    const body = await readFile(file);
+    res.writeHead(200, {
+      'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
+      // Always send the newest file, so edits show up on refresh.
+      'Cache-Control': 'no-store',
+    });
+    res.end(body);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
+  }
+}).listen(PORT, () => {
+  console.log(`Volvo Logbook running at http://localhost:${PORT}`);
+});
