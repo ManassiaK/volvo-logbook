@@ -71,7 +71,7 @@ function renderForm(root, item) {
       return;
     }
 
-    const when = fromDateField(doneDate.value);
+    const when = fromDateField(doneDate.value, item?.lastDoneDate);
     const odo = parseNumber(doneOdo.value);
     const hasHistory = known.checked && (when || odo > 0);
     await save('scheduleItems', {

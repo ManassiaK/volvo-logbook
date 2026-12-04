@@ -57,7 +57,7 @@ export async function render(root) {
     }
 
     for (const { item, known, date, odo } of blocks) {
-      const doneDate = fromDateField(date.value);
+      const doneDate = fromDateField(date.value, item.lastDoneDate);
       const doneOdo = parseNumber(odo.value);
       const hasInfo = known.checked && (doneDate || doneOdo > 0);
       const next = hasInfo

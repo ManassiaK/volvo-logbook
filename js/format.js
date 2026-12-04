@@ -37,11 +37,16 @@ export function toDateField(date) {
 
 /**
  * Reads a date field back into a stored date, or null if it is empty.
- * Midday is used so the day cannot slip to the one before or after when
+ *
+ * If the day is the same as `previous` (the stored date being edited), that
+ * is kept exactly. Today means this moment, so that it sorts correctly against
+ * fill-ups made earlier or later in the day. For any other day midday is used so the day cannot slip to the one before or after when
  * the clocks change or the phone travels across a time zone.
  */
-export function fromDateField(text) {
+export function fromDateField(text, previous = null, now = new Date()) {
   if (!text) return null;
+  if (previous && toDateField(previous) === text) return previous;
+  if (toDateField(now) === text) return new Date(now).toISOString();
   const d = new Date(`${text}T12:00`);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }

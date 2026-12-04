@@ -480,3 +480,12 @@ test('a reminder for something already overdue is dated today', async () => {
   assert.equal(+reminderDate(new Date(2025, 0, 1), now), +now);
   assert.equal(+reminderDate(new Date(2026, 8, 1), now), +new Date(2026, 8, 1));
 });
+
+test('a date field means now for today, midday for other days, unchanged if not edited', async () => {
+  const { fromDateField } = await import('../js/format.js');
+  const now = new Date(2026, 5, 10, 8, 30);
+  assert.equal(fromDateField('2026-06-10', null, now), now.toISOString());
+  assert.equal(fromDateField('2026-06-09', null, now), new Date(2026, 5, 9, 12).toISOString());
+  const stored = new Date(2026, 5, 9, 17, 45).toISOString();
+  assert.equal(fromDateField('2026-06-09', stored, now), stored);
+});

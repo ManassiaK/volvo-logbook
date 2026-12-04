@@ -90,7 +90,7 @@ export async function render(root, ctx) {
 
   async function onSubmit(event) {
     event.preventDefault();
-    const when = fromDateField(date.value);
+    const when = fromDateField(date.value, editing?.date);
     const name = item ? item.name : titleInput.value.trim();
     const odo = parseNumber(odometer.value);
     const paid = parseNumber(cost.value);
