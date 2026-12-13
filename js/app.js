@@ -16,6 +16,7 @@ import { tick } from './haptics.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
+import { startKeyboardBar } from './keyboard.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -244,6 +245,7 @@ async function start() {
   feelTaps();
   await showScreen();
   startBadges();
+  startKeyboardBar();
   goOffline();
   startCloudSync();
 }

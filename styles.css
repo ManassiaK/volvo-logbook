@@ -344,6 +344,29 @@ body {
 }
 .tab-bar a[data-tab="settings"] .badge { background: var(--accent); color: var(--accent-text); }
 
+/* The Save bar that rides above the phone's keyboard while you type in a
+   form (keyboard.js makes it and sets "top" to keep it on the keyboard's
+   edge). The same frosted glass as the tab bar, which the keyboard is
+   covering at the time. It fades up each time it appears. */
+.keyboard-bar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 20;
+  padding: 8px 16px;
+  background: var(--glass);
+  border-top: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
+  animation: rise 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.keyboard-bar button { display: block; width: 100%; max-width: 608px; margin: 0 auto; }
+.keyboard-bar .problem { max-width: 608px; margin: 0 auto 6px; }
+.keyboard-bar .problem:empty { display: none; }
+/* With the keyboard up ("keyboard-up" and --keyboard are set by keyboard.js)
+   the screen gets enough room underneath to scroll its last box clear of
+   the keyboard and the bar. */
+.keyboard-up #screen { padding-bottom: calc(var(--keyboard, 0px) + 96px); }
+
 /* A soft fade behind the tab bar, so a screen scrolling underneath melts
    away instead of being chopped off. It cannot be tapped (pointer-events). */
 body::after {
