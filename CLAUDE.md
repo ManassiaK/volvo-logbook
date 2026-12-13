@@ -56,6 +56,7 @@ js/backup.js               export, import, Send/Receive by hand
 js/cloud.js                automatic sync through a private gist
 js/photos.js               shrink, store, link and show photos
 js/sound.js                synthesized sounds for save, done, delete, error
+js/haptics.js              a tick you can feel on a press (iPhone trick, untested from here)
 js/maintenance.js          schedule seeding, due list, saving services
 js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
@@ -70,6 +71,8 @@ tools/                     dev server, icon generator, daily reminder job (not p
 **Layout.** The page never scrolls; only `#scroller` (around `#screen`) does, so the title and tabs stay put and a screen that fits does not move or bounce. Keep the blank Fill-up screen short enough to fit an iPhone without scrolling. The owner uses an iPhone 16 Pro Max.
 
 **Look.** Modelled on a phone's own apps; all of it lives in `styles.css`, which opens with a map of itself. The tab bar floats over the page, so `#screen` carries bottom padding the height of the bar and screens scroll underneath it. Cards have no outline (a shadow in light mode, a faint edge in dark). Buttons come in three strengths: filled (the one main action), `.outline` (a faint blue wash, despite the name) and `.plain` (blue text). A text box's visible box is its `.field-row`, so the unit sits inside it. `checkRow` checkboxes are drawn as switches. The dial card on Fill-up (`.hero`, drawn by `dial()` in `charts.js`) wears the icon's colours in light and dark alike. Adding anything above the Fill-up form pushes Save down, towards where the keyboard covers it; take the height back somewhere else. Colours are custom properties at the top of the file: `--accent` fills buttons, `--link` is the same blue as text; add new colours there, for light and dark both.
+
+**Movement.** Section 6 of `styles.css`, apart from how buttons move when pressed, which is with the buttons. A press goes down fast (the `:active` rule) and comes back on a spring (the transition on the resting rule, using `--spring`). Anything that animates when it appears must not replay on a redraw, so each is tied to a class that is only there at the right moment: `screen-in` (app.js adds it on arrival and removes it under a second later), `opened-by-tap` (app.js adds it to a folded section the owner taps open), `shake` and `armed` (ui.js). `feelTaps` in app.js also calls `tick()` from `haptics.js` on real presses. Everything is switched off by the reduced-motion rule at the end of the file.
 
 **Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
 
@@ -100,6 +103,6 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 Tests cover the maths, not the screens. After changing a screen, open it in the browser at phone width and try it. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
 
-Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet.
+Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet, and whether presses give a tick (`haptics.js`). The Browser pane freezes animations while it is hidden, so read their end state with `document.getAnimations().forEach((a) => a.finish())` rather than trusting a screenshot.
 
 When editing files by script, never use `String.replace` with a replacement containing `$`. Use `split`/`join` and assert exactly one match.

@@ -8,6 +8,7 @@
 import { ensureVehicle, getSetting, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
+import { tick } from './haptics.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -60,8 +61,8 @@ async function showScreen({ keepScroll = false } = {}) {
   // moment, so if another tab was tapped meanwhile, this box is thrown away
   // instead of landing on top of the newer screen.
   const box = document.createElement('div');
-  // A screen opened by a tap fades up into place (see "screen-in" in
-  // styles.css). One that is only being redrawn where it stands does not.
+  // A screen opened by a tap builds itself from the top, block by block (see
+  // "screen-in" in styles.css). One only being redrawn where it stands does not.
   if (!keepScroll) box.className = 'screen-in';
   let failed = null;
   try {
@@ -77,6 +78,9 @@ async function showScreen({ keepScroll = false } = {}) {
 
   if (failed) showError(`Something went wrong showing this screen: ${failed.message}`);
   else screenEl.replaceChildren(box);
+  // The arrival is over well within a second. Taking the class off then means
+  // anything the screen draws later (the form after a save) just appears.
+  setTimeout(() => box.classList.remove('screen-in'), 800);
   if (!keepScroll) document.getElementById('scroller').scrollTop = 0;
 }
 
@@ -107,6 +111,7 @@ async function start() {
   }
   window.addEventListener('hashchange', () => showScreen());
   watchScroll();
+  feelTaps();
   await showScreen();
   goOffline();
   startCloudSync();
@@ -121,6 +126,27 @@ function watchScroll() {
   scroller.addEventListener('scroll', () => {
     header.classList.toggle('scrolled', scroller.scrollTop > 2);
   }, { passive: true });
+}
+
+// Small things that make a press feel like a press. The app works the same
+// without any of them.
+function feelTaps() {
+  // An iPhone only shows a button's "pressed" look (the :active rules in
+  // styles.css) on a page that listens for touches. So listen, and do nothing.
+  document.addEventListener('touchstart', () => {}, { passive: true });
+
+  document.addEventListener('click', (event) => {
+    // A click the app made itself (opening the camera, say) is not a press.
+    if (!event.isTrusted || !(event.target instanceof Element)) return;
+    // A tick you can feel, for buttons, tabs, switches and fold-open bars.
+    const pressed = event.target.closest(
+      'button, .button-link, .tab-bar a, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
+    if (pressed) tick();
+    // Mark a folded section that was opened by hand, so styles.css can ease
+    // it open. One that is simply drawn already open has no mark and stays still.
+    const summary = event.target.closest('summary');
+    if (summary) summary.parentElement.classList.add('opened-by-tap');
+  });
 }
 
 // Automatic sync (see cloud.js). It does nothing unless it has been turned

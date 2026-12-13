@@ -10,7 +10,8 @@
      3. Building blocks: cards, buttons, text boxes, switches, lists
      4. Things that belong to one screen (Fill-up, Due, Summary, charts, photos)
      5. Wide screens (desktop)
-     6. Movement, and switching it off for people who ask for less of it */
+     6. Movement: what happens when things arrive, get pressed, or go wrong,
+        and switching it all off for people who ask for less of it */
 
 
 /* ---------- 1. Colours and sizes used everywhere ----------
@@ -34,6 +35,7 @@
   --accent-text: #ffffff;
   --link: #1a56b0;
   --tint: rgb(26 86 176 / 0.1);
+  --accent-glow: rgb(26 86 176 / 0.32);  /* the shadow under a filled button */
   --tint-danger: rgb(192 39 29 / 0.09);
   --press: rgb(15 23 34 / 0.06); /* laid over a row while a finger is on it */
   --switch-off: #d3d7de;
@@ -48,6 +50,12 @@
   --glass: rgb(255 255 255 / 0.78);
   --glass-line: rgb(15 23 34 / 0.08);
   --glass-shadow: 0 10px 30px rgb(15 23 34 / 0.16), 0 1px 3px rgb(15 23 34 / 0.08);
+
+  /* Two "springs": ways of moving that run a little past the target and
+     settle back, like something with weight. Used wherever a thing is let
+     go of or slides into place. --spring is the bouncier of the two. */
+  --spring: cubic-bezier(0.25, 1.9, 0.5, 1);
+  --spring-soft: cubic-bezier(0.3, 1.35, 0.5, 1);
 
   --radius: 14px;        /* buttons and text boxes */
   --radius-card: 18px;
@@ -73,6 +81,7 @@
     --accent-text: #ffffff;
     --link: #78b2ff;
     --tint: rgb(90 160 255 / 0.16);
+    --accent-glow: rgb(42 116 216 / 0.38);
     --tint-danger: rgb(255 138 128 / 0.13);
     --press: rgb(255 255 255 / 0.07);
     --switch-off: #3a404a;
@@ -190,7 +199,9 @@ body {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-  transition: color 0.15s, background-color 0.15s, transform 0.12s;
+  position: relative;   /* keeps the tabs in front of the sliding patch below */
+  z-index: 1;
+  transition: color 0.2s, transform 0.45s var(--spring);
 }
 .tab-bar svg {
   width: 24px; height: 24px;
@@ -206,7 +217,33 @@ body {
   background: var(--tint);
   font-weight: 600;
 }
-.tab-bar a:active { transform: scale(0.94); }
+/* Pressed: the tab shrinks at once, and springs back when let go. */
+.tab-bar a:active { transform: scale(0.9); transition-duration: 0.08s; transition-timing-function: ease-out; }
+/* The icon of the tab you just chose pops up to size. */
+.tab-bar a[aria-current="page"] svg { animation: tab-pop 0.45s var(--spring-soft); }
+
+/* The blue patch is one shape that slides from tab to tab, rather than four
+   that switch on and off. :has() asks "which tab is lit?" and sets --tab to
+   its position (0 to 3); the patch moves that many tab-widths along. A
+   browser too old for :has() skips this block and keeps the plain patches. */
+@supports selector(:has(a)) {
+  .tab-bar a[aria-current="page"] { background: none; }
+  .tab-bar::before {
+    content: "";
+    position: absolute;
+    top: 6px; bottom: 6px; left: 6px;
+    width: calc((100% - 18px) / 4);   /* four tabs, less the bar's padding and gaps */
+    border-radius: 26px;
+    background: var(--tint);
+    opacity: 0;
+    transform: translateX(calc((100% + 2px) * var(--tab, 0)));
+    transition: transform 0.45s var(--spring-soft), opacity 0.2s;
+  }
+  .tab-bar:has(a[aria-current])::before { opacity: 1; }
+  .tab-bar:has(a:nth-child(2)[aria-current]) { --tab: 1; }
+  .tab-bar:has(a:nth-child(3)[aria-current]) { --tab: 2; }
+  .tab-bar:has(a:nth-child(4)[aria-current]) { --tab: 3; }
+}
 .tab-bar a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 
 /* A soft fade behind the tab bar, so a screen scrolling underneath melts
@@ -288,10 +325,24 @@ button {
   color: var(--accent-text);
   cursor: pointer;
   touch-action: manipulation;  /* no double-tap zoom, so taps register at once */
-  transition: transform 0.12s, filter 0.12s, background-color 0.15s;
+  -webkit-user-select: none;
+  user-select: none;
+  /* A thin highlight along the top edge and a soft blue shadow underneath
+     make the main button look raised off the card. */
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 5px 14px var(--accent-glow);
+  /* This is how it comes back UP after a press: unhurried, and springing a
+     touch past full size before settling. */
+  transition: transform 0.45s var(--spring), box-shadow 0.3s, filter 0.3s, background-color 0.15s;
 }
-/* Pressed: the button dips a little, like a real one. */
-button:active { transform: scale(0.97); filter: brightness(0.92); }
+/* Pressed: it goes DOWN fast. It shrinks, darkens, and its shadow closes up,
+   as if pushed into the card. Letting go hands back to the rule above. */
+button:active {
+  transform: scale(0.955);
+  filter: brightness(0.88);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 3px var(--accent-glow);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
 button:focus-visible, a:focus-visible, summary:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
@@ -300,9 +351,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 button:focus-visible { border-radius: var(--radius); }
 
 button.wide { width: 100%; margin-top: 10px; }
-button.outline, .button-link.outline { background: var(--tint); color: var(--link); }
-button.danger { background: var(--tint-danger); color: var(--overdue); }
-button.plain { background: transparent; color: var(--link); font-weight: 500; padding: 0 12px; }
+/* The quieter kinds lie flat on the card, so they have no shadow. */
+button.outline, .button-link.outline { background: var(--tint); color: var(--link); box-shadow: none; }
+button.danger { background: var(--tint-danger); color: var(--overdue); box-shadow: none; }
+button.plain { background: transparent; color: var(--link); font-weight: 500; padding: 0 12px; box-shadow: none; }
+button.plain:active { opacity: 0.55; }
+/* Delete after its first tap ("Tap again to delete"): solid red, so there is
+   no missing that the next tap counts. ui.js adds the "armed" class. */
+button.danger.armed { background: var(--overdue); color: var(--surface); animation: bump 0.4s var(--spring); }
 
 .button-row {
   display: flex;
@@ -318,13 +374,19 @@ button.plain { background: transparent; color: var(--link); font-weight: 500; pa
   align-items: center;
   padding: 0 12px;
   border-radius: var(--radius);
-  transition: transform 0.12s, filter 0.12s;
+  transition: transform 0.45s var(--spring), filter 0.3s, opacity 0.3s;
+}
+.button-link:active {
+  transform: scale(0.955);
+  opacity: 0.55;
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
 }
 /* A plain text link is pulled left by its own padding, so its words line up
    with the edge of the boxes above it while the area to tap stays wide. */
 .button-link:not(.outline) { margin-left: -12px; }
 .button-link.outline { justify-content: center; padding: 0 20px; font-weight: 600; }
-.button-link.outline:active { transform: scale(0.97); filter: brightness(0.92); }
+.button-link.outline:active { opacity: 1; filter: brightness(0.88); }
 .button-link.wide { display: flex; width: 100%; }
 
 /* ----- text boxes -----
@@ -444,10 +506,14 @@ select {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
-  transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.3, 1);
+  transition: transform 0.3s var(--spring-soft), width 0.2s;
 }
 .check input:checked { background: var(--accent); }
 .check input:checked::before { transform: translateX(20px); }
+/* While a finger is on it, the knob stretches towards the other side, the
+   way the switches in the phone's own Settings do. */
+.check:active input::before { width: 31px; }
+.check:active input:checked::before { transform: translateX(15px); }
 .check input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; box-shadow: none; }
 
 /* ----- lists -----
@@ -490,8 +556,9 @@ select {
   font-weight: 500;
   text-align: left;
   border-radius: 0;
+  box-shadow: none;
 }
-.row-button:active { transform: none; filter: none; }
+.row-button:active { transform: none; filter: none; box-shadow: none; }
 .row-button .small { font-weight: 400; margin-top: 1px; }
 
 /* A list row that leads to another screen: the small arrow at the right says so. */
@@ -526,6 +593,12 @@ details > summary {
   padding-right: 30px;
 }
 details > summary::-webkit-details-marker { display: none; }
+.more > summary, .unknown-group > summary { transition: transform 0.45s var(--spring); }
+.more > summary:active, .unknown-group > summary:active {
+  transform: scale(0.98);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
 details > summary::after {
   content: "";
   position: absolute;
@@ -574,9 +647,14 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
   box-shadow: 0 8px 22px rgb(20 54 92 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08);
   color: #fff;
   font-weight: 400;
-  transition: transform 0.12s;
+  transition: transform 0.45s var(--spring), filter 0.3s;
 }
-a.hero:active { transform: scale(0.985); }
+a.hero:active {
+  transform: scale(0.97);
+  filter: brightness(0.9);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
 .hero-text { flex: 1; min-width: 0; }
 .hero-label {
   font-size: 11.5px;
@@ -632,7 +710,13 @@ a.hero::after {
   font-size: 0.875rem;
   font-weight: 600;
 }
-.hero-edit:active { background: rgb(255 255 255 / 0.28); }
+.hero-edit { transition: transform 0.45s var(--spring), background-color 0.2s; }
+.hero-edit:active {
+  background: rgb(255 255 255 / 0.3);
+  transform: scale(0.93);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
 .hero:focus-visible, .hero-edit:focus-visible { outline-color: #fff; outline-offset: -3px; border-radius: var(--radius-card); }
 
 /* The dial itself (drawn by dial() in charts.js). */
@@ -779,8 +863,8 @@ a.hero::after {
   font-weight: 400;
 }
 .headline-row:first-child { grid-column: 1 / -1; }
-a.headline-row { padding-right: 40px; transition: transform 0.12s; }
-a.headline-row:active { transform: scale(0.985); }
+a.headline-row { padding-right: 40px; transition: transform 0.45s var(--spring); }
+a.headline-row:active { transform: scale(0.97); transition-duration: 0.08s; transition-timing-function: ease-out; }
 a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -5px; }
 .headline-label { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 /* A dot in the status colour in front of "Due next". */
@@ -880,7 +964,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .photo-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
 .thumb {
   width: 72px; height: 72px; min-height: 0; padding: 0;
-  border-radius: 12px; overflow: hidden; background: var(--field);
+  border-radius: 12px; overflow: hidden; background: var(--field); box-shadow: none;
 }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-large { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; margin-bottom: 10px; }
@@ -904,6 +988,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   margin: 4px auto 8px;
   background: var(--tint);
   color: var(--link);
+  box-shadow: none;
 }
 .version { text-align: center; padding: 8px 0 4px; }
 
@@ -947,24 +1032,95 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
     border-radius: 10px;
   }
 
+  /* The sliding patch moves down the column instead of along the bar:
+     each tab is 44px tall with a 4px gap, so one step is 48px. */
+  .tab-bar::before {
+    top: 24px; bottom: auto; left: 12px;
+    width: calc(100% - 24px);
+    height: 44px;
+    border-radius: 10px;
+    transform: translateY(calc(48px * var(--tab, 0)));
+  }
+
   .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; margin-bottom: 12px; }
   .charts .card { margin-bottom: 0; }
 }
 
 
 /* ---------- 6. Movement ----------
-   A screen opened from a tab or link fades up into place. app.js adds the
-   "screen-in" class only then, so a screen that merely redraws itself after
-   a save does not blink. */
-@keyframes screen-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
-}
-.screen-in { animation: screen-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+   How to read these: @keyframes names a movement and says where it starts.
+   A "from" with no "to" means "end up wherever the element's own rules put
+   it". A rule then plays it with "animation: name duration easing".
+   "backwards" holds the starting pose during any delay before it plays.
+   (How buttons move when pressed is with the buttons, in section 3.) */
 
-/* The dial on the Fill-up screen: each time it is drawn, the needle swings
-   up from the left-hand end to its place and the arc lights up behind it.
-   A "from" with no "to" means "end wherever the rule above says". */
+/* ----- arriving -----
+   A screen opened from a tab or link builds itself from the top: each block
+   fades up into place a moment after the one above it. app.js puts the
+   "screen-in" class on the screen for that moment only, then takes it off,
+   so a screen that redraws itself after a save does not blink. */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+.screen-in > *,
+.screen-in > .due-list > li,
+.screen-in > .headline > * {
+  animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+/* The Due list and the Summary tiles arrive row by row, not as one lump. */
+.screen-in > .due-list, .screen-in > .headline { animation: none; }
+/* Each one down the screen starts 35 thousandths of a second later. */
+.screen-in > :nth-child(2), .screen-in > .due-list > :nth-child(2), .screen-in > .headline > :nth-child(2) { animation-delay: 35ms; }
+.screen-in > :nth-child(3), .screen-in > .due-list > :nth-child(3), .screen-in > .headline > :nth-child(3) { animation-delay: 70ms; }
+.screen-in > :nth-child(4), .screen-in > .due-list > :nth-child(4) { animation-delay: 105ms; }
+.screen-in > :nth-child(5), .screen-in > .due-list > :nth-child(5) { animation-delay: 140ms; }
+.screen-in > :nth-child(n+6), .screen-in > .due-list > :nth-child(n+6) { animation-delay: 175ms; }
+
+/* ----- good news and bad news -----
+   A confirmation ("Saved") pops in rather than just appearing, and the tick
+   beside it lands a beat later. */
+@keyframes pop-in { from { opacity: 0; transform: scale(0.92); } }
+@keyframes bump { from { transform: scale(0.85); } }
+.hero.saved, .flash { animation: pop-in 0.5s var(--spring-soft) backwards; }
+.hero.saved .hero-label::before { animation: bump 0.45s var(--spring) 0.25s backwards; }
+/* The icon of a tab that has just been chosen (played in section 2). */
+@keyframes tab-pop { from { transform: scale(0.75); } }
+
+/* A form that will not save shakes its head: the red message, and the box
+   it is about. ui.js adds the "shake" class each time (see shake() there). */
+@keyframes shake {
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+}
+.shake { animation: shake 0.4s ease-in-out; }
+
+/* ----- opening a section -----
+   A folded section that you open with a tap eases down into view, and the
+   charts under "More" draw themselves: lines from left to right, columns up
+   from the floor. app.js adds "opened-by-tap" when a section is tapped, so
+   one that is merely redrawn already open stays still. */
+@keyframes fold-in { from { opacity: 0; transform: translateY(-8px); } }
+@keyframes fade-in { from { opacity: 0; } }
+/* The line counts as 1 long (pathLength in charts.js). It is drawn as one
+   dash that long, slid back out of sight, then slid into place. */
+@keyframes draw-line {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes grow-bar { from { transform: scaleY(0); } }
+details.opened-by-tap[open] > :not(summary) { animation: fold-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+details.opened-by-tap[open] .chart .line { animation: draw-line 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.15s backwards; }
+details.opened-by-tap[open] .chart .dot,
+details.opened-by-tap[open] .chart .end-label { animation: fade-in 0.3s 0.9s backwards; }
+details.opened-by-tap[open] .chart .bar {
+  transform-box: fill-box;        /* measure from the bar's own box... */
+  transform-origin: 50% 100%;     /* ...and grow from its bottom edge */
+  animation: grow-bar 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+
+/* ----- the dial -----
+   Each time the dial on the Fill-up screen is drawn, the needle swings up
+   from the left-hand end to its place and the arc lights up behind it. */
 @keyframes dial-swing { from { transform: rotate(150deg); } }
 @keyframes dial-fill { from { stroke-dasharray: 0 100; } }
 .dial-needle { animation: dial-swing 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s backwards; }

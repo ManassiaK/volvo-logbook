@@ -108,7 +108,9 @@ export function lineChart({ points, format, name }) {
     svg('text', { class: 'axis', x: LEFT, y: H - 6 }, dateLabel(t0)),
     svg('text', { class: 'axis', x: W - RIGHT, y: H - 6, 'text-anchor': 'end' }, dateLabel(t1)),
     crosshair,
-    svg('path', { class: 'line', d: path }),
+    // pathLength makes the line count as 1 long, whatever its real length,
+    // which is what lets styles.css draw it in from left to right.
+    svg('path', { class: 'line', d: path, pathLength: 1 }),
     points.map((p, i) => (showDots || i === points.length - 1) &&
       svg('circle', { class: 'dot', cx: xOf(p.t), cy: yOf(p.v), r: 4 })),
     hotDot,

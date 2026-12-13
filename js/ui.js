@@ -69,12 +69,28 @@ export function once(handler) {
       await handler(event);
       // If the form refused the entry, it has written why in its red
       // "problem" line. That is the moment for the error sound.
-      const refused = [...event.target.querySelectorAll('.problem')].some((p) => p.textContent.trim());
-      if (refused && event.target.isConnected) play('error');
+      const said = [...event.target.querySelectorAll('.problem')].filter((p) => p.textContent.trim());
+      if (said.length > 0 && event.target.isConnected) {
+        play('error');
+        // ...and for the message, and the box the cursor was sent to, to shake.
+        said.forEach(shake);
+        const box = document.activeElement && document.activeElement.closest('.field-row, .minor-field');
+        if (box && event.target.contains(box)) shake(box);
+      }
     } finally {
       busy = false;
     }
   };
+}
+
+// Makes an element shake once (the movement itself is "shake" in styles.css).
+// An animation only plays when its class is newly added, so to shake a second
+// time the class is taken off, the browser is made to notice (reading
+// offsetWidth does that), and the class is put back.
+export function shake(node) {
+  node.classList.remove('shake');
+  void node.offsetWidth;
+  node.classList.add('shake');
 }
 
 // A button that needs two taps, so a slip of the thumb is harmless.
@@ -84,13 +100,15 @@ export function confirmButton(label, onConfirm) {
   let armed = false;
   let busy = false;
   let timer = null;
-  const disarm = () => { armed = false; button.textContent = label; };
+  // "armed" also turns the button solid red (styles.css) while it waits.
+  const disarm = () => { armed = false; button.textContent = label; button.classList.remove('armed'); };
   const button = el('button', {
     type: 'button', class: 'danger',
     onclick: async () => {
       if (busy) return;
       if (!armed) {
         armed = true;
+        button.classList.add('armed');
         button.textContent = `Tap again to ${label.toLowerCase()}`;
         timer = setTimeout(disarm, 4000);
         return;
