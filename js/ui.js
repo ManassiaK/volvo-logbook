@@ -5,7 +5,7 @@
 //
 // makes <p class="muted">Hello</p>. Text passed this way is always treated as
 // plain text, never as HTML, so nothing typed into a notes field can break
-// the page.
+// the page. svg(...) does the same for the pieces of a drawing.
 
 import { play } from './sound.js';
 import { partWay } from './format.js';
@@ -17,6 +17,18 @@ export function el(tag, attrs = {}, ...children) {
     if (name.startsWith('on')) node.addEventListener(name.slice(2), value);
     else if (value === true) node.setAttribute(name, '');
     else node.setAttribute(name, value);
+  }
+  node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
+  return node;
+}
+
+// The same as el(), for drawings: charts, the dial and the icons are made of
+// SVG elements ("path", "circle"...), which the browser keeps in a separate
+// family from ordinary page elements and which have to be made this way.
+export function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attrs)) {
+    if (value != null && value !== false) node.setAttribute(name, value);
   }
   node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
   return node;

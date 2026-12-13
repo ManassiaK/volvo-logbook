@@ -31,6 +31,7 @@ const FILES = [
   'js/exportformat.js',
   'js/format.js',
   'js/haptics.js',
+  'js/icons.js',
   'js/ics.js',
   'js/maintenance.js',
   'js/nav.js',

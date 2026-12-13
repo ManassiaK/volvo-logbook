@@ -11,9 +11,7 @@
 //
 // Each chart shows exact values when you hover, tap, or use the arrow keys.
 
-import { el } from './ui.js';
-
-const NS = 'http://www.w3.org/2000/svg';
+import { el, svg } from './ui.js';
 
 // The drawing is laid out on a fixed 340 x 170 grid and scaled to fit.
 const W = 340;
@@ -24,15 +22,6 @@ const TOP = 12;
 const BOTTOM = 24;
 const PLOT_W = W - LEFT - RIGHT;
 const PLOT_H = H - TOP - BOTTOM;
-
-function svg(tag, attrs = {}, ...children) {
-  const node = document.createElementNS(NS, tag);
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value != null && value !== false) node.setAttribute(name, value);
-  }
-  node.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
-  return node;
-}
 
 /** Round axis values that cover min..max, e.g. 24, 26, 28, 30. */
 export function niceTicks(min, max, target = 4) {

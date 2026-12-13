@@ -46,6 +46,18 @@
   --fine: #1c7044;
   --unknown: #5b4b9a;
 
+  /* The coloured squares in front of the rows in Settings. Like the icons
+     of apps, they are the same in light and dark. */
+  --tile-blue: #2f7cf6;
+  --tile-orange: #ef8a1f;
+  --tile-green: #2fa866;
+  --tile-purple: #7d5fd3;
+  --tile-red: #e5484d;
+  --tile-pink: #de4f8c;
+  --tile-teal: #1a9fb5;
+  --tile-grey: #7b8794;
+  --tile-indigo: #4f5bd5;
+
   /* The see-through tab bar. */
   --glass: rgb(255 255 255 / 0.78);
   --glass-line: rgb(15 23 34 / 0.08);
@@ -649,6 +661,59 @@ select {
 
 /* A list row that leads to another screen: the small arrow at the right says so. */
 .history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.nav-row > div { flex: 1; min-width: 0; }
+/* A number at the end of such a row ("2 photos waiting"). */
+.count-pill {
+  flex: none;
+  min-width: 22px; height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- coloured squares -----
+   A small rounded square with a white picture on it (tile() in icons.js),
+   in front of a row or a heading. The second "background" lightens the top
+   of the square a touch; a browser that does not know color-mix keeps the
+   plain colour from the first. */
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px; height: 30px;
+  border-radius: 8px;
+  background: var(--tile);
+  background: linear-gradient(color-mix(in srgb, var(--tile) 84%, #fff), var(--tile));
+  color: #fff;
+}
+.tile svg {
+  width: 20px; height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tile-blue { --tile: var(--tile-blue); }
+.tile-orange { --tile: var(--tile-orange); }
+.tile-green { --tile: var(--tile-green); }
+.tile-purple { --tile: var(--tile-purple); }
+.tile-red { --tile: var(--tile-red); }
+.tile-pink { --tile: var(--tile-pink); }
+.tile-teal { --tile: var(--tile-teal); }
+.tile-grey { --tile: var(--tile-grey); }
+.tile-indigo { --tile: var(--tile-indigo); }
+/* A heading or a fold-open bar with a square in front of its words. */
+.card h2.titled, .fold > summary { display: flex; align-items: center; gap: 10px; }
+.card h2.titled { margin-bottom: 10px; }
+/* In a list of rows with squares, the hairlines start where the words do. */
+.history.tiled li + li::before { left: 58px; }
 .nav-row::after, a.headline-row::after {
   content: "";
   flex: none;

@@ -1,6 +1,9 @@
 // Settings screen: update the odometer without a fill-up ("lazy mode"),
 // links to the schedule editor, setup and the photo inbox, the monthly
 // calendar nudge, sync with the other device, and backup.
+//
+// Each section starts with a small coloured square (tile(), from icons.js),
+// the way a phone's own Settings does, so a section can be found by colour.
 
 import { el, numberInput, field, checkRow, confirmButton, once, redraw } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
@@ -16,6 +19,7 @@ import { inboxPhotos } from '../photos.js';
 import { VERSION, RELEASED } from '../version.js';
 import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
 import { play, soundsOn, setSoundsOn } from '../sound.js';
+import { tile } from '../icons.js';
 
 export const title = 'Settings';
 
@@ -25,12 +29,15 @@ let notice = null;
 // Rarely used cards are folded shut. This remembers which ones were opened,
 // so a card does not snap shut when the screen is redrawn after an action.
 const openFolds = new Set();
-function fold(name, ...children) {
+function fold(name, icon, ...children) {
   const box = el('details', { class: 'card fold', open: openFolds.has(name) },
-    el('summary', {}, name), children);
+    el('summary', {}, icon, name), children);
   box.addEventListener('toggle', () => { if (box.open) openFolds.add(name); else openFolds.delete(name); });
   return box;
 }
+
+// A card's heading with its coloured square in front.
+const heading = (icon, colour, text) => el('h2', { class: 'titled' }, tile(icon, colour), text);
 
 export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
@@ -170,7 +177,7 @@ export async function render(root, ctx) {
 
   const cloudCard = cloud.on
     ? el('div', { class: 'card' },
-        el('h2', {}, 'Automatic sync'),
+        heading('sync', 'teal', 'Automatic sync'),
         el('p', { class: 'small muted' }, `On. ${syncedLine} Photos are not included.`),
         cloudProblem,
         // A token cannot be swapped while sync is on, so say how to do it.
@@ -181,7 +188,7 @@ export async function render(root, ctx) {
           confirmButton('Turn off', async () => { await turnOff(); await reload('Automatic sync is off on this device.'); }),
           el('button', { type: 'button', class: 'outline', onclick: syncByButton }, 'Sync now')))
     : el('form', { class: 'card', onsubmit: once(startCloud), novalidate: true },
-        el('h2', {}, 'Automatic sync'),
+        heading('sync', 'teal', 'Automatic sync'),
         el('p', { class: 'small muted' },
           'Keeps this device and your other one in step through a secret file (a "gist") on your GitHub account. ',
           'Secret means unlisted: nobody can find it, but anyone given its exact link could read it. ',
@@ -232,10 +239,13 @@ export async function render(root, ctx) {
     el('li', {}, el('button', { type: 'button', class: 'row-button', onclick }, label,
       el('div', { class: 'small muted' }, detail)));
 
-  // A row that leads to another screen. The small arrow is added by styles.css.
-  const goTo = (href, label, detail) =>
+  // A row that leads to another screen: its coloured square, the words, and
+  // a count if there is one. The small arrow is added by styles.css.
+  const goTo = (href, icon, label, detail, count = 0) =>
     el('li', {}, el('a', { href, class: 'nav-row' },
-      el('div', {}, label, el('div', { class: 'small muted' }, detail))));
+      icon,
+      el('div', {}, label, el('div', { class: 'small muted' }, detail)),
+      count > 0 && el('span', { class: 'count-pill' }, String(count))));
 
   // Straight after a reading the estimate is that reading, so it is only said once.
   const estimateDiffers = estimate && fmtMiles(estimate.odometer) !== fmtMiles(estimate.last.odometer);
@@ -246,7 +256,7 @@ export async function render(root, ctx) {
   root.append(
 
     el('form', { class: 'card', onsubmit: once(saveReading), novalidate: true },
-      el('h2', {}, 'Update odometer'),
+      heading('gauge', 'blue', 'Update odometer'),
       el('p', { class: 'small muted' },
         estimate
           ? `Last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}.` +
@@ -260,15 +270,18 @@ export async function render(root, ctx) {
 
     // The other screens that have no tab of their own.
     el('div', { class: 'card' },
-      el('ul', { class: 'history' },
-        goTo('#schedule', 'Maintenance schedule', 'Intervals, when each was last done, add your own'),
-        goTo('#setup', 'Go through setup again', 'Tick off what you know has been done, all on one screen'),
-        goTo('#inbox', 'Photo inbox',
+      el('ul', { class: 'history tiled' },
+        goTo('#schedule', tile('calendar', 'orange'), 'Maintenance schedule',
+          'Intervals, when each was last done, add your own'),
+        goTo('#setup', tile('checklist', 'green'), 'Go through setup again',
+          'Tick off what you know has been done, all on one screen'),
+        goTo('#inbox', tile('camera', 'purple'), 'Photo inbox',
           waiting === 0 ? 'Nothing waiting'
-            : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`))),
+            : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`,
+          waiting))),
 
     el('div', { class: 'card' },
-      el('h2', {}, 'Reminders'),
+      heading('bell', 'red', 'Reminders'),
       el('ul', { class: 'history' },
         action('Monthly odometer nudge',
           'Adds a repeating "Update Volvo odometer" event to your calendar, on the 1st of each month. Only needed once.',
@@ -277,14 +290,14 @@ export async function render(root, ctx) {
         'Reminders for individual items are on the Due screen: "Add to calendar" on each row.')),
 
     el('div', { class: 'card' },
-      el('h2', {}, 'Sounds'),
+      heading('speaker', 'pink', 'Sounds'),
       checkRow(sounds, 'Play a sound when something is saved or deleted'),
       el('p', { class: 'small muted' },
         'On this device only. A phone set to silent stays silent.')),
 
     cloudCard,
 
-    fold('Sync by hand',
+    fold('Sync by hand', tile('swap', 'grey'),
       el('p', { class: 'small muted' },
         'Send from one device, receive on the other. The two logbooks are merged, so nothing is lost on either side. ',
         'To bring both fully up to date, do it once in each direction.'),
@@ -295,7 +308,7 @@ export async function render(root, ctx) {
       syncInput,
       syncProblem),
 
-    fold('Backup and export',
+    fold('Backup and export', tile('tray', 'indigo'),
       el('p', { class: 'small muted' },
         cloud.on
           ? 'Automatic sync keeps a copy in your private GitHub file, without photos. A backup file has everything. '
