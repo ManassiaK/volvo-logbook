@@ -45,7 +45,11 @@ Commits use the GitHub noreply address already set in this repo's git config. Do
 ```
 index.html, styles.css     the page shell and all styling
 sw.js                      offline file cache
-js/app.js                  startup, hash routing, automatic sync triggers
+js/app.js                  startup, hash routing, slides between screens, automatic sync triggers
+js/nav.js                  which way a move between screens goes: on, back or sideways (pure half tested)
+js/badges.js               the counts on the Due and Settings tabs
+js/keyboard.js             the Save bar that rides above the phone's keyboard (pure half tested)
+js/icons.js                the coloured squares in Settings
 js/db.js                   the only file that touches IndexedDB
 js/calc.js                 all maths (pure, tested)
 js/sync.js                 merge rules (pure, tested)
@@ -62,7 +66,7 @@ js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
 js/screens/                one file per screen
 tests/                     node --test
-tools/                     dev server, icon generator, daily reminder job (not part of the app)
+tools/                     dev server, icon and launch screen generator, daily reminder job (not part of the app)
 .github/workflows/         tests that GitHub runs on every push and pull request
 ```
 
@@ -70,11 +74,21 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 **Layout.** The page never scrolls; only `#scroller` (around `#screen`) does, so the title and tabs stay put and a screen that fits does not move or bounce. Keep the blank Fill-up screen short enough to fit an iPhone without scrolling. The owner uses an iPhone 16 Pro Max.
 
-**Look.** Modelled on a phone's own apps; all of it lives in `styles.css`, which opens with a map of itself. The tab bar floats over the page, so `#screen` carries bottom padding the height of the bar and screens scroll underneath it. Cards have no outline (a shadow in light mode, a faint edge in dark). Buttons come in three strengths: filled (the one main action), `.outline` (a faint blue wash, despite the name) and `.plain` (blue text). A text box's visible box is its `.field-row`, so the unit sits inside it. `checkRow` checkboxes are drawn as switches. The dial card on Fill-up (`.hero`, drawn by `dial()` in `charts.js`) wears the icon's colours in light and dark alike. Adding anything above the Fill-up form pushes Save down, towards where the keyboard covers it; take the height back somewhere else. Colours are custom properties at the top of the file: `--accent` fills buttons, `--link` is the same blue as text; add new colours there, for light and dark both.
+**Look.** Modelled on a phone's own apps; all of it lives in `styles.css`, which opens with a map of itself. The tab bar floats over the page, so `#screen` carries bottom padding the height of the bar and screens scroll underneath it. Cards have no outline (a shadow in light mode, a faint edge in dark). Buttons come in three strengths: filled (the one main action), `.outline` (a faint blue wash, despite the name) and `.plain` (blue text). A text box's visible box is its `.field-row`, so the unit sits inside it. `checkRow` checkboxes are drawn as switches. The dial card on Fill-up (`.hero`, drawn by `dial()` in `charts.js`) wears the icon's colours in light and dark alike. Adding anything above the Fill-up form pushes Save down, towards where the keyboard covers it; take the height back somewhere else. Colours are custom properties at the top of the file: `--accent` fills buttons, `--link` is the same blue as text; add new colours there, for light and dark both. Settings sections start with `tile(name, colour)` from `icons.js`; a new picture is a few SVG paths in `SHAPES` there, a new colour a `--tile-*` property and a `.tile-*` class.
 
-**Movement.** Section 6 of `styles.css`, apart from how buttons move when pressed, which is with the buttons. A press goes down fast (the `:active` rule) and comes back on a spring (the transition on the resting rule, using `--spring`). Anything that animates when it appears must not replay on a redraw, so each is tied to a class that is only there at the right moment: `screen-in` (app.js adds it on arrival and removes it under a second later), `opened-by-tap` (app.js adds it to a folded section the owner taps open), `shake` and `armed` (ui.js). `feelTaps` in app.js also calls `tick()` from `haptics.js` on real presses. Everything is switched off by the reduced-motion rule at the end of the file.
+**Movement.** Section 6 of `styles.css`, apart from how buttons move when pressed, which is with the buttons. A press goes down fast (the `:active` rule) and comes back on a spring (the transition on the resting rule, using `--spring`). Anything that animates when it appears must not replay on a redraw, so each is tied to a class that is only there at the right moment: `arriving` (app.js puts it on the screen's box on every arrival, never on a redraw, and removes it under a second later; the Due bars fill under it), `screen-in` (added with it when the screen rises in, as from a tab), `opened-by-tap` (app.js adds it to a folded section the owner taps open), `shake` and `armed` (ui.js). `feelTaps` in app.js also calls `tick()` from `haptics.js` on real presses. Everything is switched off by the reduced-motion rule at the end of the file.
 
-**Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
+**Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle, setBack }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
+
+**Moving between screens.** A screen with no tab of its own, or with a `param`, is "deep": it slides in from the right and gets a back arrow, and going back slides the other way and restores the scroll position. `nav.js` keeps the trail of screens visited and decides which it is (`arrivalStyle`, tested). Two rules keep that trail and the browser's own history in step: a screen sends the owner somewhere with `go('#...')` from `nav.js`, never by setting `location.hash`, and a deep screen calls `ctx.setBack('#...')` to say where its arrow leads when there is nothing to go back to (the page was opened or reloaded there). `go` steps back in history when the target is the screen just left; app.js does the same for any tapped link. During a slide the old screen stays in `#screen` for under half a second as a second child, pinned in place (`.leaving`), so do not assume `#screen` has one child.
+
+**Counts on the tabs** (`badges.js`) are recounted after any write to the database (`onWrite` in `db.js`, which unlike `onChange` also fires for photos and `local:` settings) and on returning to the app. What counts as overdue is `overdueCount` in `calc.js`.
+
+**Numbers that count up.** Wrap the text in `figure(text)` from `ui.js`; app.js runs `countUp` on every `.count-up` when a screen arrives, never on a redraw. A screen that wants one to count after a redraw (the saved card on Fill-up) calls `countUp` itself. The in-between text comes from `partWay` in `format.js` (tested); the final text is always exactly what was passed in.
+
+**The keyboard bar** (`keyboard.js`) needs nothing from a screen: any form with a `button[type="submit"]` gets a copy of that button above the keyboard while a text box in it has the cursor, and the first non-empty `.problem` line in the form is copied into the bar.
+
+**Launch screens.** iOS only uses a startup image whose `media` matches the phone's screen exactly, so there is a light and a dark one per phone model, drawn by `tools/make-icons.js` (`LAUNCH_SCREENS`), linked in `index.html` and listed in `FILES`. Their background must match `--bg`. Only the iPhone 16 Pro Max is covered.
 
 **Redrawing.** When a screen must draw itself again after an action, call `redraw(root, render)` from `ui.js`. It builds the new version off to one side and swaps it in, so the page does not blink or jump to the top. Do not empty `root` and refill it.
 
@@ -103,6 +117,6 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 Tests cover the maths, not the screens. After changing a screen, open it in the browser at phone width and try it. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
 
-Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet, and whether presses give a tick (`haptics.js`). The Browser pane freezes animations while it is hidden, so read their end state with `document.getAnimations().forEach((a) => a.finish())` rather than trusting a screenshot.
+Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet, whether presses give a tick (`haptics.js`), whether the Save bar sits flush on the real keyboard (`keyboard.js`; from here it is tried by overriding `visualViewport.height` and sending a `resize` event), whether the launch screen shows, and how the slides sit with the iPhone's own swipe-back gesture (app.js skips its slide after a touch that starts at the screen's edge). The Browser pane also runs `requestAnimationFrame` slowly, so a count-up shows only its first and last values there. The Browser pane freezes animations while it is hidden, so read their end state with `document.getAnimations().forEach((a) => a.finish())` rather than trusting a screenshot.
 
 When editing files by script, never use `String.replace` with a replacement containing `$`. Use `split`/`join` and assert exactly one match.

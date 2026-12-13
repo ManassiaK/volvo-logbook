@@ -14,11 +14,12 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 - Installable phone web app: opens from a home-screen icon and works with no signal.
 - Data is stored on each device. There is no server and no account in the app itself.
 - Phone first, one thumb. Also works on a desktop browser for reviewing history and charts.
+- On an iPhone 16 Pro Max it opens on a launch screen (the icon on the page's background) instead of a blank one.
 - Units: miles, US gallons, US dollars.
 
 ## Screens
 
-Four tabs.
+Four tabs. The Due tab carries a red count of overdue items, and the Settings tab a blue count of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
 
 **Fill-up** (the app opens here)
 - A card with a dial sits above the blank form: the last tank's MPG, the average, and the price last paid. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
@@ -30,15 +31,16 @@ Four tabs.
 
 **Due**
 - Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
-- Each row shows what is left in miles and time. Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
+- Each row shows what is left in miles and time, and a bar of how much of the interval is used up (whichever of miles and time is further along). Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
 - "Add to calendar" per row, and a button to log a one-off repair or cost.
 
 **Summary**
-- Three lines: what is due next, cost per mile (all-in, fuel-only beneath), last MPG.
+- Three lines: what is due next, cost per mile (all-in, fuel-only beneath), last MPG. The two numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial.
 - Under "More": MPG over time, price per gallon over time, spending by month, full history with edit and delete.
 - One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 
 **Settings**
+- Each section starts with a small coloured square and picture, so it can be found by colour.
 - Update odometer without a fill-up.
 - Maintenance schedule: intervals, enable or disable, custom items.
 - Setup again, to tick off several items on one screen.

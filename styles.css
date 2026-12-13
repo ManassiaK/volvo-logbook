@@ -6,8 +6,10 @@
 
    The file runs in this order:
      1. Colours and sizes (light, then dark)
-     2. The page frame: title, scrolling area, tab bar
-     3. Building blocks: cards, buttons, text boxes, switches, lists
+     2. The page frame: title and back arrow, scrolling area, tab bar and
+        its counts, the Save bar above the keyboard
+     3. Building blocks: cards, buttons, text boxes, switches, lists,
+        coloured squares
      4. Things that belong to one screen (Fill-up, Due, Summary, charts, photos)
      5. Wide screens (desktop)
      6. Movement: what happens when things arrive, get pressed, or go wrong,
@@ -1222,6 +1224,10 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
     font-size: 1rem;
     border-radius: 10px;
   }
+
+  /* The Save bar above an on-screen keyboard (a tablet) starts where the
+     page does, to the right of the column of tabs. */
+  .keyboard-bar { left: 220px; }
 
   /* With the tabs in a column, a badge sits at the far end of its row. */
   .tab-bar .badge { position: static; margin-left: auto; }
