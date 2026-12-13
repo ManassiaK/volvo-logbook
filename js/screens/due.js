@@ -2,11 +2,12 @@
 // no record are gathered into one group underneath, so they do not bury the
 // ones that have a real date.
 // Tapping a row opens the "Done today" form for that item. Rows with a due
-// date also have an "Add to calendar" button.
+// date also have an "Add to calendar" button, and a thin bar showing how far
+// through its interval the item is.
 
 import { el, redraw } from '../ui.js';
 import { save } from '../db.js';
-import { calendarOutOfDate, reminderDate } from '../calc.js';
+import { calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
@@ -41,6 +42,17 @@ export async function render(root) {
         el('div', { class: 'small muted' }, item.note || fmtInterval(item))));
   }
 
+  // The bar: an empty track with a filled part as long as the share of the
+  // interval that has been used. styles.css reads that share from --used.
+  // The line of text above it says the same thing in words, so the bar is
+  // hidden from screen readers.
+  function progressBar(item, due) {
+    const used = dueProgress(item, due);
+    if (used == null) return null;
+    return el('div', { class: 'due-bar', 'aria-hidden': 'true' },
+      el('div', { class: 'due-bar-fill', style: `--used: ${(used * 100).toFixed(1)}%` }));
+  }
+
   function row({ item, due }) {
     const stale = calendarOutOfDate(item.calendarDate, due.dueDate && reminderDate(due.dueDate, new Date()));
     return el('li', { class: `due-row status-${due.status}` },
@@ -48,7 +60,8 @@ export async function render(root) {
         el('div', { class: 'due-top' },
           el('strong', {}, item.name),
           el('span', { class: 'pill' }, STATUS_LABEL[due.status])),
-        el('div', { class: 'small' }, fmtDue(due))),
+        el('div', { class: 'small' }, fmtDue(due)),
+        progressBar(item, due)),
       due.dueDate && el('div', { class: 'due-actions small' },
         stale
           ? el('span', { class: 'stale' }, `Calendar date (${fmtDate(item.calendarDate)}) is out of date.`)

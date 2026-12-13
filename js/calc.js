@@ -334,6 +334,33 @@ export function sortDue(rows) {
 }
 
 /**
+ * How far through its interval an item is, for the bar on the Due screen:
+ * 0 when it has just been done, 1 when it falls due. An item with both a
+ * mileage and a time interval goes by whichever is further along, the same
+ * "whichever comes first" that decides when it is due. It never goes past 1
+ * (an overdue item's bar is simply full) or below 0.
+ *
+ *   item:  the schedule item
+ *   due:   what dueStatus() returned for it
+ *
+ * Null when the status is unknown, so the row shows no bar rather than a
+ * made-up one.
+ */
+export function dueProgress(item, due) {
+  if (due.status === 'unknown') return null;
+  const used = [];
+  if (due.milesLeft != null && item.intervalMiles > 0) {
+    used.push(1 - due.milesLeft / item.intervalMiles);
+  }
+  if (due.timeDate != null && due.timeDaysLeft != null) {
+    const wholeInterval = (+due.timeDate - Date.parse(item.lastDoneDate)) / DAY; // in days
+    if (wholeInterval > 0) used.push(1 - due.timeDaysLeft / wholeInterval);
+  }
+  if (used.length === 0) return null;
+  return Math.min(1, Math.max(0, Math.max(...used)));
+}
+
+/**
  * How many rows of { item, due } are overdue, for the count on the Due tab.
  * Items with no record are not counted: they are "assume due", not known to
  * be late, and a new logbook would otherwise open with a badge of a dozen.

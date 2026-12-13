@@ -158,6 +158,7 @@ import {
   dueStatus,
   sortDue,
   overdueCount,
+  dueProgress,
 } from '../js/calc.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -336,6 +337,48 @@ test('sortDue puts overdue first, then coming up, then unknown, then fine', () =
   ]);
   assert.deepEqual(sorted.map((r) => r.item.name),
     ['overdue', 'soon', 'unknown-a', 'unknown-b', 'fine-sooner', 'fine-later']);
+});
+
+// dueProgress is given the item and what dueStatus made of it.
+const progressOf = (item, theCar = car) => dueProgress(item, dueStatus(item, theCar));
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`);
+
+test('dueProgress: no bar for an item with no record', () => {
+  assert.equal(progressOf(sched({ intervalMiles: 7500, lastDoneOdometer: 99000, historyUnknown: true })), null);
+  // Known history, but not enough to go on (a miles item with only a date).
+  assert.equal(progressOf(sched({ intervalMiles: 7500, lastDoneDate: daysAgo(30) })), null);
+});
+
+test('dueProgress by miles: the share of the interval driven', () => {
+  // Done at 98,000, every 7,500, now at 100,000: 2,000 of 7,500 used.
+  near(progressOf(sched({ intervalMiles: 7500, lastDoneOdometer: 98000 })), 2000 / 7500);
+});
+
+test('dueProgress by time: the share of the interval gone by', () => {
+  const lastDone = daysAgo(100);
+  const item = sched({ intervalMonths: 12, lastDoneDate: lastDone });
+  const wholeInterval = (+addMonths(lastDone, 12) - Date.parse(lastDone)) / DAY;
+  near(progressOf(item), 100 / wholeInterval);
+});
+
+test('dueProgress goes by whichever of miles and time is further along', () => {
+  // 2,000 of 7,500 miles (27%), but 300 days of a year (82%).
+  const byTime = progressOf(sched({
+    intervalMiles: 7500, intervalMonths: 12, lastDoneOdometer: 98000, lastDoneDate: daysAgo(300),
+  }));
+  assert.ok(byTime > 0.8 && byTime < 0.85);
+  // 7,000 of 7,500 miles (93%), and 30 days of a year (8%).
+  near(progressOf(sched({
+    intervalMiles: 7500, intervalMonths: 12, lastDoneOdometer: 93000, lastDoneDate: daysAgo(30),
+  })), 7000 / 7500);
+});
+
+test('dueProgress stops at full when overdue, and at empty when just done', () => {
+  assert.equal(progressOf(sched({ intervalMiles: 7500, lastDoneOdometer: 90000 })), 1); // 2,500 over
+  assert.equal(progressOf(sched({ intervalMonths: 12, lastDoneDate: daysAgo(500) })), 1);
+  assert.equal(progressOf(sched({ intervalMiles: 7500, lastDoneOdometer: 100000 })), 0);
+  // "Last done" at a higher odometer than the car is thought to be at now.
+  assert.equal(progressOf(sched({ intervalMiles: 7500, lastDoneOdometer: 100300 })), 0);
 });
 
 test('overdueCount counts only what is known to be late', () => {

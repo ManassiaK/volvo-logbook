@@ -93,6 +93,10 @@ async function showScreen({ keepScroll = false } = {}) {
   // moment, so if another tab was tapped meanwhile, this box is thrown away
   // instead of landing on top of the newer screen.
   const box = document.createElement('div');
+  // "arriving" is on the box for its first moment only. styles.css hangs the
+  // small arrival movements on it (bars filling up), so they play when a
+  // screen is opened and not again when it merely redraws itself.
+  if (!keepScroll) box.className = 'arriving';
   // The title, and where the back arrow leads if there is nothing behind this
   // screen, start with the screen's own answers. The screen can change either
   // while it draws ("Edit fill-up"). Both are held until the box is put on
@@ -140,14 +144,14 @@ async function showScreen({ keepScroll = false } = {}) {
   } else {
     // A screen opened from a tab builds itself from the top, block by block
     // (see "screen-in" in styles.css). One only being redrawn does not.
-    if (style === 'rise') box.className = 'screen-in';
+    if (style === 'rise') box.classList.add('screen-in');
     endSlide();
     screenEl.replaceChildren(box);
     scroller.scrollTop = top;
-    // The arrival is over well within a second. Taking the class off then means
-    // anything the screen draws later (the form after a save) just appears.
-    setTimeout(() => box.classList.remove('screen-in'), 800);
   }
+  // The arrival is over well within a second. Taking the classes off then
+  // means anything the screen draws later (the form after a save) just appears.
+  setTimeout(() => box.classList.remove('screen-in', 'arriving'), 900);
   shown = { address, depth };
 }
 

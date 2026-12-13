@@ -876,6 +876,23 @@ a.hero::after {
 .due-main:active { background: var(--press); }
 .due-main strong { font-weight: 600; }
 .due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+/* How far through its interval an item is: an empty track, filled from the
+   left in the item's status colour. due.js sets --used, as a percentage.
+   Even a brand new interval shows a dot, so the track never looks broken. */
+.due-bar {
+  height: 5px;
+  margin: 9px 0 2px;
+  border-radius: 3px;
+  background: var(--field);
+  overflow: hidden;
+}
+.due-bar-fill {
+  width: var(--used);
+  min-width: 5px;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--status);
+}
 .due-actions {
   display: flex;
   justify-content: space-between;
@@ -1162,6 +1179,11 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .screen-in > :nth-child(4), .screen-in > .due-list > :nth-child(4) { animation-delay: 105ms; }
 .screen-in > :nth-child(5), .screen-in > .due-list > :nth-child(5) { animation-delay: 140ms; }
 .screen-in > :nth-child(n+6), .screen-in > .due-list > :nth-child(n+6) { animation-delay: 175ms; }
+
+/* Things that fill up as a screen arrives. app.js puts "arriving" on every
+   screen for its first moment, however it came in. */
+@keyframes fill-up { from { width: 0; min-width: 0; } }
+.arriving .due-bar-fill { animation: fill-up 0.7s var(--glide) 0.2s backwards; }
 
 /* ----- going in and coming back -----
    A screen opened from inside another one slides on from the right while the
