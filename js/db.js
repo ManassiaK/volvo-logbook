@@ -42,6 +42,17 @@ export function onChange(listener) {
   changeListener = listener;
 }
 
+// The tab badges (js/badges.js) recount whenever anything at all is written:
+// a save on this device, or entries arriving from the other one. They register
+// a function here, and every function below that writes calls it afterwards.
+let writeListener = null;
+export function onWrite(listener) {
+  writeListener = listener;
+}
+function wrote() {
+  if (writeListener) writeListener();
+}
+
 /** Opens the database, creating the stores the first time the app runs. */
 export function openDb() {
   if (!dbPromise) {
@@ -121,6 +132,7 @@ export async function save(storeName, record) {
   // Device-only settings ("local:...") are never synced, so they are not news.
   const deviceOnly = storeName === 'settings' && String(saved.key).startsWith('local:');
   if (changeListener && !deviceOnly && storeName !== 'photos') changeListener();
+  wrote();
   return saved;
 }
 
@@ -128,8 +140,10 @@ export async function save(storeName, record) {
  * Writes a record exactly as given, without touching its timestamps.
  * Only sync and import use this, because they must keep the original times.
  */
-export function putRaw(storeName, record) {
-  return run(storeName, 'readwrite', (store) => store.put(record));
+export async function putRaw(storeName, record) {
+  const result = await run(storeName, 'readwrite', (store) => store.put(record));
+  wrote();
+  return result;
 }
 
 /** Marks a record as deleted. */
@@ -173,7 +187,7 @@ export async function putMany(data) {
     for (const name of STORES) {
       for (const record of data[name] || []) tx.objectStore(name).put(record);
     }
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => { wrote(); resolve(); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
@@ -193,7 +207,7 @@ export async function replaceEverything(data) {
       store.clear();
       for (const record of data[name] || []) store.put(record);
     }
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => { wrote(); resolve(); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });

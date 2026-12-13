@@ -311,6 +311,27 @@ body {
 }
 .tab-bar a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 
+/* A small count at the corner of a tab's icon: overdue items on Due (red),
+   photos waiting on Settings (blue). badges.js fills it in, and hides it
+   when there is nothing to count. */
+.tab-bar .badge {
+  position: absolute;
+  top: 2px; left: 50%;
+  margin-left: 6px;
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--overdue);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.tab-bar a[data-tab="settings"] .badge { background: var(--accent); color: var(--accent-text); }
+
 /* A soft fade behind the tab bar, so a screen scrolling underneath melts
    away instead of being chopped off. It cannot be tapped (pointer-events). */
 body::after {
@@ -1097,6 +1118,9 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
     border-radius: 10px;
   }
 
+  /* With the tabs in a column, a badge sits at the far end of its row. */
+  .tab-bar .badge { position: static; margin-left: auto; }
+
   /* The sliding patch moves down the column instead of along the bar:
      each tab is 44px tall with a 4px gap, so one step is 48px. */
   .tab-bar::before {
@@ -1168,6 +1192,9 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .hero.saved .hero-label::before { animation: bump 0.45s var(--spring) 0.25s backwards; }
 /* The icon of a tab that has just been chosen (played in section 2). */
 @keyframes tab-pop { from { transform: scale(0.75); } }
+/* A count on a tab that has just appeared or changed (badges.js adds "pop"). */
+@keyframes badge-in { from { transform: scale(0); } }
+.tab-bar .badge.pop { animation: badge-in 0.5s var(--spring) backwards; }
 
 /* A form that will not save shakes its head: the red message, and the box
    it is about. ui.js adds the "shake" class each time (see shake() there). */

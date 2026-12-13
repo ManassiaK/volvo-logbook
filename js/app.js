@@ -14,6 +14,7 @@ import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
+import { startBadges } from './badges.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -235,6 +236,7 @@ async function start() {
   watchTaps();
   feelTaps();
   await showScreen();
+  startBadges();
   goOffline();
   startCloudSync();
 }

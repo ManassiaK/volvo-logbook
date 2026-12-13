@@ -333,6 +333,15 @@ export function sortDue(rows) {
   );
 }
 
+/**
+ * How many rows of { item, due } are overdue, for the count on the Due tab.
+ * Items with no record are not counted: they are "assume due", not known to
+ * be late, and a new logbook would otherwise open with a badge of a dozen.
+ */
+export function overdueCount(rows) {
+  return rows.filter((row) => row.due.status === 'overdue').length;
+}
+
 // =====================================================================
 // Summary figures
 // =====================================================================

@@ -23,6 +23,7 @@ const FILES = [
   'icons/apple-touch-icon.png',
   'js/app.js',
   'js/backup.js',
+  'js/badges.js',
   'js/calc.js',
   'js/charts.js',
   'js/cloud.js',

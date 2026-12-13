@@ -157,6 +157,7 @@ import {
   addMonths,
   dueStatus,
   sortDue,
+  overdueCount,
 } from '../js/calc.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -335,6 +336,13 @@ test('sortDue puts overdue first, then coming up, then unknown, then fine', () =
   ]);
   assert.deepEqual(sorted.map((r) => r.item.name),
     ['overdue', 'soon', 'unknown-a', 'unknown-b', 'fine-sooner', 'fine-later']);
+});
+
+test('overdueCount counts only what is known to be late', () => {
+  const row = (status) => ({ item: {}, due: { status } });
+  assert.equal(overdueCount([]), 0);
+  assert.equal(overdueCount([row('fine'), row('soon'), row('unknown')]), 0);
+  assert.equal(overdueCount([row('overdue'), row('unknown'), row('overdue'), row('soon')]), 2);
 });
 
 // =====================================================================
