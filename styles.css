@@ -1,43 +1,99 @@
-/* ---------- Colours and sizes used everywhere ----------
+/* styles.css: every colour, size and layout rule in the app.
+
+   The look is borrowed from the apps that come with a phone: a big bold
+   title, soft rounded cards with no outlines, filled-in text boxes, switches
+   instead of tick boxes, and a rounded tab bar that floats over the page.
+
+   The file runs in this order:
+     1. Colours and sizes (light, then dark)
+     2. The page frame: title, scrolling area, tab bar
+     3. Building blocks: cards, buttons, text boxes, switches, lists
+     4. Things that belong to one screen (Fill-up, Due, Summary, charts, photos)
+     5. Wide screens (desktop)
+     6. Movement, and switching it off for people who ask for less of it */
+
+
+/* ---------- 1. Colours and sizes used everywhere ----------
    Defined once here as "custom properties" so a colour can be changed in
    one place. The second block swaps them when the device is in dark mode. */
 :root {
-  --bg: #f4f5f7;
+  /* The page, the cards on it, and the text boxes inside the cards. */
+  --bg: #f1f2f6;
   --surface: #ffffff;
-  --text: #17202b;
-  --muted: #5d6875;
-  --line: #dde1e6;
-  --accent: #14365c;
+  --field: #eef0f4;
+  --text: #0f1722;
+  --muted: #636e7d;
+  --line: #e4e7ec;
+  --card-line: transparent;     /* cards are lifted by a shadow in light mode */
+  --shadow: 0 1px 2px rgb(15 23 34 / 0.05), 0 6px 20px rgb(15 23 34 / 0.05);
+
+  /* The one accent colour. --accent fills the main buttons, --link is the
+     same blue used as text (links, the lit tab), and --tint is a faint wash
+     of it for the quieter buttons. */
+  --accent: #1a56b0;
   --accent-text: #ffffff;
-  --overdue: #b3261e;
-  --soon: #9a5b00;
-  --fine: #1f6f43;
+  --link: #1a56b0;
+  --tint: rgb(26 86 176 / 0.1);
+  --tint-danger: rgb(192 39 29 / 0.09);
+  --press: rgb(15 23 34 / 0.06); /* laid over a row while a finger is on it */
+  --switch-off: #d3d7de;
+
+  /* How urgent a maintenance item is. */
+  --overdue: #c0271d;
+  --soon: #96590a;
+  --fine: #1c7044;
   --unknown: #5b4b9a;
 
-  --tab-height: 60px;
-  --radius: 12px;
+  /* The see-through tab bar. */
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-line: rgb(15 23 34 / 0.08);
+  --glass-shadow: 0 10px 30px rgb(15 23 34 / 0.16), 0 1px 3px rgb(15 23 34 / 0.08);
+
+  --radius: 14px;        /* buttons and text boxes */
+  --radius-card: 18px;
+  --tab-height: 64px;
+  /* How far the tab bar floats above the bottom edge. On an iPhone it sits
+     just above the home bar; env(...) is the phone telling us how tall that is. */
+  --tab-bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1419;
-    --surface: #1a212a;
-    --text: #e8ecf1;
-    --muted: #9aa5b1;
-    --line: #2b3440;
-    --accent: #8fb8e8;
-    --accent-text: #0f1419;
+    --bg: #0a0c10;
+    --surface: #16191f;
+    --field: #20242c;
+    --text: #f0f3f7;
+    --muted: #98a2af;
+    --line: #292e37;
+    --card-line: rgb(255 255 255 / 0.06); /* a faint edge instead of a shadow */
+    --shadow: none;
+
+    --accent: #2a74d8;
+    --accent-text: #ffffff;
+    --link: #78b2ff;
+    --tint: rgb(90 160 255 / 0.16);
+    --tint-danger: rgb(255 138 128 / 0.13);
+    --press: rgb(255 255 255 / 0.07);
+    --switch-off: #3a404a;
+
     --overdue: #ff8a80;
     --soon: #f0b660;
-    --fine: #7bd3a0;
+    --fine: #6fd49b;
     --unknown: #b7a8f0;
+
+    --glass: rgb(32 36 44 / 0.72);
+    --glass-line: rgb(255 255 255 / 0.1);
+    --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
   }
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
-/* The page itself never scrolls or bounces; only the #scroller box in the
+
+/* ---------- 2. The page frame ----------
+   The page itself never scrolls or bounces; only the #scroller box in the
    middle does. That is what makes it feel like an app rather than a web page:
    the title and tabs hold still, and a screen that fits does not move. */
 html {
@@ -45,190 +101,96 @@ html {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--bg);
 }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  /* Leave room at the bottom for the tab bar and the phone's home bar. */
-  padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom));
+  font: 17px/1.4 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
   height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
-.app-header { flex: none; }
+
 #scroller {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
-/* ---------- Header ---------- */
+/* The title. A hairline appears under it once the screen below has been
+   scrolled (app.js adds the "scrolled" class), so it is clear that things
+   are sliding underneath. */
 .app-header {
-  padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+  flex: none;
+  padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
 }
+.app-header.scrolled { border-bottom-color: var(--line); }
 .app-header h1 {
-  margin: 0;
-  font-size: 1.5rem;
+  margin: 0 auto;
+  max-width: 600px;
+  font-size: clamp(28px, 7.6vw, 34px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
 }
 
-/* ---------- Screen area ---------- */
+/* The screen. Its bottom padding is the space the floating tab bar covers,
+   so the last thing on a screen can always be scrolled clear of the tabs. */
 #screen {
-  padding: 8px 16px 12px;
+  padding: 4px 16px calc(var(--tab-height) + var(--tab-bottom) + 16px);
   max-width: 640px;
   margin: 0 auto;
   outline: none;
 }
-.app-header h1 { max-width: 608px; margin: 0 auto; }
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.card h2 { margin: 0 0 8px; font-size: 1.05rem; }
-.muted { color: var(--muted); }
-.small { font-size: 0.875rem; }
-
-.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
-.kv + .kv { border-top: 1px solid var(--line); }
-
-button {
-  font: inherit;
-  font-weight: 600;
-  min-height: 48px;          /* big enough to hit with a thumb */
-  padding: 0 18px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-text);
-  cursor: pointer;
-}
-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-
-button.wide { width: 100%; margin-top: 12px; }
-button.danger { background: transparent; color: var(--overdue); border: 1px solid var(--overdue); }
-
-.button-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 12px;
-}
-.button-link {
-  min-height: 48px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 12px;
-}
-a { color: var(--accent); }
-
-/* ---------- Fill-up form ---------- */
-.field { margin-bottom: 12px; }
-.field label, .minor-field label {
-  display: block;
-  font-size: 0.875rem;
-  color: var(--muted);
-  margin-bottom: 4px;
-}
-.field-row { display: flex; align-items: baseline; gap: 8px; }
-.unit { width: 2rem; }
-
-input[type="text"], input[type="password"], input[type="datetime-local"] {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  min-width: 0;
-}
-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.big-input {
-  flex: 1;
-  width: 100%;
-  padding: 6px 12px !important;
-  font-size: 1.6rem !important;
-  font-variant-numeric: tabular-nums;
-}
-
-.price-line { font-weight: 600; margin: 4px 0 8px; }
-.hint { color: var(--soon); }
-.problem { color: var(--overdue); }
-.hint:empty, .problem:empty { display: none; }
-
-/* "When" sits on one line, label beside the box, to keep the form short. */
-.minor-field { display: flex; align-items: center; gap: 12px; margin: 8px 0 4px; }
-.minor-field label { margin: 0; }
-.minor-field input { flex: 1; }
-.snap-area { margin-bottom: 12px; }
-.snap-area button.wide { margin-top: 0; }
-.check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-.check input { width: 20px; height: 20px; accent-color: var(--accent); }
-
-.flash { border-color: var(--fine); }
-.flash-main { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.flash strong { font-size: 1.15rem; }
-
-/* ---------- History list ---------- */
-.history { list-style: none; margin: 0; padding: 0; }
-.history li { border-top: 1px solid var(--line); }
-.history a {
-  display: block;
-  padding: 10px 0;
-  color: inherit;
-  text-decoration: none;
-}
-.history-top { display: flex; justify-content: space-between; gap: 12px; }
-.tags { margin-top: 2px; display: flex; gap: 6px; }
-.tag {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0 8px;
-  color: var(--muted);
-}
-
-.error {
-  border-color: var(--overdue);
-  color: var(--overdue);
-}
-
-/* ---------- Tab bar (phone: fixed to the bottom, within thumb reach) ---------- */
+/* The tab bar: a rounded bar floating over the page, within thumb reach.
+   backdrop-filter blurs whatever is behind it, like frosted glass. */
 .tab-bar {
   position: fixed;
-  left: 0; right: 0; bottom: 0;
+  left: 16px; right: 16px;
+  bottom: var(--tab-bottom);
+  height: var(--tab-height);
+  max-width: 480px;
+  margin: 0 auto;
   display: flex;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom);
+  gap: 2px;
+  padding: 6px;
+  border-radius: 32px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  backdrop-filter: saturate(180%) blur(22px);
   z-index: 10;
 }
 .tab-bar a {
   flex: 1;
-  height: var(--tab-height);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
+  border-radius: 26px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 0.75rem;
-  -webkit-tap-highlight-color: transparent;
+  font-size: 11.5px;
+  font-weight: 500;
+  /* Stop the phone treating a long press on a tab as "preview this link". */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: color 0.15s, background-color 0.15s, transform 0.12s;
 }
 .tab-bar svg {
   width: 24px; height: 24px;
@@ -238,153 +200,527 @@ input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* The tab you are on: blue, with a faint blue patch behind it. */
 .tab-bar a[aria-current="page"] {
-  color: var(--accent);
+  color: var(--link);
+  background: var(--tint);
   font-weight: 600;
 }
-.tab-bar a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -4px;
-  border-radius: 8px;
+.tab-bar a:active { transform: scale(0.94); }
+.tab-bar a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
+
+/* A soft fade behind the tab bar, so a screen scrolling underneath melts
+   away instead of being chopped off. It cannot be tapped (pointer-events). */
+body::after {
+  content: "";
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  height: calc(var(--tab-height) + var(--tab-bottom) + 20px);
+  background: linear-gradient(to bottom, transparent, var(--bg) 70%);
+  pointer-events: none;
+  z-index: 5;
 }
 
-/* ---------- Wide screens (desktop): tabs move to the left side ---------- */
-@media (min-width: 800px) {
-  body {
-    padding-bottom: 0;
-    padding-left: 200px;
-  }
-  .tab-bar {
-    top: 0; right: auto;
-    width: 200px;
-    flex-direction: column;
-    justify-content: flex-start;
-    border-top: 0;
-    border-right: 1px solid var(--line);
-    padding: 16px 8px;
-    gap: 4px;
-  }
-  .tab-bar a {
-    flex: none;
-    height: 44px;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 12px;
-    padding: 0 12px;
-    font-size: 1rem;
-    border-radius: 8px;
-  }
-  .tab-bar a[aria-current="page"] { background: var(--bg); }
-  #screen { max-width: 760px; }
-  .app-header h1 { max-width: 728px; }
+
+/* ---------- 3. Building blocks ---------- */
+
+/* No grey flash when something is tapped; each control below has its own
+   "pressed" look instead. */
+a, button, summary, label, input, select { -webkit-tap-highlight-color: transparent; }
+
+a { color: var(--link); text-decoration: none; font-weight: 500; }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.muted a, .small a { font-weight: 600; }
+
+/* ----- cards ----- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  margin-bottom: 12px;
+  overflow: hidden;   /* keeps a pressed row inside the rounded corners */
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.card p { margin: 0 0 10px; }
+.card p:last-child { margin-bottom: 0; }
+
+/* A line of explanation that sits on the page itself, above the cards. */
+.lead { margin: 0 4px 12px; }
+.lead a { display: inline-block; padding: 10px 6px; margin: -10px -2px; }
+
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.kv + .kv { border-top: 1px solid var(--line); }
+
+/* A green card that confirms something worked ("Saved 121,385 mi."). */
+.flash {
+  background: var(--surface);
+  background: color-mix(in srgb, var(--fine) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--fine) 28%, transparent);
+}
+.flash-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.flash strong { font-size: 1.0625rem; font-weight: 650; }
+.flash a { padding: 8px 4px; margin: -8px -4px; }
+/* The tick in front of a saved fill-up's result. */
+.flash-main strong::before {
+  content: "\2713";
+  display: inline-grid;
+  place-items: center;
+  width: 22px; height: 22px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--fine);
+  color: var(--surface);
+  font-size: 0.8125rem;
+  vertical-align: 1px;
 }
 
-/* ---------- Other form controls ---------- */
-input[type="date"], select, textarea {
+.error {
+  background: var(--tint-danger);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--overdue);
+}
+
+/* ----- buttons -----
+   Three strengths: filled blue for the main action on a screen, a faint
+   blue wash (.outline) for secondary ones, and plain blue text (.plain). */
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: 50px;          /* big enough to hit with a thumb */
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+  touch-action: manipulation;  /* no double-tap zoom, so taps register at once */
+  transition: transform 0.12s, filter 0.12s, background-color 0.15s;
+}
+/* Pressed: the button dips a little, like a real one. */
+button:active { transform: scale(0.97); filter: brightness(0.92); }
+button:focus-visible, a:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+button:focus-visible { border-radius: var(--radius); }
+
+button.wide { width: 100%; margin-top: 12px; }
+button.outline, .button-link.outline { background: var(--tint); color: var(--link); }
+button.danger { background: var(--tint-danger); color: var(--overdue); }
+button.plain { background: transparent; color: var(--link); font-weight: 500; padding: 0 12px; }
+
+.button-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+/* A link dressed as a button (Cancel, Back, "Log a repair or other cost"). */
+.button-link {
+  min-height: 50px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  transition: transform 0.12s, filter 0.12s;
+}
+/* A plain text link is pulled left by its own padding, so its words line up
+   with the edge of the boxes above it while the area to tap stays wide. */
+.button-link:not(.outline) { margin-left: -12px; }
+.button-link.outline { justify-content: center; padding: 0 20px; font-weight: 600; }
+.button-link.outline:active { transform: scale(0.97); filter: brightness(0.92); }
+.button-link.wide { display: flex; width: 100%; }
+
+/* ----- text boxes -----
+   Filled boxes with no outline. The box is really the row around the input
+   (.field-row), so the unit ("mi", "$") can sit inside it at the right. A
+   blue ring appears while it is being typed in. */
+.field { margin-bottom: 12px; }
+.field label, .field .label, .minor-field label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 0 0 6px 2px;
+}
+.field-row {
+  display: flex;
+  align-items: center;
+  background: var(--field);
+  border-radius: 12px;
+  transition: box-shadow 0.15s;
+}
+.field-row:focus-within { box-shadow: inset 0 0 0 2px var(--link); }
+
+input[type="text"], input[type="password"], input[type="date"],
+input[type="datetime-local"], select, textarea {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
+  background-color: var(--field);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
   min-width: 0;
+  min-height: 48px;
+  outline: none;
+  /* Switch off the phone's own styling so every kind of box matches. */
+  -webkit-appearance: none;
+  appearance: none;
+  transition: box-shadow 0.15s;
 }
-.field-row > input, .field-row > select, .field-row > textarea { flex: 1; width: 100%; }
-.unit { width: auto; min-width: 2rem; }
-textarea { resize: vertical; }
-[hidden] { display: none !important; }
+/* A box that is not inside a .field-row (the "When" box) draws its own ring. */
+input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: inset 0 0 0 2px var(--link); }
+.field-row > input, .field-row > select, .field-row > textarea {
+  flex: 1;
+  width: 100%;
+  background-color: transparent;
+  box-shadow: none;
+}
+textarea { resize: vertical; display: block; }
+/* iPhones centre the text in date boxes; keep it on the left like the rest. */
+input::-webkit-date-and-time-value { text-align: left; }
 
-button.plain { background: transparent; color: var(--accent); font-weight: 400; padding: 0 12px; }
-.button-link.outline {
-  justify-content: center;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  text-decoration: none;
+/* A drop-down gets its own small arrow, since the phone's was switched off. */
+select {
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a94a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+}
+
+.unit { flex: none; padding: 0 14px 0 2px; }
+
+/* The large number boxes (odometer, gallons, total paid). */
+.field-row > input.big-input {
+  padding: 9px 14px;
+  font-size: 1.625rem;
   font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;  /* every digit the same width */
 }
-.button-link.wide { display: flex; width: 100%; }
-.lead { margin: 0 0 12px; }
-.lead a { display: inline-block; padding: 10px 6px; margin: -10px -2px; }
-.table-view > summary { padding: 10px 0; }
-details > summary { cursor: pointer; }
 
-/* ---------- Due list ---------- */
+/* Messages under a box: amber for "are you sure?", red for "cannot save". */
+.hint { color: var(--soon); }
+.problem { color: var(--overdue); font-weight: 500; }
+.hint, .problem { margin: 6px 2px; }
+.hint:empty, .problem:empty { display: none; }
+.stale { color: var(--soon); }
+
+/* ----- switches -----
+   A tick box drawn as a sliding switch: the label on the left, the switch
+   on the right. It is still an ordinary checkbox underneath. */
+.check {
+  display: flex;
+  flex-direction: row-reverse;   /* the checkbox comes first in the page, but shows last */
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+.check input {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 50px; height: 30px;
+  margin: 0;
+  border-radius: 15px;
+  background: var(--switch-off);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+/* The round knob. */
+.check input::before {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.check input:checked { background: var(--accent); }
+.check input:checked::before { transform: translateX(20px); }
+.check input:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; box-shadow: none; }
+
+/* ----- lists -----
+   Rows inside a card, separated by hairlines. The list reaches the card's
+   edges (the negative margin cancels the card's padding) so a pressed row
+   lights up from edge to edge. */
+.history { list-style: none; margin: 0 -16px; padding: 0; }
+.history li { position: relative; }
+.history li + li::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 16px; right: 0;
+  height: 1px;
+  background: var(--line);
+}
+.history a, .row-button {
+  display: block;
+  padding: 12px 16px;
+  color: inherit;
+  font-weight: 400;
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.history a:active, .row-button:active { background: var(--press); }
+.history a:focus-visible, .row-button:focus-visible { outline-offset: -3px; border-radius: 10px; }
+/* Trim the gap where a list is the last (or only) thing in its card. */
+.card > .history:last-child { margin-bottom: -10px; }
+.card > .history:only-child { margin-top: -12px; margin-bottom: -12px; }
+
+.history-top { display: flex; justify-content: space-between; gap: 12px; }
+.history-top strong { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* A list row that is a button rather than a link (Settings actions). Blue
+   text says "this does something", as opposed to "this goes somewhere". */
+.row-button {
+  width: 100%;
+  min-height: 0;
+  background: transparent;
+  color: var(--link);
+  font-weight: 500;
+  text-align: left;
+  border-radius: 0;
+}
+.row-button:active { transform: none; filter: none; }
+.row-button .small { font-weight: 400; margin-top: 1px; }
+
+/* A list row that leads to another screen: the small arrow at the right says so. */
+.history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.nav-row::after, a.headline-row::after {
+  content: "";
+  flex: none;
+  width: 8px; height: 8px;
+  margin-right: 4px;
+  border-top: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+  transform: rotate(45deg);
+  opacity: 0.6;
+}
+
+/* Small rounded labels ("not filled to full", "off"). */
+.tags { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  background: var(--field);
+  border-radius: 999px;
+  padding: 1px 9px;
+  color: var(--muted);
+}
+
+/* ----- things that fold open -----
+   The browser's own little triangle is replaced by an arrow at the right
+   that turns over when the section is open. */
+details > summary {
+  position: relative;
+  list-style: none;
+  cursor: pointer;
+  padding-right: 30px;
+}
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after {
+  content: "";
+  position: absolute;
+  right: 6px; top: 50%;
+  width: 8px; height: 8px;
+  margin-top: -7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.55;
+  transition: transform 0.2s;
+}
+details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+
+/* A folded card in Settings ("Sync by hand", "Backup and export"). */
+.fold > summary {
+  margin: -16px;            /* the whole card top is the thing to tap */
+  padding: 16px 46px 16px 16px;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.fold > summary::after { right: 22px; }
+.fold[open] > summary { margin-bottom: 0; }
+
+
+/* ---------- 4. Things that belong to one screen ---------- */
+
+/* ----- Fill-up ----- */
+.price-line {
+  margin: 2px 2px 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* "When" sits on one line, label beside the box, to keep the form short. */
+.minor-field { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+.minor-field label { margin: 0 0 0 2px; }
+.minor-field input { flex: 1; min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+.snap-area { margin-bottom: 12px; }
+.snap-area button.wide { margin-top: 0; }
+.inbox-link { display: block; text-align: center; padding: 12px 0 0; }
+
+/* ----- Due -----
+   Each item is its own small card with a coloured bar down the left that
+   says how urgent it is. --status is set by the status-... classes below. */
 .due-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .due-row {
   --status: var(--muted);
+  position: relative;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-left: 5px solid var(--status);
-  border-radius: var(--radius);
-  margin-bottom: 8px;
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 10px;
+  overflow: hidden;
 }
-.due-main { display: block; padding: 12px 14px; color: inherit; text-decoration: none; }
+.due-row::before, .unknown-group > summary::before {
+  content: "";
+  position: absolute;
+  left: 10px; top: 12px; bottom: 12px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--status);
+}
+.due-main {
+  display: block;
+  padding: 13px 16px 13px 26px;
+  color: inherit;
+  font-weight: 400;
+  transition: background-color 0.15s;
+}
+.due-main:active { background: var(--press); }
+.due-main strong { font-weight: 600; }
+.due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .due-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  margin-left: 26px;
   border-top: 1px solid var(--line);
-  padding: 0 4px 0 14px;
+  padding-right: 4px;
 }
 .due-actions button { margin-left: auto; min-height: 40px; }
-.stale { color: var(--soon); }
-.unknown-group { margin-bottom: 12px; }
-.unknown-group > summary { padding: 12px 4px; font-weight: 600; color: var(--unknown); }
 
-/* A list row that is a button rather than a link (Settings actions). */
-.row-button {
-  display: block;
-  width: 100%;
-  min-height: 0;
-  padding: 10px 0;
-  background: transparent;
-  color: var(--text);
-  font-weight: 400;
-  text-align: left;
-  border-radius: 0;
-}
-/* A list row that leads to another screen: the small arrow at the right says so. */
-.history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.nav-row::after { content: "\203A"; color: var(--muted); font-size: 1.5rem; line-height: 1; }
-.import-area:empty { display: none; }
-.import-area { border-top: 1px solid var(--line); padding-top: 8px; }
-.due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .pill {
   flex: none;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   color: var(--status);
-  border: 1px solid var(--status);
+  background: var(--field);
+  background: color-mix(in srgb, var(--status) 15%, transparent);
   border-radius: 999px;
-  padding: 1px 9px;
+  padding: 2px 10px;
 }
 .status-overdue { --status: var(--overdue); }
 .status-unknown { --status: var(--unknown); }
 .status-soon { --status: var(--soon); }
 .status-fine { --status: var(--fine); }
 
-/* ---------- Setup ---------- */
-.setup-item { border-top: 1px solid var(--line); padding: 4px 0; }
-.setup-item .check { color: var(--text); align-items: flex-start; padding: 8px 0; min-height: 0; }
-.setup-item .check input { flex: none; margin-top: 3px; }
-.setup-details { padding: 4px 0 4px 30px; }
-.history li:first-child { border-top: 0; }
-
-/* ---------- Summary: the three lines ---------- */
-.headline { padding: 4px 16px; }
-.headline-row { display: block; padding: 14px 0; color: inherit; text-decoration: none; }
-.headline-row + .headline-row { border-top: 1px solid var(--line); }
-.headline-value { font-size: 1.6rem; font-weight: 700; line-height: 1.25; }
-
-.more > summary {
-  cursor: pointer;
-  padding: 12px 4px;
+/* The group of items with no record: closed, it looks like one more row. */
+.unknown-group { --status: var(--unknown); margin-bottom: 12px; }
+.unknown-group > summary {
+  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 13px 44px 13px 26px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--unknown);
 }
+.unknown-group > summary .small { font-weight: 400; }
+.unknown-group > summary::after { right: 20px; }
+.unknown-group[open] > summary { margin-bottom: 10px; }
 
-/* ---------- Charts ----------
+/* ----- Setup ----- */
+.setup-item { border-top: 1px solid var(--line); }
+.setup-item .check { padding: 10px 0; }
+.setup-item .check > span { flex: 1; }
+.setup-item .check strong { display: block; font-weight: 600; }
+.setup-details { padding: 2px 0 10px; }
+
+/* ----- Summary: the three figures -----
+   The outer card is turned into an invisible grid, and each figure becomes a
+   tile of its own: "Due next" across the top, the two numbers side by side. */
+.card.headline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.headline-row {
+  position: relative;
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  color: inherit;
+  font-weight: 400;
+}
+.headline-row:first-child { grid-column: 1 / -1; }
+a.headline-row { padding-right: 40px; transition: transform 0.12s; }
+a.headline-row:active { transform: scale(0.985); }
+a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -5px; }
+.headline-label { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+/* A dot in the status colour in front of "Due next". */
+.headline-row[class*="status-"] .headline-label::before {
+  content: "";
+  display: inline-block;
+  width: 8px; height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--status);
+}
+.headline-value {
+  margin: 2px 0;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+/* The first tile holds a name, not a number, so it is set a little smaller. */
+.headline-row:first-child .headline-value { font-size: 1.5rem; letter-spacing: -0.02em; }
+
+/* The "More" bar that opens the charts and history. */
+.more > summary {
+  background: var(--surface);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 13px 44px 13px 16px;
+  font-weight: 600;
+  color: var(--link);
+}
+.more > summary::after { right: 20px; }
+.more[open] > summary { margin-bottom: 12px; }
+
+/* ----- Charts -----
    Chart colours are separate from the status colours above, so "orange"
    on a chart is never mistaken for "coming up". */
 :root { --series-1: #257de0; --series-2: #f47230; }
@@ -400,7 +736,7 @@ details > summary { cursor: pointer; }
 .chart .line {
   fill: none;
   stroke: var(--series-1);
-  stroke-width: 2;
+  stroke-width: 2.25;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
@@ -412,10 +748,10 @@ details > summary { cursor: pointer; }
 .chart .hit { fill: transparent; }
 .chart .column { outline: none; }
 .chart .column:hover .bar, .chart .column:focus .bar { opacity: 0.75; }
-.chart .column:focus-visible .hit { stroke: var(--accent); stroke-width: 1.5; }
+.chart .column:focus-visible .hit { stroke: var(--link); stroke-width: 1.5; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); margin-bottom: 4px; }
-.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
 
 .chart-tip {
   position: absolute;
@@ -423,52 +759,114 @@ details > summary { cursor: pointer; }
   transform: translateX(-50%);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 6px 10px;
   font-size: 0.8rem;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
 }
 .tip-key { display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; }
 
 .table-view { margin-top: 8px; }
-.table-view table { border-collapse: collapse; width: 100%; margin-top: 6px; }
+.table-view > summary { padding-top: 10px; padding-bottom: 10px; }
+.table-view table { border-collapse: collapse; width: 100%; margin-top: 2px; }
 .table-view th, .table-view td {
   text-align: right;
-  padding: 4px 6px;
+  padding: 5px 6px;
   border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 .table-view th:first-child, .table-view td:first-child { text-align: left; }
 .table-view th { color: var(--muted); font-weight: 600; border-top: 0; }
 
-/* ---------- Wide screens: charts side by side ---------- */
-@media (min-width: 800px) {
-  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-  .charts .card { margin-bottom: 0; }
-  .charts { margin-bottom: 12px; }
-}
-
-/* ---------- Photos ---------- */
-button.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-.field .label { font-size: 0.9rem; color: var(--muted); margin-bottom: 4px; }
+/* ----- Photos ----- */
 .photo-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
 .thumb {
   width: 72px; height: 72px; min-height: 0; padding: 0;
-  border-radius: 8px; overflow: hidden; background: var(--line);
+  border-radius: 12px; overflow: hidden; background: var(--field);
 }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-large { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; }
+.photo-large { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; margin-bottom: 10px; }
 .photo-view {
   border: 0; padding: 12px; max-width: 100vw; max-height: 100vh;
   background: #000; color: #fff; text-align: center;
 }
 .photo-view::backdrop { background: rgba(0, 0, 0, 0.85); }
 .photo-view img { display: block; max-width: 100%; max-height: 85vh; margin: 0 auto 8px; }
-.inbox-item { padding: 8px 0; }
-.inbox-link { display: block; text-align: center; padding: 12px 0 0; }
-.fold > summary { font-weight: 700; font-size: 1.05rem; padding: 4px 0; }
-.fold[open] > summary { margin-bottom: 8px; }
-.update-bar { display: block; width: calc(100% - 32px); max-width: 608px; margin: 0 auto 8px; }
-.version { text-align: center; padding: 8px 0 16px; }
+.inbox-item { padding: 12px 16px; }
+.inbox-item .photo-row { margin-top: 0; }
+
+/* ----- Settings odds and ends ----- */
+.import-area:empty { display: none; }
+.import-area { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
+/* The "New version ready" bar that app.js puts above the screen. */
+.update-bar {
+  display: block;
+  width: calc(100% - 32px);
+  max-width: 608px;
+  margin: 4px auto 8px;
+  background: var(--tint);
+  color: var(--link);
+}
+.version { text-align: center; padding: 8px 0 4px; }
+
+
+/* ---------- 5. Wide screens (desktop) ----------
+   The tabs stop floating and become a column down the left side, and the
+   charts sit side by side. */
+@media (min-width: 800px) {
+  body { padding-left: 220px; }
+  body::after { display: none; }
+  #screen { max-width: 760px; padding-bottom: 24px; }
+  .app-header { padding-top: 24px; }
+  .app-header h1 { max-width: 720px; }
+
+  .tab-bar {
+    top: 0; bottom: 0; left: 0; right: auto;
+    width: 220px;
+    height: auto;
+    max-width: none;
+    margin: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 24px 12px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .tab-bar a {
+    flex: none;
+    height: 44px;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 1rem;
+    border-radius: 10px;
+  }
+
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; margin-bottom: 12px; }
+  .charts .card { margin-bottom: 0; }
+}
+
+
+/* ---------- 6. Movement ----------
+   A screen opened from a tab or link fades up into place. app.js adds the
+   "screen-in" class only then, so a screen that merely redraws itself after
+   a save does not blink. */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-in { animation: screen-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* Some people set their phone to "reduce motion". Then nothing slides or fades. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

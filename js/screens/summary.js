@@ -62,9 +62,12 @@ export async function render(root) {
 
 // ---------- the three lines ----------
 
-function headline(label, value, detail, href) {
-  return el(href ? 'a' : 'div', { class: 'headline-row', href },
-    el('div', { class: 'small muted' }, label),
+// One tile: a small label, the big figure, and a line of detail. With an
+// `href` the whole tile is a link. `status` ("overdue", "soon"...) puts a
+// dot in that status's colour in front of the label; styles.css draws it.
+function headline(label, value, detail, href, status) {
+  return el(href ? 'a' : 'div', { class: status ? `headline-row status-${status}` : 'headline-row', href },
+    el('div', { class: 'headline-label' }, label),
     el('div', { class: 'headline-value' }, value),
     detail && el('div', { class: 'small muted' }, detail));
 }
@@ -79,7 +82,7 @@ function dueLine(rows) {
     ? 'No record, so assume due.' + (others ? ` ${others} more like it.` : '')
     : `${STATUS_LABEL[due.status]}: ${fmtDue(due)}` +
       (others ? ` (and ${others} more overdue or with no record)` : '');
-  return headline('Due next', item.name, detail, '#due');
+  return headline('Due next', item.name, detail, '#due', due.status);
 }
 
 const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);

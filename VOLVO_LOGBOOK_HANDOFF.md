@@ -22,7 +22,7 @@ Four tabs.
 
 **Fill-up** (the app opens here)
 - Odometer (prefilled with the last reading), gallons, total paid. Price per gallon is calculated, never typed.
-- Date defaults to now. Two tucked-away checkboxes: "Didn't fill to full" and "Missed a fill-up before this one".
+- Date defaults to now. Two tucked-away switches: "Didn't fill to full" and "Missed a fill-up before this one".
 - A gentle hint, never a block, if the odometer went down, did not move, or jumped more than 3,000 miles from the reading before it.
 - "Snap a photo for later" puts a picture in the inbox to enter properly another time.
 - Save shows a one-line result ("31.2 MPG, $3.19/gal") and returns to an empty form. If there is no MPG, the line says why.
@@ -118,7 +118,7 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 
 "Secret" is GitHub's word for unlisted. Nobody can find or search for the gist, but anyone who had its exact link could read it, so the link (the gist's id) is never shown or logged anywhere.
 
-**By hand.** Send makes one file and opens the share sheet (or downloads it); Receive merges it and reports what changed ("4 fill-ups added, 1 service updated"). Photos travel this way, with a checkbox.
+**By hand.** Send makes one file and opens the share sheet (or downloads it); Receive merges it and reports what changed ("4 fill-ups added, 1 service updated"). Photos travel this way, with a switch.
 
 ## Backup
 

@@ -60,6 +60,9 @@ async function showScreen({ keepScroll = false } = {}) {
   // moment, so if another tab was tapped meanwhile, this box is thrown away
   // instead of landing on top of the newer screen.
   const box = document.createElement('div');
+  // A screen opened by a tap fades up into place (see "screen-in" in
+  // styles.css). One that is only being redrawn where it stands does not.
+  if (!keepScroll) box.className = 'screen-in';
   let failed = null;
   try {
     await screen.render(box, {
@@ -103,9 +106,21 @@ async function start() {
     history.replaceState(null, '', '#setup');
   }
   window.addEventListener('hashchange', () => showScreen());
+  watchScroll();
   await showScreen();
   goOffline();
   startCloudSync();
+}
+
+// Once a screen has been scrolled, the title gets a hairline under it, so it
+// is clear the screen is sliding underneath. styles.css draws the line for
+// the "scrolled" class; all this does is switch that class on and off.
+function watchScroll() {
+  const scroller = document.getElementById('scroller');
+  const header = document.querySelector('.app-header');
+  scroller.addEventListener('scroll', () => {
+    header.classList.toggle('scrolled', scroller.scrollTop > 2);
+  }, { passive: true });
 }
 
 // Automatic sync (see cloud.js). It does nothing unless it has been turned
