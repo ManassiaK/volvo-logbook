@@ -1,9 +1,15 @@
-// Draws the app icon and saves it at the sizes phones ask for.
+// Draws the app icon and the launch screens, and saves them as picture files.
 // Run with:  node tools/make-icons.js
 //
 // The icon is a simple gauge: a white dial on dark blue with an amber needle.
 // It is drawn by maths, one pixel at a time, so no image editor or extra
 // software is needed. You only need to run this again if you change the design.
+//
+// A launch screen is the picture an iPhone shows for the moment between
+// tapping the app's icon and the app appearing: the page's background colour
+// with the icon in the middle. An iPhone only uses one made for exactly its
+// own screen, so each phone needs its own (see LAUNCH_SCREENS at the bottom),
+// in a light and a dark version.
 
 import { deflateSync, crc32 } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -58,6 +64,56 @@ function drawIcon(size) {
   return png(size, size, Buffer.concat(rows));
 }
 
+// The page background, light and dark. These must match --bg in styles.css,
+// or the launch screen will be a visibly different shade from the app.
+const PAGE_LIGHT = [0xf1, 0xf2, 0xf6];
+const PAGE_DARK = [0x0a, 0x0c, 0x10];
+
+// The icon as it appears on a launch screen: the same drawing with its
+// corners rounded off, the way the phone rounds the one on the home screen.
+// x and y run from 0 to 1 across the icon; outside the corners it returns
+// the page colour.
+function roundedIconAt(x, y, page) {
+  const RADIUS = 0.225;
+  // How far this point is past the straight part of the nearest edges.
+  const pastX = Math.max(Math.abs(x - 0.5) - (0.5 - RADIUS), 0);
+  const pastY = Math.max(Math.abs(y - 0.5) - (0.5 - RADIUS), 0);
+  return Math.hypot(pastX, pastY) > RADIUS ? page : colourAt(x, y);
+}
+
+function drawLaunchScreen(width, height, page) {
+  const SAMPLES = 4;
+  const side = Math.round(width * 0.22);              // the icon: about a fifth of the screen's width
+  const left = Math.round((width - side) / 2);
+  const top = Math.round(height * 0.45 - side / 2);   // a little above the middle, where the eye expects it
+
+  // Most rows are nothing but page colour, so one such row is made and reused.
+  const plain = Buffer.alloc(1 + width * 3);
+  for (let px = 0; px < width; px++) plain.set(page, 1 + px * 3);
+
+  const rows = [];
+  for (let py = 0; py < height; py++) {
+    if (py < top || py >= top + side) {
+      rows.push(plain);
+      continue;
+    }
+    const row = Buffer.from(plain);
+    for (let px = left; px < left + side; px++) {
+      const sum = [0, 0, 0];
+      for (let sy = 0; sy < SAMPLES; sy++) {
+        for (let sx = 0; sx < SAMPLES; sx++) {
+          const c = roundedIconAt(
+            (px - left + (sx + 0.5) / SAMPLES) / side, (py - top + (sy + 0.5) / SAMPLES) / side, page);
+          sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2];
+        }
+      }
+      for (let i = 0; i < 3; i++) row[1 + px * 3 + i] = Math.round(sum[i] / (SAMPLES * SAMPLES));
+    }
+    rows.push(row);
+  }
+  return png(width, height, Buffer.concat(rows));
+}
+
 // A PNG file is a fixed signature followed by labelled chunks.
 function png(width, height, pixels) {
   const chunk = (type, data) => {
@@ -85,4 +141,20 @@ mkdirSync(new URL('../icons/', import.meta.url), { recursive: true });
 for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]]) {
   writeFileSync(new URL(`../icons/${name}`, import.meta.url), drawIcon(size));
   console.log(`icons/${name}  ${size} x ${size}`);
+}
+
+// One entry per phone: the size of its screen in real pixels, upright.
+// To add a phone, add its size here, run this file again, then add the two
+// new files to index.html (copy the lines already there; the numbers in them
+// are the screen's size in "points", which is pixels divided by 3 on these
+// phones) and to FILES in sw.js.
+const LAUNCH_SCREENS = [
+  [1320, 2868], // iPhone 16 Pro Max (440 x 956 points)
+];
+for (const [width, height] of LAUNCH_SCREENS) {
+  for (const [suffix, page] of [['', PAGE_LIGHT], ['-dark', PAGE_DARK]]) {
+    const name = `launch-${width}x${height}${suffix}.png`;
+    writeFileSync(new URL(`../icons/${name}`, import.meta.url), drawLaunchScreen(width, height, page));
+    console.log(`icons/${name}  ${width} x ${height}`);
+  }
 }

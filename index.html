@@ -15,6 +15,16 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <!-- The launch screen: what an iPhone shows between a tap on the app's icon
+       and the app appearing, instead of a blank screen. It only uses a picture
+       made for exactly its own screen, so each line names the screen it is
+       for (440 by 956 points at 3 pixels a point is the iPhone 16 Pro Max),
+       once for light mode and once for dark. tools/make-icons.js draws them. -->
+  <link rel="apple-touch-startup-image" href="icons/launch-1320x2868.png"
+        media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+  <link rel="apple-touch-startup-image" href="icons/launch-1320x2868-dark.png"
+        media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-title" content="Logbook">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="styles.css">

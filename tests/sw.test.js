@@ -38,6 +38,18 @@ test('the saved-files name in sw.js carries the current version number', async (
     'VERSION in js/version.js and CACHE in sw.js must be raised together');
 });
 
+test('the launch screens index.html points at exist and are the size their names say', () => {
+  const links = [...read('index.html').matchAll(/rel="apple-touch-startup-image" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(links.length >= 2, 'expected a light and a dark launch screen');
+  for (const href of links) {
+    const file = readFileSync(new URL(href, root));
+    // A PNG file states its width and height in bytes 16 to 23.
+    const [, width, height] = href.match(/launch-(\d+)x(\d+)/).map(Number);
+    assert.equal(file.readUInt32BE(16), width, `${href} width`);
+    assert.equal(file.readUInt32BE(20), height, `${href} height`);
+  }
+});
+
 test('the manifest only points at icons that exist', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const icon of manifest.icons) assert.doesNotThrow(() => readFileSync(new URL(icon.src, root)));
