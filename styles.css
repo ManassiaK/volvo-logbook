@@ -265,22 +265,7 @@ a { color: var(--link); text-decoration: none; font-weight: 500; }
   background: color-mix(in srgb, var(--fine) 12%, var(--surface));
   border-color: color-mix(in srgb, var(--fine) 28%, transparent);
 }
-.flash-main { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .flash strong { font-size: 1.0625rem; font-weight: 650; }
-.flash a { padding: 8px 4px; margin: -8px -4px; }
-/* The tick in front of a saved fill-up's result. */
-.flash-main strong::before {
-  content: "\2713";
-  display: inline-grid;
-  place-items: center;
-  width: 22px; height: 22px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--fine);
-  color: var(--surface);
-  font-size: 0.8125rem;
-  vertical-align: 1px;
-}
 
 .error {
   background: var(--tint-danger);
@@ -314,7 +299,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
 }
 button:focus-visible { border-radius: var(--radius); }
 
-button.wide { width: 100%; margin-top: 12px; }
+button.wide { width: 100%; margin-top: 10px; }
 button.outline, .button-link.outline { background: var(--tint); color: var(--link); }
 button.danger { background: var(--tint-danger); color: var(--overdue); }
 button.plain { background: transparent; color: var(--link); font-weight: 500; padding: 0 12px; }
@@ -346,7 +331,7 @@ button.plain { background: transparent; color: var(--link); font-weight: 500; pa
    Filled boxes with no outline. The box is really the row around the input
    (.field-row), so the unit ("mi", "$") can sit inside it at the right. A
    blue ring appears while it is being typed in. */
-.field { margin-bottom: 12px; }
+.field { margin-bottom: 10px; }
 .field label, .field .label, .minor-field label {
   display: block;
   font-size: 0.8125rem;
@@ -412,6 +397,12 @@ select {
   font-variant-numeric: tabular-nums;  /* every digit the same width */
 }
 
+/* On a narrow phone the two side-by-side boxes get slightly smaller digits. */
+@media (max-width: 400px) {
+  .field-pair input.big-input { font-size: 1.375rem; padding-left: 12px; }
+  .field-pair .unit { padding-right: 10px; }
+}
+
 /* Messages under a box: amber for "are you sure?", red for "cannot save". */
 .hint { color: var(--soon); }
 .problem { color: var(--overdue); font-weight: 500; }
@@ -428,7 +419,7 @@ select {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 40px;
   font-size: 0.9375rem;
   cursor: pointer;
 }
@@ -564,14 +555,119 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
 /* ---------- 4. Things that belong to one screen ---------- */
 
 /* ----- Fill-up ----- */
-.price-line {
-  margin: 2px 2px 8px;
-  font-size: 0.9375rem;
+
+/* The dial card at the top of the blank form. It wears the colours of the
+   app's icon (navy, white arc, amber needle) in light and dark mode alike,
+   so its colours are written out here rather than taken from the top. */
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 82px;
+  margin-bottom: 12px;
+  padding: 8px 16px;
+  border-radius: var(--radius-card);
+  /* Two layers: a soft glow from the top left corner, over a navy slope. */
+  background:
+    radial-gradient(130% 150% at 0% 0%, rgb(255 255 255 / 0.16), transparent 55%),
+    linear-gradient(135deg, #1f4f96, #14365c 55%, #0d2540);
+  box-shadow: 0 8px 22px rgb(20 54 92 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  color: #fff;
+  font-weight: 400;
+  transition: transform 0.12s;
+}
+a.hero:active { transform: scale(0.985); }
+.hero-text { flex: 1; min-width: 0; }
+.hero-label {
+  font-size: 11.5px;
   font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.7);
+}
+.hero-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 31px;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
+/* line-height 1 stops the smaller unit from making its line taller. */
+.hero-unit { margin-left: 5px; font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; color: rgb(255 255 255 / 0.75); }
+.hero-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: rgb(255 255 255 / 0.8); }
+/* The arrow that says the card can be tapped. */
+a.hero::after {
+  content: "";
+  flex: none;
+  width: 8px; height: 8px;
+  margin-right: 4px;
+  border-top: 2px solid #fff;
+  border-right: 2px solid #fff;
+  transform: rotate(45deg);
+  opacity: 0.55;
+}
+/* Straight after a save: a green tick by the label, and an Edit button. */
+.hero.saved .hero-label { color: #8ee6bb; }
+.hero.saved .hero-label::before {
+  content: "\2713";
+  display: inline-grid;
+  place-items: center;
+  width: 15px; height: 15px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #58d69a;
+  color: #0d2540;
+  font-size: 10px;
+  letter-spacing: 0;
+  vertical-align: 1px;
+}
+.hero-edit {
+  flex: none;
+  align-self: center;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.hero-edit:active { background: rgb(255 255 255 / 0.28); }
+.hero:focus-visible, .hero-edit:focus-visible { outline-color: #fff; outline-offset: -3px; border-radius: var(--radius-card); }
+
+/* The dial itself (drawn by dial() in charts.js). */
+.dial { flex: none; width: 74px; height: auto; overflow: visible; }
+.dial path, .dial line { fill: none; stroke-linecap: round; }
+.dial-track { stroke: rgb(255 255 255 / 0.2); stroke-width: 6; }
+/* --fill is how much of the arc is lit, out of 100. */
+.dial-value { stroke: #fff; stroke-width: 6; stroke-dasharray: var(--fill) 100; }
+.dial-mark { stroke: #14365c; stroke-width: 1.6; stroke-linecap: butt; }
+/* --to is the angle the needle ends up at. It turns about the dial's centre. */
+.dial-needle {
+  stroke: #f6a821;
+  stroke-width: 3.5;
+  transform: rotate(var(--to));
+  transform-origin: 32px 32px;
+}
+.dial-hub { fill: #f6a821; stroke: #14365c; stroke-width: 1.5; }
+
+/* Gallons and total paid share a row. */
+.field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-pair .field { min-width: 0; }
+
+/* Price per gallon: the name on the left, the figure on the right. */
+.price-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 2px 6px;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.price-line strong { font-weight: 650; }
 /* "When" sits on one line, label beside the box, to keep the form short. */
-.minor-field { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
+.minor-field { display: flex; align-items: center; gap: 12px; margin: 4px 0 2px; }
 .minor-field label { margin: 0 0 0 2px; }
 .minor-field input { flex: 1; min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
 .snap-area { margin-bottom: 12px; }
@@ -865,6 +961,14 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   to { opacity: 1; transform: none; }
 }
 .screen-in { animation: screen-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* The dial on the Fill-up screen: each time it is drawn, the needle swings
+   up from the left-hand end to its place and the arc lights up behind it.
+   A "from" with no "to" means "end wherever the rule above says". */
+@keyframes dial-swing { from { transform: rotate(150deg); } }
+@keyframes dial-fill { from { stroke-dasharray: 0 100; } }
+.dial-needle { animation: dial-swing 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s backwards; }
+.dial-value { animation: dial-fill 0.9s cubic-bezier(0.3, 1, 0.5, 1) 0.1s backwards; }
 
 /* Some people set their phone to "reduce motion". Then nothing slides or fades. */
 @media (prefers-reduced-motion: reduce) {

@@ -341,7 +341,7 @@ test('sortDue puts overdue first, then coming up, then unknown, then fine', () =
 // Summary figures
 // =====================================================================
 
-import { lastMpg, costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN } from '../js/calc.js';
+import { lastMpg, dialPosition, costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN } from '../js/calc.js';
 
 test('lastMpg is the newest valid tank, skipping a blanked one', () => {
   const segs = mpgSegments([
@@ -352,6 +352,26 @@ test('lastMpg is the newest valid tank, skipping a blanked one', () => {
   ]);
   assert.equal(lastMpg(segs), 20);
   assert.equal(lastMpg([]), null);
+});
+
+test('the dial points straight up at the average and leans with the tank', () => {
+  assert.equal(dialPosition(24, 24), 0.5);
+  assert.equal(dialPosition(30, 24), 1);     // 25% better: far right
+  assert.equal(dialPosition(18, 24), 0);     // 25% worse: far left
+  assert.equal(dialPosition(27, 24), 0.75);  // half way to the right-hand end
+  assert.equal(dialPosition(21, 24), 0.25);
+});
+
+test('the dial stays pinned at an end for a tank far from the average', () => {
+  assert.equal(dialPosition(40, 24), 1);
+  assert.equal(dialPosition(10, 24), 0);
+});
+
+test('the dial has no needle when a figure is missing', () => {
+  assert.equal(dialPosition(null, 24), null);
+  assert.equal(dialPosition(24, null), null);
+  assert.equal(dialPosition(24, 0), null);
+  assert.equal(dialPosition(NaN, 24), null);
 });
 
 test('cost per mile is blank with a single fill-up', () => {

@@ -21,11 +21,12 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 Four tabs.
 
 **Fill-up** (the app opens here)
-- Odometer (prefilled with the last reading), gallons, total paid. Price per gallon is calculated, never typed.
+- A card with a dial sits above the blank form: the last tank's MPG, the average, and the price last paid. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
+- Odometer (prefilled with the last reading), then gallons and total paid side by side. Price per gallon is calculated, never typed.
 - Date defaults to now. Two tucked-away switches: "Didn't fill to full" and "Missed a fill-up before this one".
 - A gentle hint, never a block, if the odometer went down, did not move, or jumped more than 3,000 miles from the reading before it.
 - "Snap a photo for later" puts a picture in the inbox to enter properly another time.
-- Save shows a one-line result ("31.2 MPG, $3.19/gal") and returns to an empty form. If there is no MPG, the line says why.
+- Save returns to an empty form, and the dial card shows that entry's result once ("Saved, 31.2 MPG, $3.19/gal") with an Edit button. If there is no MPG, the card shows the price and says why.
 
 **Due**
 - Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.

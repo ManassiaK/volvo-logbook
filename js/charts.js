@@ -1,4 +1,5 @@
-// charts.js: the three small charts under "More" on the Summary screen.
+// charts.js: the three small charts under "More" on the Summary screen, and
+// the dial at the top of the Fill-up screen.
 //
 // They are drawn as SVG (the browser's built-in drawing format) by plain
 // code, so there is no chart library to download or keep up to date.
@@ -6,6 +7,7 @@
 //   lineChart(...)    one line over time (MPG, price per gallon)
 //   columnChart(...)  stacked columns per month (spending)
 //   dataTable(...)    the same numbers as a plain table
+//   dial(...)         the arc and needle on the Fill-up screen
 //
 // Each chart shows exact values when you hover, tap, or use the arrow keys.
 
@@ -221,6 +223,39 @@ export function columnChart({ months, format, name }) {
       el('span', {}, el('span', { class: 'swatch fuel' }), 'Fuel'),
       el('span', {}, el('span', { class: 'swatch other' }), 'Services, repairs and other')),
     chart, tip.node);
+}
+
+/**
+ * The small dial on the Fill-up screen, drawn like the one on the app's icon:
+ * an arc with a needle.
+ *   position:  where the needle points, 0 (far left) to 1 (far right), or
+ *              null for no needle. calc.js dialPosition() works it out.
+ *
+ * It is laid out on a 64 x 50 grid. The arc is part of a circle centred at
+ * (32, 32): it starts at the lower left, goes over the top and ends at the
+ * lower right, 240 degrees in all. The colours, and the sweep the needle
+ * makes when the dial appears, are in styles.css.
+ */
+export function dial(position) {
+  const ARC = 'M9.48 45A26 26 0 1 1 54.52 45';
+  const START = 150; // degrees, measured clockwise from "pointing right"
+  const SWEEP = 240;
+  const shown = position != null;
+  return svg('svg', { class: 'dial', viewBox: '0 0 64 50', 'aria-hidden': 'true' },
+    svg('path', { class: 'dial-track', d: ARC }),
+    // The bright part of the arc, from the left-hand end up to the needle.
+    // pathLength makes the whole arc count as 100, so --fill is a percentage.
+    shown && svg('path', {
+      class: 'dial-value', d: ARC, pathLength: 100, style: `--fill: ${(position * 100).toFixed(1)}`,
+    }),
+    // A notch at the very top: that is where your average sits.
+    svg('line', { class: 'dial-mark', x1: 32, y1: 2.5, x2: 32, y2: 9.5 }),
+    // The needle is drawn pointing right, then turned to its place.
+    shown && svg('line', {
+      class: 'dial-needle', x1: 32, y1: 32, x2: 51, y2: 32,
+      style: `--to: ${(START + position * SWEEP).toFixed(1)}deg`,
+    }),
+    svg('circle', { class: 'dial-hub', cx: 32, cy: 32, r: 4.5 }));
 }
 
 /** The numbers behind a chart as a plain table, tucked behind a tap. */

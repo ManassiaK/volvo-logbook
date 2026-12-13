@@ -6,17 +6,26 @@
 //   #fillup/from/<photoId>   a new fill-up typed in from a photo in the inbox
 //
 // The form is three numbers and one tap. Everything else has a default.
+//
+// Above the blank form sits one card with a dial: the last tank's MPG, your
+// average, and what you last paid. Straight after a save the same card turns
+// into the confirmation for that entry.
 
 import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
-import { pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason } from '../calc.js';
+import {
+  pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason,
+  sortByDate, mpgSegments, averageMpg, lastMpg, dialPosition,
+} from '../calc.js';
+import { dial } from '../charts.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
 
 export const title = 'Fill-up';
 
-// The one-line result from the last save, shown once above the next blank form.
+// The result of the last save ({ id, mpg, price, note }), shown once in the
+// card above the next blank form.
 let flash = null;
 // A short note after snapping a photo ("Photo saved for later").
 let snapNote = null;
@@ -83,7 +92,10 @@ export async function render(root, ctx) {
   const partial = el('input', { type: 'checkbox', id: 'partial', checked: editing?.isPartial });
   const missed = el('input', { type: 'checkbox', id: 'missed', checked: editing?.missedPrevious });
 
-  const priceLine = el('div', { class: 'price-line' });
+  // The price is worked out from the two boxes above it, as you type.
+  const priceValue = el('strong', {}, '—');
+  const priceLine = el('div', { class: 'price-line' },
+    el('span', { class: 'muted' }, 'Price per gallon'), priceValue);
   const hint = el('div', { class: 'hint small', role: 'status' });
   const priceHint = el('div', { class: 'hint small', role: 'status' });
   const problem = el('div', { class: 'problem small', role: 'alert' });
@@ -92,7 +104,7 @@ export async function render(root, ctx) {
   function refresh() {
     const price = pricePerGallon(parseNumber(total.value), parseNumber(gallons.value));
     // Three decimals here, so it can be checked against the pump's price.
-    priceLine.textContent = price == null ? 'Price per gallon: —' : `Price per gallon: $${price.toFixed(3)}`;
+    priceValue.textContent = price == null ? '—' : `$${price.toFixed(3)}`;
 
     priceHint.textContent = priceLooksWrong(price)
       ? 'That price looks unusual. Check gallons and total paid are in the right boxes.'
@@ -164,17 +176,17 @@ export async function render(root, ctx) {
       return;
     }
 
-    // New entry: show the one-line result and come back to an empty form.
+    // New entry: show the result in the card at the top and come back to an empty form.
     const everyFillup = await getAll('fillups');
-    const mpg = mpgByFillup(everyFillup).get(saved.id);
-    const price = `${fmtMoney(pricePerGallon(saved.totalCost, saved.gallons))}/gal`;
+    const mpg = mpgByFillup(everyFillup).get(saved.id) ?? null;
     flash = {
       id: saved.id,
-      text: mpg != null ? `${fmtMpg(mpg)} MPG, ${price}` : `Saved. ${price}`,
+      mpg,
+      price: pricePerGallon(saved.totalCost, saved.gallons),
       note: mpg != null ? '' : WHY_NO_MPG[noMpgReason(saved, everyFillup)] ?? '',
     };
     if (fromPhoto) {
-      location.hash = '#fillup'; // back to the blank form, which shows the result line
+      location.hash = '#fillup'; // back to the blank form, whose card shows the result
       return;
     }
     root.replaceChildren();
@@ -194,14 +206,10 @@ export async function render(root, ctx) {
   }, (message) => { snapProblem.textContent = message; }, { camera: true });
 
   // ----- put the page together -----
-  if (flash && !editing) {
-    root.append(
-      el('div', { class: 'card flash', role: 'status' },
-        el('div', { class: 'flash-main' },
-          el('strong', {}, flash.text),
-          el('a', { href: `#fillup/${flash.id}`, class: 'small' }, 'Edit')),
-        flash.note && el('div', { class: 'small muted' }, flash.note))
-    );
+  // The dial card belongs to the blank form only. It shows the result of a
+  // save once, then goes back to showing the last tank.
+  if (!editing && !fromPhoto) {
+    root.append(flash ? savedCard(flash, fillups) : lastTankCard(fillups));
     flash = null;
   }
 
@@ -214,8 +222,10 @@ export async function render(root, ctx) {
   root.append(
     el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       field('Odometer', odometer, 'mi'),
-      field('Gallons', gallons, 'gal'),
-      field('Total paid', total, '$'),
+      // Side by side, the way the pump shows them.
+      el('div', { class: 'field-pair' },
+        field('Gallons', gallons, 'gal'),
+        field('Total paid', total, '$')),
       priceLine,
       priceHint,
       hint,
@@ -261,6 +271,63 @@ export async function render(root, ctx) {
       odometer.setSelectionRange(odometer.value.length, odometer.value.length);
     });
   }
+}
+
+// ----- the dial card -----
+
+// The pieces every version of the card shares: the dial on the left, then a
+// small label, a big figure with its unit, and a line of detail.
+function dialCard({ tag, attrs, position, label, value, unit, detail, extra }) {
+  return el(tag, attrs,
+    dial(position),
+    el('div', { class: 'hero-text' },
+      el('div', { class: 'hero-label' }, label),
+      el('div', { class: 'hero-value' }, value, unit && el('span', { class: 'hero-unit' }, unit)),
+      detail && el('div', { class: 'hero-detail' }, detail)),
+    extra);
+}
+
+// What the card shows normally: the last tank with an honest MPG, where it
+// sits against your average, and the price you last paid. Tapping it opens
+// Summary. With nothing to go on, the figure is a dash and the dial has no needle.
+function lastTankCard(fillups) {
+  const segments = mpgSegments(fillups);
+  const tanks = segments.filter((s) => s.valid).length;
+  const last = lastMpg(segments);
+  const average = averageMpg(segments);
+  const newest = sortByDate(fillups).pop();
+  const paid = newest && pricePerGallon(newest.totalCost, newest.gallons);
+  const detail = last == null
+    ? 'MPG appears after two full fill-ups in a row.'
+    : [tanks >= 2 && `Average ${fmtMpg(average)}`, paid != null && `last paid ${fmtMoney(paid)}/gal`]
+        .filter(Boolean).join(' · ');
+  return dialCard({
+    tag: 'a',
+    attrs: { class: 'hero', href: '#summary' },
+    position: dialPosition(last, average),
+    label: 'Last tank',
+    value: fmtMpg(last),
+    unit: 'MPG',
+    detail,
+  });
+}
+
+// What the card shows once, straight after a save: that entry's MPG (or its
+// price, if it has no MPG yet, with the reason) and a way back in to edit it.
+function savedCard(saved, fillups) {
+  const average = averageMpg(mpgSegments(fillups));
+  const price = `${fmtMoney(saved.price)}/gal`;
+  const hasMpg = saved.mpg != null;
+  return dialCard({
+    tag: 'div',
+    attrs: { class: 'hero saved', role: 'status' },
+    position: dialPosition(saved.mpg, average),
+    label: 'Saved',
+    value: hasMpg ? fmtMpg(saved.mpg) : fmtMoney(saved.price),
+    unit: hasMpg ? 'MPG' : '/gal',
+    detail: hasMpg ? `${price} · average ${fmtMpg(average)}` : saved.note,
+    extra: el('a', { href: `#fillup/${saved.id}`, class: 'hero-edit' }, 'Edit'),
+  });
 }
 
 // A short, honest reason for the missing MPG on a just-saved fill-up.

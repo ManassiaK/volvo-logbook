@@ -51,7 +51,7 @@ js/calc.js                 all maths (pure, tested)
 js/sync.js                 merge rules (pure, tested)
 js/exportformat.js         backup/sync file format and CSV (pure, tested)
 js/ics.js                  calendar files (pure, tested)
-js/charts.js               SVG charts for Summary
+js/charts.js               SVG charts for Summary, and the dial on Fill-up
 js/backup.js               export, import, Send/Receive by hand
 js/cloud.js                automatic sync through a private gist
 js/photos.js               shrink, store, link and show photos
@@ -69,7 +69,7 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 **Layout.** The page never scrolls; only `#scroller` (around `#screen`) does, so the title and tabs stay put and a screen that fits does not move or bounce. Keep the blank Fill-up screen short enough to fit an iPhone without scrolling. The owner uses an iPhone 16 Pro Max.
 
-**Look.** Modelled on a phone's own apps; all of it lives in `styles.css`, which opens with a map of itself. The tab bar floats over the page, so `#screen` carries bottom padding the height of the bar and screens scroll underneath it. Cards have no outline (a shadow in light mode, a faint edge in dark). Buttons come in three strengths: filled (the one main action), `.outline` (a faint blue wash, despite the name) and `.plain` (blue text). A text box's visible box is its `.field-row`, so the unit sits inside it. `checkRow` checkboxes are drawn as switches. Colours are custom properties at the top of the file: `--accent` fills buttons, `--link` is the same blue as text; add new colours there, for light and dark both.
+**Look.** Modelled on a phone's own apps; all of it lives in `styles.css`, which opens with a map of itself. The tab bar floats over the page, so `#screen` carries bottom padding the height of the bar and screens scroll underneath it. Cards have no outline (a shadow in light mode, a faint edge in dark). Buttons come in three strengths: filled (the one main action), `.outline` (a faint blue wash, despite the name) and `.plain` (blue text). A text box's visible box is its `.field-row`, so the unit sits inside it. `checkRow` checkboxes are drawn as switches. The dial card on Fill-up (`.hero`, drawn by `dial()` in `charts.js`) wears the icon's colours in light and dark alike. Adding anything above the Fill-up form pushes Save down, towards where the keyboard covers it; take the height back somewhere else. Colours are custom properties at the top of the file: `--accent` fills buttons, `--link` is the same blue as text; add new colours there, for light and dark both.
 
 **Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
 

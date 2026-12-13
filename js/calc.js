@@ -343,6 +343,20 @@ export function lastMpg(segments) {
   return valid.length ? valid[valid.length - 1].mpg : null;
 }
 
+/**
+ * Where the needle of the Fill-up screen's dial should point, from 0 (far
+ * left) to 1 (far right). Straight up (0.5) is your own average. The two ends
+ * are `spread` below and above it (25% by default), and anything beyond that
+ * stays pinned at the end. Null if either figure is missing, so the dial
+ * shows no needle rather than a made-up one.
+ */
+export function dialPosition(mpg, average, spread = 0.25) {
+  const known = (n) => typeof n === 'number' && Number.isFinite(n);
+  if (!known(mpg) || !known(average) || !(average > 0)) return null;
+  const position = 0.5 + (mpg / average - 1) / (2 * spread);
+  return Math.min(1, Math.max(0, position));
+}
+
 /** All-in cost per mile is held back until this many miles have been tracked. */
 export const MIN_MILES_FOR_ALL_IN = 1000;
 
