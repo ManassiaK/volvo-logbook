@@ -1,14 +1,19 @@
-// app.js: starts the app and switches between the four screens.
+// app.js: starts the app and switches between screens.
 //
 // How screen switching works: each tab is a link to "#fillup", "#due" and so
 // on. When the part of the address after # changes, the browser fires a
 // "hashchange" event, and we draw the matching screen. Because it is a real
 // address change, the phone's back button works for free.
+//
+// How a screen arrives depends on where it sits (see nav.js): a tab fades up
+// from below, a screen opened from inside another slides on from the right,
+// and going back slides it away again.
 
 import { ensureVehicle, getSetting, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
+import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -27,12 +32,18 @@ const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
 const titleEl = document.getElementById('screen-title');
+const scroller = document.getElementById('scroller');
+const header = document.querySelector('.app-header');
+const backEl = document.getElementById('back');
 
 // Splits an address like "#fillup/abc123" into the screen name ("fillup")
 // and whatever follows ("abc123", here the id of the entry to edit).
+// "address" is the two put back together, the way nav.js keeps them.
 function currentRoute() {
   const [name, ...rest] = location.hash.slice(1).split('/');
-  return SCREENS[name] ? { name, param: rest.join('/') } : { name: HOME, param: '' };
+  if (!SCREENS[name]) return { name: HOME, param: '', address: HOME };
+  const param = rest.join('/');
+  return { name, param, address: param ? `${name}/${param}` : name };
 }
 
 function setTitle(text) {
@@ -41,15 +52,35 @@ function setTitle(text) {
 }
 
 let latestShow = 0;
+// The screen on show right now: its address and how far in it is (nav.js).
+let shown = null;
+// How far down each screen had been scrolled when it was left, by address,
+// so that coming back to a long list returns you to the row you tapped.
+const scrolledTo = new Map();
+// True for the first-run setup screen, which has nowhere to go back to.
+let firstRun = false;
+// Set by a tap on the tab bar, and used up by the screen that tap opens.
+let tabTapped = false;
+// When a touch last began at the very edge of the screen (see watchTaps).
+let edgeTouchAt = 0;
 
 // `keepScroll` is for redrawing the screen you are already on (new entries
 // arrived from the other device): the page stays where you had scrolled to.
 // A tap on a tab or link starts the new screen at the top.
 async function showScreen({ keepScroll = false } = {}) {
-  const { name, param } = currentRoute();
+  const { name, param, address } = currentRoute();
   const screen = SCREENS[name];
   const thisShow = ++latestShow;
-  setTitle(screen.title);
+
+  // Which way is this move going, and so how should the screen arrive?
+  // (nav.js has the rules.) Drawing the same screen again goes nowhere.
+  const went = keepScroll ? 'nowhere' : arrive(address);
+  const depth = depthOf({ ownTab: !screen.tab, param });
+  let style = arrivalStyle({ from: shown && shown.depth, to: depth, went, byTab: tabTapped });
+  tabTapped = false;
+  // An iPhone slides the screens itself when you swipe in from the edge to
+  // go back. Sliding them a second time would look like a stutter.
+  if (style !== 'rise' && Date.now() - edgeTouchAt < 800) style = 'still';
 
   // Highlight the active tab (and tell screen readers which one it is).
   for (const link of document.querySelectorAll('.tab-bar a')) {
@@ -61,33 +92,122 @@ async function showScreen({ keepScroll = false } = {}) {
   // moment, so if another tab was tapped meanwhile, this box is thrown away
   // instead of landing on top of the newer screen.
   const box = document.createElement('div');
-  // A screen opened by a tap builds itself from the top, block by block (see
-  // "screen-in" in styles.css). One only being redrawn where it stands does not.
-  if (!keepScroll) box.className = 'screen-in';
+  // The title, and where the back arrow leads if there is nothing behind this
+  // screen, start with the screen's own answers. The screen can change either
+  // while it draws ("Edit fill-up"). Both are held until the box is put on
+  // the page, so the title changes in step with the screen under it.
+  let title = screen.title;
+  let backTo = `#${screen.tab || HOME}`;
+  let landed = false;
   let failed = null;
   try {
     await screen.render(box, {
       param,
-      setTitle: (text) => { if (thisShow === latestShow) setTitle(text); },
+      setTitle: (text) => { title = text; if (landed && thisShow === latestShow) setTitle(text); },
+      setBack: (hash) => { backTo = hash; if (landed && thisShow === latestShow) backEl.href = hash; },
     });
   } catch (err) {
     console.error(err);
     failed = err;
   }
   if (thisShow !== latestShow) return;
+  landed = true;
 
-  if (failed) showError(`Something went wrong showing this screen: ${failed.message}`);
-  else screenEl.replaceChildren(box);
-  // The arrival is over well within a second. Taking the class off then means
-  // anything the screen draws later (the form after a save) just appears.
-  setTimeout(() => box.classList.remove('screen-in'), 800);
-  if (!keepScroll) document.getElementById('scroller').scrollTop = 0;
+  // Remember how far down the screen being left was, then work out where the
+  // new one starts: where you left it if this is a step back, else the top.
+  if (shown && !keepScroll) scrolledTo.set(shown.address, scroller.scrollTop);
+  const top = keepScroll ? scroller.scrollTop : went === 'back' ? scrolledTo.get(address) ?? 0 : 0;
+
+  setTitle(title);
+  // A screen that is a step in gets a back arrow and a smaller title beside
+  // it. (All but the first-run setup screen, which has nothing behind it.)
+  const hasBack = depth > 0 && !(firstRun && cameFrom() == null);
+  header.classList.toggle('deep', hasBack);
+  backEl.hidden = !hasBack;
+  backEl.href = backTo;
+
+  if (failed) {
+    showError(`Something went wrong showing this screen: ${failed.message}`);
+  } else if (style === 'forward' || style === 'back') {
+    slideIn(box, style, top);
+    // The title follows the screen in from the same side. (Taking the class
+    // off and putting it back is what makes the movement play again.)
+    const row = titleEl.parentElement;
+    row.classList.remove('from-right', 'from-left');
+    void row.offsetWidth;
+    row.classList.add(style === 'forward' ? 'from-right' : 'from-left');
+  } else {
+    // A screen opened from a tab builds itself from the top, block by block
+    // (see "screen-in" in styles.css). One only being redrawn does not.
+    if (style === 'rise') box.className = 'screen-in';
+    endSlide();
+    screenEl.replaceChildren(box);
+    scroller.scrollTop = top;
+    // The arrival is over well within a second. Taking the class off then means
+    // anything the screen draws later (the form after a save) just appears.
+    setTimeout(() => box.classList.remove('screen-in'), 800);
+  }
+  shown = { address, depth };
+}
+
+// ----- sliding one screen away and the next one in -----
+
+let slideTimer = null;
+let afterSlide = null;
+
+// Finishes a slide at once: the old screen is thrown away and everything
+// goes back to normal. Called when a slide runs out, and before starting
+// anything new in case one is still going.
+function endSlide() {
+  clearTimeout(slideTimer);
+  if (afterSlide) afterSlide();
+  afterSlide = null;
+}
+
+// Puts `box` on the page while the screen already there slides off.
+// `way` is 'forward' or 'back'. styles.css has the movements themselves,
+// under the class names used here.
+function slideIn(box, way, top) {
+  endSlide();
+  const old = screenEl.lastElementChild;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!old || calm) {
+    screenEl.replaceChildren(box);
+    scroller.scrollTop = top;
+    return;
+  }
+
+  // For under half a second both screens are on the page. The old one is
+  // lifted out of the page's flow and pinned exactly where it is now, so the
+  // new one can take its place in the flow while the old one slides off.
+  const was = old.getBoundingClientRect();
+  screenEl.style.minHeight = `${scroller.clientHeight}px`; // room for the old one, however short the new
+  screenEl.classList.add('sliding');
+  old.inert = true; // it can still be seen, but not tapped or typed into
+  old.classList.remove('screen-in');
+  old.classList.add('leaving', `leaving-${way}`);
+  box.classList.add(`entering-${way}`);
+  screenEl.append(box);
+  scroller.scrollTop = top;
+  const frame = screenEl.getBoundingClientRect();
+  old.style.top = `${was.top - frame.top}px`;
+  old.style.left = `${was.left - frame.left}px`;
+  old.style.width = `${was.width}px`;
+
+  afterSlide = () => {
+    old.remove();
+    box.classList.remove(`entering-${way}`);
+    screenEl.classList.remove('sliding');
+    screenEl.style.minHeight = '';
+  };
+  slideTimer = setTimeout(endSlide, 480); // a little longer than the slide in styles.css
 }
 
 function showError(message) {
   const box = document.createElement('div');
   box.className = 'card error';
   box.textContent = message;
+  endSlide();
   screenEl.replaceChildren(box);
 }
 
@@ -108,9 +228,11 @@ async function start() {
   // First time here? Open the short setup screen instead of the fill-up form.
   if (!location.hash && !(await getSetting('setupDone', false))) {
     history.replaceState(null, '', '#setup');
+    firstRun = true;
   }
   window.addEventListener('hashchange', () => showScreen());
   watchScroll();
+  watchTaps();
   feelTaps();
   await showScreen();
   goOffline();
@@ -121,11 +243,40 @@ async function start() {
 // is clear the screen is sliding underneath. styles.css draws the line for
 // the "scrolled" class; all this does is switch that class on and off.
 function watchScroll() {
-  const scroller = document.getElementById('scroller');
-  const header = document.querySelector('.app-header');
   scroller.addEventListener('scroll', () => {
     header.classList.toggle('scrolled', scroller.scrollTop > 2);
   }, { passive: true });
+}
+
+// What showScreen needs to know about the tap that led to it.
+function watchTaps() {
+  document.addEventListener('click', (event) => {
+    // Leave alone anything that is not a plain tap on one of the app's own links.
+    const link = event.target instanceof Element && event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (link.closest('.tab-bar')) tabTapped = true;
+
+    // A link to the screen you just came from (Cancel, "Back to Settings",
+    // the back arrow) steps back to it rather than opening a second copy on
+    // top. The back arrow always steps back if there is anything behind; its
+    // own address is only for when the app was opened straight onto this screen.
+    const back = link === backEl ? cameFrom() != null : leadsBack(link.getAttribute('href'));
+    if (back) {
+      event.preventDefault();
+      history.back();
+    }
+  });
+
+  // Note when a touch starts at the very edge of the screen, and again when
+  // it ends: that is how an iPhone's "swipe to go back" begins. showScreen
+  // uses it to leave the sliding to the phone.
+  let fromEdge = false;
+  document.addEventListener('touchstart', (event) => {
+    const x = event.touches[0].clientX;
+    fromEdge = x < 28 || x > window.innerWidth - 28;
+    if (fromEdge) edgeTouchAt = Date.now();
+  }, { passive: true });
+  document.addEventListener('touchend', () => { if (fromEdge) edgeTouchAt = Date.now(); }, { passive: true });
 }
 
 // Small things that make a press feel like a press. The app works the same
@@ -140,7 +291,7 @@ function feelTaps() {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     // A tick you can feel, for buttons, tabs, switches and fold-open bars.
     const pressed = event.target.closest(
-      'button, .button-link, .tab-bar a, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
+      'button, .button-link, .tab-bar a, .back, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
     if (pressed) tick();
     // Mark a folded section that was opened by hand, so styles.css can ease
     // it open. One that is simply drawn already open has no mark and stays still.

@@ -32,6 +32,7 @@ const FILES = [
   'js/haptics.js',
   'js/ics.js',
   'js/maintenance.js',
+  'js/nav.js',
   'js/photos.js',
   'js/schedule.js',
   'js/sound.js',

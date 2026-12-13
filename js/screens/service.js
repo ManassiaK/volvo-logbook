@@ -12,6 +12,7 @@ import { loadReadings, saveService, deleteService } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
+import { go } from '../nav.js';
 
 export const title = 'Service';
 export const tab = 'due';
@@ -34,6 +35,7 @@ export async function render(root, ctx) {
   }
   const backTo = editing ? '#summary' : '#due';
   ctx.setTitle(editing ? 'Edit service' : item ? 'Done today' : 'Log a cost');
+  ctx.setBack(backTo);
 
   // An item with a mileage interval and no time interval can only be worked
   // out from an odometer reading. Without one it would stay "no record" even
@@ -136,7 +138,7 @@ export async function render(root, ctx) {
     if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
     if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
     play(item && !editing ? 'done' : 'save'); // ticking off maintenance gets the fuller sound
-    location.hash = backTo;
+    go(backTo);
   }
 
   root.append(
@@ -159,7 +161,7 @@ export async function render(root, ctx) {
           await deleteService(editing);
           await deletePhoto(editing.photoId);
           play('delete');
-          location.hash = backTo;
+          go(backTo);
         }))
     )
   );

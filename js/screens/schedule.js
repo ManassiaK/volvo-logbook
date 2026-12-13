@@ -7,6 +7,7 @@ import { el, numberInput, textInput, dateInput, field, checkRow, confirmButton, 
 import { get, getAll, save, remove } from '../db.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
+import { go } from '../nav.js';
 
 export const title = 'Maintenance schedule';
 export const tab = 'settings';
@@ -21,6 +22,7 @@ export async function render(root, ctx) {
     return;
   }
   ctx.setTitle(item ? 'Edit item' : 'Add item');
+  ctx.setBack('#schedule');
   renderForm(root, item);
 }
 
@@ -98,7 +100,7 @@ function renderForm(root, item) {
       lastDoneOdometer: hasHistory && odo > 0 ? odo : null,
     });
     play('save');
-    location.hash = '#schedule';
+    go('#schedule');
   }
 
   root.append(
@@ -118,7 +120,7 @@ function renderForm(root, item) {
         item && confirmButton('Delete', async () => {
           await remove('scheduleItems', item.id);
           play('delete');
-          location.hash = '#schedule';
+          go('#schedule');
         }))
     )
   );

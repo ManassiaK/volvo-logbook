@@ -21,7 +21,14 @@
 </head>
 <body>
   <header class="app-header">
-    <h1 id="screen-title">Fill-up</h1>
+    <div class="title-row">
+      <!-- The back arrow. Hidden on the four tabs; app.js shows it on a screen
+           that was opened from inside another one. -->
+      <a id="back" class="back" href="#fillup" aria-label="Back" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <h1 id="screen-title">Fill-up</h1>
+    </div>
   </header>
 
   <!-- Each screen draws itself inside this element. See js/app.js. -->

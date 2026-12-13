@@ -21,6 +21,7 @@ import { dial } from '../charts.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
+import { go } from '../nav.js';
 
 export const title = 'Fill-up';
 
@@ -38,6 +39,9 @@ export async function render(root, ctx) {
   const editId = fromId ? '' : ctx.param;
 
   const editing = editId ? await get('fillups', editId) : null;
+  // Where the back arrow leads if the app was opened straight onto this screen.
+  if (editId) ctx.setBack('#summary');
+  if (fromId) ctx.setBack('#inbox');
   if (editId && (!editing || editing.deletedAt)) {
     root.append(
       el('div', { class: 'card' },
@@ -172,7 +176,7 @@ export async function render(root, ctx) {
     play('save');
 
     if (editing) {
-      location.hash = '#summary';
+      go('#summary');
       return;
     }
 
@@ -186,7 +190,7 @@ export async function render(root, ctx) {
       note: mpg != null ? '' : WHY_NO_MPG[noMpgReason(saved, everyFillup)] ?? '',
     };
     if (fromPhoto) {
-      location.hash = '#fillup'; // back to the blank form, whose card shows the result
+      go('#fillup'); // back to the blank form, whose card shows the result
       return;
     }
     root.replaceChildren();
@@ -245,7 +249,7 @@ export async function render(root, ctx) {
           await remove('fillups', editing.id);
           await deletePhoto(editing.photoId);
           play('delete');
-          location.hash = '#summary';
+          go('#summary');
         }))
     )
   );

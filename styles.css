@@ -56,9 +56,14 @@
      go of or slides into place. --spring is the bouncier of the two. */
   --spring: cubic-bezier(0.25, 1.9, 0.5, 1);
   --spring-soft: cubic-bezier(0.3, 1.35, 0.5, 1);
+  /* And a "glide": quick off the mark, then a long gentle stop, with no
+     bounce. This is how one screen slides over another. */
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
 
   --radius: 14px;        /* buttons and text boxes */
   --radius-card: 18px;
+  /* The big title: as large as fits, between 28 and 34 pixels. */
+  --title-size: clamp(28px, 7.6vw, 34px);
   --tab-height: 64px;
   /* How far the tab bar floats above the bottom edge. On an iPhone it sits
      just above the home bar; env(...) is the phone telling us how tall that is. */
@@ -128,6 +133,7 @@ body {
 #scroller {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -145,23 +151,82 @@ body {
   transition: border-color 0.2s;
 }
 .app-header.scrolled { border-bottom-color: var(--line); }
-.app-header h1 {
-  margin: 0 auto;
+/* The row the title sits in. It is always as tall as the big title, so the
+   screen below does not shift when the title changes size. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   max-width: 600px;
-  font-size: clamp(28px, 7.6vw, 34px);
+  min-height: calc(var(--title-size) * 1.15);
+  margin: 0 auto;
+}
+.app-header h1 {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--title-size);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.022em;
 }
+/* A screen opened from inside another one ("deep", set by app.js) has a back
+   arrow, and a smaller title beside it that is cut short with "…" rather
+   than wrapping onto a second line. */
+.app-header.deep h1 {
+  font-size: 22px;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The back arrow: a small round button. */
+.back {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px; height: 32px;   /* no taller than the title row on the smallest phone */
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--link);
+  -webkit-touch-callout: none;
+  transition: transform 0.45s var(--spring), filter 0.3s;
+}
+/* An invisible border round it, so a thumb does not have to be exact. */
+.back::before { content: ""; position: absolute; inset: -10px; }
+.back svg {
+  width: 20px; height: 20px;
+  margin-right: 2px;       /* the arrow's point sits left of centre; this evens it up */
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.back:active {
+  transform: scale(0.88);
+  filter: brightness(0.88);
+  transition-duration: 0.08s;
+  transition-timing-function: ease-out;
+}
+.back:focus-visible { border-radius: 50%; }
 
 /* The screen. Its bottom padding is the space the floating tab bar covers,
    so the last thing on a screen can always be scrolled clear of the tabs. */
 #screen {
+  position: relative;   /* the screen sliding away is pinned inside this box */
   padding: 4px 16px calc(var(--tab-height) + var(--tab-bottom) + 16px);
   max-width: 640px;
   margin: 0 auto;
   outline: none;
 }
+/* While one screen slides off and the next slides on (app.js adds "sliding"),
+   whatever pokes out past the edges is cut off rather than making the page
+   scroll sideways. */
+#screen.sliding { overflow: hidden; overflow: clip; }
+/* The screen on its way out. app.js sets where it is pinned. */
+.leaving { position: absolute; pointer-events: none; }
 
 /* The tab bar: a rounded bar floating over the page, within thumb reach.
    backdrop-filter blurs whatever is behind it, like frosted glass. */
@@ -1001,7 +1066,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   body::after { display: none; }
   #screen { max-width: 760px; padding-bottom: 24px; }
   .app-header { padding-top: 24px; }
-  .app-header h1 { max-width: 720px; }
+  .title-row { max-width: 720px; }
 
   .tab-bar {
     top: 0; bottom: 0; left: 0; right: auto;
@@ -1073,6 +1138,26 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .screen-in > :nth-child(4), .screen-in > .due-list > :nth-child(4) { animation-delay: 105ms; }
 .screen-in > :nth-child(5), .screen-in > .due-list > :nth-child(5) { animation-delay: 140ms; }
 .screen-in > :nth-child(n+6), .screen-in > .due-list > :nth-child(n+6) { animation-delay: 175ms; }
+
+/* ----- going in and coming back -----
+   A screen opened from inside another one slides on from the right while the
+   old one drops back and fades. Going back is the same in reverse: the screen
+   slides away to the right and the one behind it comes forward. app.js puts
+   these classes on the two screens for as long as the slide lasts.
+   ("110%" is the screen's own width and a bit: just off the edge.) */
+@keyframes slide-on { from { transform: translateX(110%); } }
+@keyframes slide-off { to { transform: translateX(110%); } }
+@keyframes drop-back { to { transform: translateX(-28%); opacity: 0; } }
+@keyframes come-forward { from { transform: translateX(-28%); opacity: 0; } }
+.entering-forward { animation: slide-on 0.44s var(--glide) backwards; }
+.leaving-forward { animation: drop-back 0.44s var(--glide) forwards; }
+.entering-back { animation: come-forward 0.44s var(--glide) backwards; }
+.leaving-back { animation: slide-off 0.44s var(--glide) forwards; z-index: 1; }
+/* The title and back arrow follow the screen, a short way. */
+@keyframes title-from-right { from { opacity: 0; transform: translateX(18px); } }
+@keyframes title-from-left { from { opacity: 0; transform: translateX(-18px); } }
+.title-row.from-right { animation: title-from-right 0.4s var(--glide); }
+.title-row.from-left { animation: title-from-left 0.4s var(--glide); }
 
 /* ----- good news and bad news -----
    A confirmation ("Saved") pops in rather than just appearing, and the tick
