@@ -4,7 +4,10 @@
 const DASH = '—';
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 
-export const fmtMoney = (n) => (ok(n) ? `$${n.toFixed(2)}` : DASH);
+// Always two decimals, with commas in the thousands: $1,250.00
+export const fmtMoney = (n) => (ok(n)
+  ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  : DASH);
 export const fmtMiles = (n) => (ok(n) ? Math.round(n).toLocaleString('en-US') : DASH);
 export const fmtMpg = (n) => (ok(n) ? n.toFixed(1) : DASH);
 export const fmtGallons = (n) =>
@@ -51,11 +54,17 @@ export function fromDateField(text, previous = null, now = new Date()) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+/** "12 months", but "10 years" rather than "120 months". */
+export function fmtMonths(months) {
+  if (months >= 24 && months % 12 === 0) return `${months / 12} years`;
+  return `${months} ${months === 1 ? 'month' : 'months'}`;
+}
+
 /** "every 7,500 mi or 12 months" */
 export function fmtInterval(item) {
   const parts = [];
   if (item.intervalMiles) parts.push(`${fmtMiles(item.intervalMiles)} mi`);
-  if (item.intervalMonths) parts.push(`${item.intervalMonths} months`);
+  if (item.intervalMonths) parts.push(fmtMonths(item.intervalMonths));
   return parts.length ? `every ${parts.join(' or ')}` : 'no interval set';
 }
 
@@ -72,15 +81,24 @@ export const STATUS_LABEL = {
  */
 export function fmtDue(due) {
   if (due.status === 'unknown') return 'No record. Assume due.';
+  // Miles are shown to the nearest ten. Within five miles either way that
+  // would read "0 mi", so it says "due now" instead.
   const round10 = (n) => Math.round(n / 10) * 10;
   const parts = [];
 
   if (due.status === 'overdue') {
-    if (due.milesLeft != null && due.milesLeft < 0) parts.push(`${fmtMiles(round10(-due.milesLeft))} mi over`);
+    if (due.milesLeft != null && due.milesLeft < 0) {
+      const over = round10(-due.milesLeft);
+      parts.push(over > 0 ? `${fmtMiles(over)} mi over` : 'due now');
+    }
     if (due.timeDaysLeft != null && due.timeDaysLeft < 0) parts.push(`was due ${fmtDate(due.timeDate)}`);
     return parts.join(', ');
   }
-  if (due.milesLeft != null) parts.push(`in about ${fmtMiles(round10(due.milesLeft))} mi`);
+  if (due.milesLeft != null) {
+    const left = round10(due.milesLeft);
+    if (left <= 0) return 'due now';
+    parts.push(`in about ${fmtMiles(left)} mi`);
+  }
   if (due.dueDate) parts.push(`around ${fmtDate(due.dueDate)}`);
   return parts.join(', ');
 }

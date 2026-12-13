@@ -344,6 +344,9 @@ details > summary { cursor: pointer; }
   text-align: left;
   border-radius: 0;
 }
+/* A list row that leads to another screen: the small arrow at the right says so. */
+.history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.nav-row::after { content: "\203A"; color: var(--muted); font-size: 1.5rem; line-height: 1; }
 .import-area:empty { display: none; }
 .import-area { border-top: 1px solid var(--line); padding-top: 8px; }
 .due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }

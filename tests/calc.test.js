@@ -518,3 +518,63 @@ test('old starter values are corrected, hand-set values are left alone', async (
   assert.deepEqual(scheduleCorrections(DEFAULT_SCHEDULE.map((item) => ({ ...item, deletedAt: null }))), []);
   assert.deepEqual(scheduleCorrections(fixed), []);
 });
+
+test('readingBefore ignores readings dated after the entry', async () => {
+  const { readingBefore } = await import('../js/calc.js');
+  const reading = (id, d, odometer) => ({ id, date: new Date(2026, 0, d).toISOString(), odometer });
+  const all = [reading('a', 1, 100000), reading('b', 10, 100400), reading('c', 20, 100900)];
+  assert.equal(readingBefore(all, new Date(2026, 0, 12)).id, 'b'); // a photo taken on the 12th
+  assert.equal(readingBefore(all, new Date(2026, 0, 25)).id, 'c');
+  assert.equal(readingBefore(all, new Date(2025, 11, 1)), null);    // before anything was logged
+});
+
+test('odometerDoubt spots a reading that went down, stood still or jumped too far', async () => {
+  const { odometerDoubt, FAR_JUMP_MILES } = await import('../js/calc.js');
+  const previous = { odometer: 122740 };
+  assert.equal(odometerDoubt(122700, previous), 'lower');
+  assert.equal(odometerDoubt(122740, previous), 'same');
+  assert.equal(odometerDoubt(1227400, previous), 'far');                       // an extra digit
+  assert.equal(odometerDoubt(122740 + FAR_JUMP_MILES, previous), null);        // a long trip is fine
+  assert.equal(odometerDoubt(123100, previous), null);
+  assert.equal(odometerDoubt(123100, null), null);                             // nothing to compare with
+  assert.equal(odometerDoubt(NaN, previous), null);                            // nothing typed yet
+});
+
+test('noMpgReason gives the real reason a fill-up has no MPG', async () => {
+  const { noMpgReason } = await import('../js/calc.js');
+  const reason = (id, fills) => noMpgReason(fills.find((f) => f.id === id), fills);
+
+  // The very first fill-up, and a first full one that only has partials before it.
+  assert.equal(reason('a', [fill('a', 1, 1000, 12)]), 'first');
+  const afterPartial = [fill('p', 1, 900, 5, { isPartial: true }), fill('a', 5, 1000, 12)];
+  assert.equal(reason('a', afterPartial), 'first');
+  assert.equal(reason('p', afterPartial), 'partial');
+
+  // A missed flag counts wherever it sits in the tank, even on a partial fill.
+  const missedOnPartial = [
+    fill('a', 1, 1000, 12),
+    fill('b', 4, 1150, 4, { isPartial: true, missedPrevious: true }),
+    fill('c', 8, 1300, 6),
+  ];
+  assert.equal(reason('c', missedOnPartial), 'missed');
+
+  assert.equal(reason('b', [fill('a', 1, 1300, 12), fill('b', 8, 1300, 10)]), 'odometer');
+  assert.equal(reason('b', [fill('a', 1, 1000, 12), fill('b', 8, 10300, 10)]), 'doubtful'); // 930 MPG
+  assert.equal(reason('b', [fill('a', 1, 1000, 12), fill('b', 8, 1300, 10)]), null);        // has an MPG
+});
+
+test('money shows commas, long intervals show years, and nothing reads "0 mi"', async () => {
+  const { fmtMoney, fmtInterval, fmtDue } = await import('../js/format.js');
+  assert.equal(fmtMoney(1250), '$1,250.00');
+  assert.equal(fmtMoney(3.5), '$3.50');
+  assert.equal(fmtMoney(null), '—');
+  assert.equal(fmtInterval({ intervalMiles: 120000, intervalMonths: 120 }), 'every 120,000 mi or 10 years');
+  assert.equal(fmtInterval({ intervalMiles: 7500, intervalMonths: 12 }), 'every 7,500 mi or 12 months');
+  assert.equal(fmtInterval({ intervalMiles: null, intervalMonths: 6 }), 'every 6 months');
+
+  const due = (status, milesLeft) => ({ status, milesLeft, timeDaysLeft: null, timeDate: null, dueDate: new Date(2026, 5, 1) });
+  assert.equal(fmtDue(due('overdue', -2)), 'due now');
+  assert.equal(fmtDue(due('overdue', -1204)), '1,200 mi over');
+  assert.equal(fmtDue(due('soon', 3)), 'due now');
+  assert.equal(fmtDue(due('soon', 360)), 'in about 360 mi, around Jun 1, 2026');
+});

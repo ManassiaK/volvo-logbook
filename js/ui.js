@@ -78,19 +78,48 @@ export function once(handler) {
 }
 
 // A button that needs two taps, so a slip of the thumb is harmless.
+// A third tap while the action is still running is ignored, so nothing is
+// ever done twice.
 export function confirmButton(label, onConfirm) {
   let armed = false;
+  let busy = false;
+  let timer = null;
+  const disarm = () => { armed = false; button.textContent = label; };
   const button = el('button', {
     type: 'button', class: 'danger',
     onclick: async () => {
+      if (busy) return;
       if (!armed) {
         armed = true;
         button.textContent = `Tap again to ${label.toLowerCase()}`;
-        setTimeout(() => { armed = false; button.textContent = label; }, 4000);
+        timer = setTimeout(disarm, 4000);
         return;
       }
-      await onConfirm();
+      clearTimeout(timer);
+      busy = true;
+      try {
+        await onConfirm();
+      } finally {
+        busy = false;
+        disarm();
+      }
     },
   }, label);
   return button;
+}
+
+/**
+ * Draws a screen again after something on it changed.
+ *
+ * The new version is built off to one side and swapped in whole. Emptying
+ * the screen and filling it again would blink, and the page would jump back
+ * to the top (an empty screen has nothing to stay scrolled down in).
+ *
+ *   root    the box the screen was drawn in
+ *   render  draws the screen into the box it is given
+ */
+export async function redraw(root, render) {
+  const fresh = document.createElement('div');
+  await render(fresh);
+  root.replaceWith(fresh);
 }

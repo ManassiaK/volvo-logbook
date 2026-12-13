@@ -47,3 +47,10 @@ test('mileage counts too, using the estimated odometer', () => {
 test('an empty logbook asks for nothing', () => {
   assert.deepEqual(reminderPlan({}, [], NOW), { open: [], close: [] });
 });
+
+test('an error message never shows the id of the secret sync file', async () => {
+  const { pathForLog } = await import('../tools/reminders.js');
+  assert.equal(pathForLog('/gists/0123456789abcdef'), '/gists/(id hidden)');
+  assert.equal(pathForLog('/gists?per_page=100'), '/gists');
+  assert.equal(pathForLog('/repos/someone/volvo-logbook/issues?state=open'), '/repos/someone/volvo-logbook/issues');
+});

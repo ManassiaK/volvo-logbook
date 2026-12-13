@@ -61,6 +61,16 @@ export function reminderPlan(stores, openTitles, now) {
 
 // ---------- talking to GitHub (only when run as a script) ----------
 
+/**
+ * An address made safe to print in the job's log, which anyone can read.
+ * The sync file is a "secret" gist: unlisted, but open to anybody who knows
+ * its id. So the id must never appear in the log. Everything after "/gists/"
+ * is dropped, and so is anything after a "?".
+ */
+export function pathForLog(path) {
+  return path.split('?')[0].replace(/^\/gists\/.+/, '/gists/(id hidden)');
+}
+
 async function github(token, path, options = {}) {
   const response = await fetch(`https://api.github.com${path}`, {
     ...options,
@@ -71,7 +81,7 @@ async function github(token, path, options = {}) {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     },
   });
-  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${options.method ?? 'GET'} ${path.split('?')[0]}`);
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} for ${options.method ?? 'GET'} ${pathForLog(path)}`);
   return response.json();
 }
 
@@ -80,7 +90,14 @@ async function readLogbook(gistToken) {
   const found = list.find((gist) => gist.files && gist.files[FILE_NAME]);
   if (!found) return null;
   const file = (await github(gistToken, `/gists/${found.id}`)).files[FILE_NAME];
-  const text = file.truncated ? await (await fetch(file.raw_url)).text() : file.content;
+  let text = file.content;
+  if (file.truncated) {
+    // A long file is cut short in the answer above, with a link to the rest.
+    // That link contains the gist's id, so a failure here must not print it.
+    const rest = await fetch(file.raw_url).catch(() => null);
+    if (!rest || !rest.ok) throw new Error('The rest of the sync file could not be fetched.');
+    text = await rest.text();
+  }
   const backup = readBackup(text, STORES);
   if (!backup.ok) throw new Error('The sync file could not be read.');
   return backup.stores;

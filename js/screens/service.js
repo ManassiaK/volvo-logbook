@@ -35,6 +35,11 @@ export async function render(root, ctx) {
   const backTo = editing ? '#summary' : '#due';
   ctx.setTitle(editing ? 'Edit service' : item ? 'Done today' : 'Log a cost');
 
+  // An item with a mileage interval and no time interval can only be worked
+  // out from an odometer reading. Without one it would stay "no record" even
+  // after being logged, so for these the odometer is not optional.
+  const needsOdometer = Boolean(item && !item.deletedAt && item.intervalMiles && !item.intervalMonths);
+
   // New records start with today's date and the current odometer estimate.
   const estimate = editing ? null : estimateOdometer(await loadReadings(), new Date());
 
@@ -60,9 +65,11 @@ export async function render(root, ctx) {
       if (typed) return;
       const earlier = date.value && date.value < toDateField(new Date());
       odometer.value = earlier ? '' : prefill;
-      estimateNote.textContent = earlier
-        ? 'Enter the odometer from that day if you know it.'
-        : 'The odometer is an estimate. Correct it if you know the real figure.';
+      estimateNote.textContent = !earlier
+        ? 'The odometer is an estimate. Correct it if you know the real figure.'
+        : needsOdometer
+          ? 'Enter the odometer from that day. This item goes by mileage, so your best guess is better than a blank.'
+          : 'Enter the odometer from that day if you know it.';
     });
   }
 
@@ -100,6 +107,8 @@ export async function render(root, ctx) {
       !name ? [titleInput, 'Say what was done.'] :
       !when ? [date, 'Enter the date.'] :
       odometer.value.trim() && !(odo > 0) ? [odometer, 'That odometer reading does not look right.'] :
+      needsOdometer && !(odo > 0)
+        ? [odometer, `${name} goes by mileage. Enter the odometer from when it was done; a best guess will do.`] :
       cost.value.trim() && !(paid >= 0) ? [cost, 'That cost does not look right.'] : null;
     if (bad) {
       problem.textContent = bad[1];

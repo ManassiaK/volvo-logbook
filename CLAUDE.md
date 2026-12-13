@@ -22,7 +22,7 @@ In Claude Code, start the server with the `volvo-logbook` entry in `.claude/laun
 
 - Plain HTML, CSS and JS modules. No framework, no build step, no dependencies.
 - Logging a fill-up takes about ten seconds. A missed entry must never produce a wrong number, only a blank one.
-- All data stays on the device. The only network call the app makes is automatic sync to the owner's own private gist, and only if they turned it on.
+- All data stays on the device. The only network call the app makes is automatic sync to the owner's own secret gist, and only if they turned it on. A secret gist is unlisted, not locked: anyone with its id could read it, so never show or log the id.
 - The GitHub access token is typed into the app by the owner. Never ask for it, log it, or write it into a gist, sync file or backup.
 
 ## Releasing
@@ -71,6 +71,10 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 **Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
 
+**Redrawing.** When a screen must draw itself again after an action, call `redraw(root, render)` from `ui.js`. It builds the new version off to one side and swaps it in, so the page does not blink or jump to the top. Do not empty `root` and refill it.
+
+**Error messages** go in a `.problem` line right under the field they are about, so they are on screen when the cursor lands there.
+
 **Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
 
 **Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Seven stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `photos`, `settings`. Adding a store means raising `DB_VERSION`.
@@ -84,7 +88,7 @@ tools/                     dev server, icon generator, daily reminder job (not p
 
 **Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
 
-**Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public and the job must never print logbook data to its log.
+**Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public and the job must never print logbook data, or the gist's id, to its log (`pathForLog` strips it from error messages).
 
 **Sounds** (`sound.js`) are synthesized with Web Audio, no files. Call `play('save' | 'done' | 'delete' | 'error')` after the action succeeds. The error sound is played centrally by `once()` in `ui.js` whenever a form leaves text in its `.problem` line. Nobody but the owner can hear them, so tune by their feedback.
 

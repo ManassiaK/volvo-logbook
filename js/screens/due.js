@@ -4,13 +4,13 @@
 // Tapping a row opens the "Done today" form for that item. Rows with a due
 // date also have an "Add to calendar" button.
 
-import { el } from '../ui.js';
+import { el, redraw } from '../ui.js';
 import { save } from '../db.js';
 import { calendarOutOfDate, reminderDate } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
-import { fmtDate, fmtDue, fmtMiles, STATUS_LABEL } from '../format.js';
+import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL } from '../format.js';
 
 export const title = 'Due';
 
@@ -28,8 +28,17 @@ export async function render(root) {
     const slug = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     downloadFile(`volvo-${slug}.ics`, file, 'text/calendar');
     await save('scheduleItems', { ...item, calendarDate: date.toISOString() });
-    root.replaceChildren();
-    await render(root);
+    await redraw(root, render); // in place, so the list stays where you had scrolled to
+  }
+
+  // A row in the "no record" group. The group's heading already says these
+  // have no record and should be assumed due, so the row does not repeat it:
+  // just the name, and why the item matters (or how often it comes round).
+  function unknownRow({ item }) {
+    return el('li', { class: 'due-row status-unknown' },
+      el('a', { href: `#service/done/${item.id}`, class: 'due-main' },
+        el('strong', {}, item.name),
+        el('div', { class: 'small muted' }, item.note || fmtInterval(item))));
   }
 
   function row({ item, due }) {
@@ -39,9 +48,7 @@ export async function render(root) {
         el('div', { class: 'due-top' },
           el('strong', {}, item.name),
           el('span', { class: 'pill' }, STATUS_LABEL[due.status])),
-        el('div', { class: 'small' }, fmtDue(due)),
-        // While an item is unknown, its note says why it matters.
-        due.status === 'unknown' && item.note && el('div', { class: 'small muted' }, item.note)),
+        el('div', { class: 'small' }, fmtDue(due))),
       due.dueDate && el('div', { class: 'due-actions small' },
         stale
           ? el('span', { class: 'stale' }, `Calendar date (${fmtDate(item.calendarDate)}) is out of date.`)
@@ -57,16 +64,20 @@ export async function render(root) {
     el('summary', {},
       `${unknown.length} with no record`,
       el('span', { class: 'small muted' }, ' · assume due until you log them')),
-    el('ul', { class: 'due-list' }, unknown.map(row)));
+    el('ul', { class: 'due-list' }, unknown.map(unknownRow)));
   // Only remember taps. When the group starts open by itself, that is not a choice.
   if (known.length > 0) unknownGroup.addEventListener('toggle', () => { unknownOpen = unknownGroup.open; });
 
   // Where the odometer is thought to be, since every mileage figure below depends on it.
+  // Straight after a reading the estimate is that reading, so it is only said once.
+  const justRead = estimate && fmtMiles(estimate.odometer) === fmtMiles(estimate.last.odometer);
   root.append(
     estimate
       ? el('p', { class: 'small muted lead' },
-          `Odometer is about ${fmtMiles(estimate.odometer)} mi ` +
-          `(last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}). `,
+          justRead
+            ? `Odometer: ${fmtMiles(estimate.last.odometer)} mi, read ${fmtDate(estimate.last.date)}. `
+            : `Odometer is about ${fmtMiles(estimate.odometer)} mi ` +
+              `(last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}). `,
           el('a', { href: '#settings' }, 'Update'))
       : el('div', { class: 'card' },
           el('p', {}, 'No odometer reading yet, so mileage-based items cannot be worked out.'),

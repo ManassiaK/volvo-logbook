@@ -18,16 +18,22 @@ export async function render(root) {
   const last = lastReading(await loadReadings());
 
   const odometer = numberInput('setup-odometer', 'numeric', last ? last.odometer : '', { big: true });
+  // Each red "problem" line sits right under the box it is about, so it is
+  // on screen when the cursor jumps there. (This screen is several phones tall.)
   const problem = el('div', { class: 'problem small', role: 'alert' });
+  odometer.addEventListener('input', () => { problem.textContent = ''; });
 
   // One block per schedule item: a tick box that reveals date and odometer fields.
   const blocks = items.map((item) => {
     const known = el('input', { type: 'checkbox', checked: !item.historyUnknown });
     const date = dateInput(`date-${item.id}`, toDateField(item.lastDoneDate));
     const odo = numberInput(`odo-${item.id}`, 'numeric', item.lastDoneOdometer ?? '');
+    const itemProblem = el('div', { class: 'problem small', role: 'alert' });
+    odo.addEventListener('input', () => { itemProblem.textContent = ''; });
     const details = el('div', { class: 'setup-details', hidden: item.historyUnknown },
       field('Date it was last done', date),
       field('Odometer then', odo, 'mi'),
+      itemProblem,
       el('p', { class: 'small muted' },
         !item.intervalMonths ? 'This item goes by mileage, so it needs the odometer.'
           : !item.intervalMiles ? 'This item goes by time, so it needs the date.'
@@ -36,11 +42,12 @@ export async function render(root) {
     // Change it if it was done earlier.
     known.addEventListener('change', () => {
       details.hidden = !known.checked;
+      itemProblem.textContent = '';
       if (known.checked && !date.value) date.value = toDateField(new Date());
     });
 
     return {
-      item, known, date, odo,
+      item, known, date, odo, problem: itemProblem,
       node: el('div', { class: 'setup-item' },
         checkRow(known, el('span', {},
           el('strong', {}, item.name),
@@ -61,7 +68,8 @@ export async function render(root) {
     const lacking = blocks.find(({ item, known, odo }) =>
       known.checked && item.intervalMiles && !item.intervalMonths && !(parseNumber(odo.value) > 0));
     if (lacking) {
-      problem.textContent = `${lacking.item.name} goes by mileage. Enter the odometer from when it was done, or untick it.`;
+      // The grey line under the box already says why (it goes by mileage).
+      lacking.problem.textContent = 'Enter the odometer from when it was done, or untick this item.';
       lacking.odo.focus();
       return;
     }
@@ -98,7 +106,8 @@ export async function render(root) {
     el('form', { onsubmit: once(finish), novalidate: true },
       el('div', { class: 'card' },
         el('h2', {}, 'Where is the odometer now?'),
-        field('Odometer', odometer, 'mi')),
+        field('Odometer', odometer, 'mi'),
+        problem),
       el('div', { class: 'card' },
         el('h2', {}, 'What do you know has been done?'),
         el('p', { class: 'small muted' },
@@ -108,10 +117,12 @@ export async function render(root) {
           'The intervals are starting values. Check them against the owner\'s manual or a ' +
           'Volvo specialist; you can change them any time in Settings.'),
         blocks.map((b) => b.node)),
-      problem,
       el('button', { type: 'submit', class: 'wide' }, 'Save and finish'),
       el('div', { class: 'button-row' },
-        el('button', { type: 'button', class: 'plain', onclick: skip }, 'Skip for now'))
+        el('button', { type: 'button', class: 'plain', onclick: skip }, 'Skip for now')),
+      el('p', { class: 'small muted' },
+        'You can come back to this screen any time from Settings. Already using the app on another ' +
+        'device? Skip this, then turn on automatic sync in Settings and it will all arrive.')
     )
   );
 }

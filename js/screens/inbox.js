@@ -1,7 +1,7 @@
 // Photo inbox: photos snapped at the pump, waiting to be typed in.
 // Reached from Settings, or from the link under the fill-up form.
 
-import { el, confirmButton } from '../ui.js';
+import { el, confirmButton, redraw } from '../ui.js';
 import { inboxPhotos, deletePhoto, thumbnail } from '../photos.js';
 import { fmtDate } from '../format.js';
 import { play } from '../sound.js';
@@ -39,8 +39,7 @@ export async function render(root, ctx) {
             confirmButton('Delete', async () => {
               await deletePhoto(photo.id);
               play('delete');
-              root.replaceChildren();
-              await render(root, ctx);
+              await redraw(root, (box) => render(box, ctx)); // in place, so the list does not jump
             }),
             el('a', { href: `#fillup/from/${photo.id}`, class: 'button-link outline' }, 'Enter fill-up')))))));
 }

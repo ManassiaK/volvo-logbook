@@ -1,10 +1,10 @@
 // Settings screen: update the odometer without a fill-up ("lazy mode"),
-// the schedule editor and setup, the monthly calendar nudge, sync with the
-// other device, and backup.
+// links to the schedule editor, setup and the photo inbox, the monthly
+// calendar nudge, sync with the other device, and backup.
 
-import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton, once, redraw } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
-import { estimateOdometer } from '../calc.js';
+import { estimateOdometer, odometerDoubt } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
 import { monthlyNudge } from '../ics.js';
 import {
@@ -39,22 +39,29 @@ export async function render(root, ctx) {
   const waiting = (await inboxPhotos()).length;
   const cloud = await cloudStatus();
 
-  async function redraw(message) {
+  // Draws the screen again after an action, with a one-line message at the top.
+  async function reload(message) {
     notice = message;
-    root.replaceChildren();
-    await render(root, ctx);
+    await redraw(root, (box) => render(box, ctx));
+    // The message is at the top of the screen, so go there to see it.
+    if (message) document.getElementById('scroller').scrollTop = 0;
   }
 
   // ----- odometer update -----
   const odometer = numberInput('odo-update', 'numeric', estimate ? estimate.last.odometer : '', { big: true });
   const odoProblem = el('div', { class: 'small problem', role: 'alert' });
-  // The same gentle warning the Fill-up form gives for a reading that went down.
+  // The same gentle warning the Fill-up form gives for a reading that went
+  // down or jumped a long way. (The same reading again is fine here: a car
+  // that has not moved is worth knowing about.)
   const odoHint = el('div', { class: 'small hint', role: 'status' });
   odometer.addEventListener('input', () => {
     const value = parseNumber(odometer.value);
-    odoHint.textContent = estimate && Number.isFinite(value) && value < estimate.last.odometer
-      ? `That is lower than the last reading (${fmtMiles(estimate.last.odometer)}). Save anyway if it is right.`
-      : '';
+    const doubt = odometerDoubt(value, estimate && estimate.last);
+    const last = estimate && `the last reading (${fmtMiles(estimate.last.odometer)})`;
+    odoHint.textContent =
+      doubt === 'lower' ? `That is lower than ${last}. Save anyway if it is right.` :
+      doubt === 'far' ? `That is ${fmtMiles(value - estimate.last.odometer)} mi more than ${last}. Save anyway if it is right.` :
+      '';
     odoProblem.textContent = '';
   });
 
@@ -68,7 +75,7 @@ export async function render(root, ctx) {
     }
     await save('odometerReadings', { date: new Date().toISOString(), odometer: value });
     play('save');
-    await redraw(`Saved ${fmtMiles(value)} mi.`);
+    await reload(`Saved ${fmtMiles(value)} mi.`);
   }
 
   // ----- import -----
@@ -100,11 +107,16 @@ export async function render(root, ctx) {
         `${c.scheduleItems} schedule items, ${c.photos} photos.`),
       el('p', { class: 'small stale' },
         'Importing replaces everything on this device with this backup. It cannot be undone.'),
+      // Replacing is not the whole story while automatic sync is on: the next
+      // sync merges the synced copy back in, and its newer entries win.
+      cloud.on && el('p', { class: 'small stale' },
+        'Automatic sync is on, so anything newer in the synced copy (entries and deletions) ' +
+        'will come back at the next sync.'),
       el('div', { class: 'button-row' },
         el('button', { type: 'button', class: 'plain', onclick: () => importArea.replaceChildren() }, 'Cancel'),
         confirmButton('Replace everything', async () => {
           await restoreBackup(backup);
-          await redraw('Backup restored.');
+          await reload('Backup restored.');
         })));
   });
 
@@ -113,12 +125,8 @@ export async function render(root, ctx) {
     type: 'password', id: 'cloud-token', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
   });
   const cloudProblem = el('div', { class: 'small problem', role: 'alert' }, cloud.problem ?? '');
-
-  async function report(result, done) {
-    if (result.ok) await redraw(done);
-    else if (result.offline) cloudProblem.textContent = 'No connection right now. It will sync when there is one.';
-    else cloudProblem.textContent = result.error;
-  }
+  // "Working on it" messages go here, in grey. The red line is for problems only.
+  const cloudBusy = el('div', { class: 'small muted', role: 'status' });
 
   async function startCloud(event) {
     event.preventDefault();
@@ -127,10 +135,32 @@ export async function render(root, ctx) {
       token.focus();
       return;
     }
-    cloudProblem.textContent = 'Checking with GitHub…';
+    cloudProblem.textContent = '';
+    cloudBusy.textContent = 'Checking with GitHub…';
     const result = await turnOn(token.value);
-    if (result.offline) await redraw('Automatic sync is on. It will start when there is a connection.');
-    else await report(result, 'Automatic sync is on.');
+    cloudBusy.textContent = '';
+    if (result.refused || result.forbidden) {
+      // GitHub would not take the token, so sync was left off. Say why, here.
+      cloudProblem.textContent = result.error;
+    } else if (result.ok) {
+      await reload('Automatic sync is on.');
+    } else if (result.offline) {
+      await reload('Automatic sync is on. It will start when there is a connection.');
+    } else {
+      // The token was accepted but something else went wrong. Sync is on and
+      // will try again; the card is redrawn to show that, with the problem.
+      await reload('Automatic sync is on, but the first sync did not finish.');
+    }
+  }
+
+  async function syncByButton() {
+    cloudProblem.textContent = '';
+    cloudBusy.textContent = 'Syncing…';
+    const result = await syncNow();
+    cloudBusy.textContent = '';
+    if (result.ok) await reload('Synced.');
+    else if (result.offline) cloudProblem.textContent = 'No connection right now. It will sync when there is one.';
+    else cloudProblem.textContent = result.error ?? 'Sync did not run.';
   }
 
   const syncedLine = cloud.lastSyncAt
@@ -143,20 +173,23 @@ export async function render(root, ctx) {
         el('h2', {}, 'Automatic sync'),
         el('p', { class: 'small muted' }, `On. ${syncedLine} Photos are not included.`),
         cloudProblem,
+        // A token cannot be swapped while sync is on, so say how to do it.
+        cloud.problem && el('p', { class: 'small muted' },
+          'If the token has expired, tap "Turn off", then turn sync on again with a new one. Nothing on this device is lost.'),
+        cloudBusy,
         el('div', { class: 'button-row' },
-          confirmButton('Turn off', async () => { await turnOff(); await redraw('Automatic sync is off on this device.'); }),
-          el('button', { type: 'button', class: 'outline', onclick: async () => {
-            cloudProblem.textContent = 'Syncing…';
-            await report(await syncNow(), 'Synced.');
-          } }, 'Sync now')))
+          confirmButton('Turn off', async () => { await turnOff(); await reload('Automatic sync is off on this device.'); }),
+          el('button', { type: 'button', class: 'outline', onclick: syncByButton }, 'Sync now')))
     : el('form', { class: 'card', onsubmit: once(startCloud), novalidate: true },
         el('h2', {}, 'Automatic sync'),
         el('p', { class: 'small muted' },
-          'Keeps this device and your other one in step through a private file on your GitHub account. ',
+          'Keeps this device and your other one in step through a secret file (a "gist") on your GitHub account. ',
+          'Secret means unlisted: nobody can find it, but anyone given its exact link could read it. ',
           'Create an access token at github.com/settings/tokens (classic token, with only "gist" ticked) ',
           'and paste it here on each device.'),
         field('Access token', token),
         cloudProblem,
+        cloudBusy,
         el('button', { type: 'submit', class: 'wide' }, 'Turn on'));
 
   // ----- sync -----
@@ -175,7 +208,7 @@ export async function render(root, ctx) {
       syncProblem.textContent = result.error;
       return;
     }
-    await redraw(`Received. ${result.summary}`);
+    await reload(`Received. ${result.summary}`);
   });
 
   // ----- sounds -----
@@ -189,15 +222,23 @@ export async function render(root, ctx) {
 
   async function send() {
     const how = await sendSync({ includePhotos: withPhotos.checked });
-    if (how === 'shared') await redraw('Sync file sent. Open it with "Receive" on the other device.');
+    if (how === 'shared') await reload('Sync file sent. Open it with "Receive" on the other device.');
     if (how === 'downloaded') {
-      await redraw('Sync file saved to your downloads. Get it to the other device, then use "Receive" there.');
+      await reload('Sync file saved to your downloads. Get it to the other device, then use "Receive" there.');
     }
   }
 
   const action = (label, detail, onclick) =>
     el('li', {}, el('button', { type: 'button', class: 'row-button', onclick }, label,
       el('div', { class: 'small muted' }, detail)));
+
+  // A row that leads to another screen. The small arrow is added by styles.css.
+  const goTo = (href, label, detail) =>
+    el('li', {}, el('a', { href, class: 'nav-row' },
+      el('div', {}, label, el('div', { class: 'small muted' }, detail))));
+
+  // Straight after a reading the estimate is that reading, so it is only said once.
+  const estimateDiffers = estimate && fmtMiles(estimate.odometer) !== fmtMiles(estimate.last.odometer);
 
   if (notice) root.append(el('div', { class: 'card flash', role: 'status' }, el('strong', {}, notice)));
   notice = null;
@@ -208,8 +249,8 @@ export async function render(root, ctx) {
       el('h2', {}, 'Update odometer'),
       el('p', { class: 'small muted' },
         estimate
-          ? `Last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}. ` +
-            `Estimated now: about ${fmtMiles(estimate.odometer)}.`
+          ? `Last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}.` +
+            (estimateDiffers ? ` Estimated now: about ${fmtMiles(estimate.odometer)}.` : '')
           : 'No reading yet.',
         ' Even one update a month keeps the due dates sensible.'),
       field('Odometer', odometer, 'mi'),
@@ -217,19 +258,14 @@ export async function render(root, ctx) {
       odoProblem,
       el('button', { type: 'submit', class: 'wide' }, 'Save reading')),
 
+    // The other screens that have no tab of their own.
     el('div', { class: 'card' },
-      el('h2', {}, 'Photos'),
       el('ul', { class: 'history' },
-        el('li', {}, el('a', { href: '#inbox' }, 'Photo inbox',
-          el('div', { class: 'small muted' },
-            waiting === 0 ? 'Nothing waiting'
-              : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`))))),
-
-    el('div', { class: 'card' },
-      el('h2', {}, 'Maintenance'),
-      el('ul', { class: 'history' },
-        el('li', {}, el('a', { href: '#schedule' }, 'Maintenance schedule',
-          el('div', { class: 'small muted' }, 'Intervals, when each was last done, add your own'))))),
+        goTo('#schedule', 'Maintenance schedule', 'Intervals, when each was last done, add your own'),
+        goTo('#setup', 'Go through setup again', 'Tick off what you know has been done, all on one screen'),
+        goTo('#inbox', 'Photo inbox',
+          waiting === 0 ? 'Nothing waiting'
+            : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`))),
 
     el('div', { class: 'card' },
       el('h2', {}, 'Reminders'),
@@ -267,7 +303,7 @@ export async function render(root, ctx) {
         lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
       el('ul', { class: 'history' },
         action('Export everything', 'One backup file with all your data',
-          async () => { await exportEverything(); await redraw('Backup file saved. Keep it somewhere off this device.'); }),
+          async () => { await exportEverything(); await reload('Backup file saved. Keep it somewhere off this device.'); }),
         action('Export fill-ups as CSV', 'For a spreadsheet', exportFillupsCsv),
         action('Export services as CSV', 'For a spreadsheet', exportServicesCsv),
         action('Import a backup', 'Replaces everything on this device', () => fileInput.click())),

@@ -1,4 +1,8 @@
-// cloud.js: automatic sync through one private file ("gist") on GitHub.
+// cloud.js: automatic sync through one secret file ("gist") on GitHub.
+//
+// "Secret" is GitHub's word for unlisted: the file cannot be found or
+// searched for, but anyone who had its exact link could read it. It holds
+// mileage and costs, nothing more personal than that.
 //
 // Each device does the same thing whenever it syncs:
 //   1. fetch the shared file
@@ -87,11 +91,15 @@ async function readGist(token, id) {
   if (!file) return null;
   // GitHub cuts long files short in this answer and gives a link to the rest.
   if (!file.truncated) return file.content;
+  let rest;
   try {
-    return await (await fetch(file.raw_url, { cache: 'no-store' })).text();
+    rest = await fetch(file.raw_url, { cache: 'no-store' });
   } catch {
     throw new CloudError('offline');
   }
+  // An error page is not the logbook. Stop here rather than try to read it.
+  if (!rest.ok) throw new CloudError(`GitHub answered with an error (${rest.status}).`);
+  return rest.text();
 }
 
 async function localStores() {

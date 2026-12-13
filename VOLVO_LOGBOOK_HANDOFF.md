@@ -23,29 +23,31 @@ Four tabs.
 **Fill-up** (the app opens here)
 - Odometer (prefilled with the last reading), gallons, total paid. Price per gallon is calculated, never typed.
 - Date defaults to now. Two tucked-away checkboxes: "Didn't fill to full" and "Missed a fill-up before this one".
+- A gentle hint, never a block, if the odometer went down, did not move, or jumped more than 3,000 miles from the reading before it.
 - "Snap a photo for later" puts a picture in the inbox to enter properly another time.
-- Save shows a one-line result ("31.2 MPG, $3.19/gal") and returns to an empty form.
+- Save shows a one-line result ("31.2 MPG, $3.19/gal") and returns to an empty form. If there is no MPG, the line says why.
 
 **Due**
-- Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below.
-- Each row shows what is left in miles and time. Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional.
+- Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
+- Each row shows what is left in miles and time. Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
 - "Add to calendar" per row, and a button to log a one-off repair or cost.
 
 **Summary**
 - Three lines: what is due next, cost per mile (all-in, fuel-only beneath), last MPG.
 - Under "More": MPG over time, price per gallon over time, spending by month, full history with edit and delete.
-- One quiet line if nothing has been backed up or synced for 60 days.
+- One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 
 **Settings**
 - Update odometer without a fill-up.
-- Photo inbox.
 - Maintenance schedule: intervals, enable or disable, custom items.
+- Setup again, to tick off several items on one screen.
+- Photo inbox.
 - Reminders: monthly odometer nudge for the calendar.
 - Automatic sync, Sync by hand, Backup (see below).
 - Sounds on or off (per device).
 - The version number.
 
-**First-run setup:** current odometer, then the schedule with every item unknown. Tick what can be confirmed. Skippable.
+**First-run setup:** current odometer, then the schedule with every item unknown. Tick what can be confirmed. Skippable, and it can be opened again from Settings.
 
 ## Data model
 
@@ -112,13 +114,15 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 - A deleted record stays deleted unless the other side edited it later.
 - A merge never removes local data. Syncing either way, or twice, is safe.
 
-**Automatic.** The owner creates a GitHub access token with only the `gist` permission and pastes it into Settings on each device. The app keeps one private gist up to date and syncs on open, on return, and just after each save. The token stays on the device. Photos are not included. If the token expires, sync stops with a plain message until a new one is pasted.
+**Automatic.** The owner creates a GitHub access token with only the `gist` permission and pastes it into Settings on each device. The app keeps one secret gist up to date and syncs on open, on return, and just after each save. The token stays on the device. Photos are not included. If the token expires, sync stops with a plain message (in Settings, and one line on Summary) until sync is turned off and on again with a new one.
+
+"Secret" is GitHub's word for unlisted. Nobody can find or search for the gist, but anyone who had its exact link could read it, so the link (the gist's id) is never shown or logged anywhere.
 
 **By hand.** Send makes one file and opens the share sheet (or downloads it); Receive merges it and reports what changed ("4 fill-ups added, 1 service updated"). Photos travel this way, with a checkbox.
 
 ## Backup
 
-- Export everything, photos included, to one JSON file; import replaces everything on the device.
+- Export everything, photos included, to one JSON file; import replaces everything on the device. With automatic sync on, the next sync then merges the synced copy back in, and the import screen says so.
 - CSV export for fill-ups and for services.
 - A successful sync counts as a backup.
 

@@ -36,6 +36,38 @@ export function lastReading(records) {
 }
 
 /**
+ * The most recent odometer reading dated at or before `date`, or null.
+ * For an entry typed in late (from a photo, say) this is the reading to
+ * compare it with, not whatever was logged after the photo was taken.
+ */
+export function readingBefore(records, date) {
+  const time = +new Date(date);
+  return lastReading(records.filter((r) => Date.parse(r.date) <= time));
+}
+
+/** A jump of more than this between two readings is probably a typo. */
+export const FAR_JUMP_MILES = 3000;
+
+/**
+ * Does a typed odometer value look wrong next to the reading before it?
+ * Only used for a gentle hint; nothing is blocked.
+ *
+ *   'lower'  it went down
+ *   'same'   it did not move
+ *   'far'    it jumped further than a car normally goes between entries
+ *            (an extra digit, or two digits swapped)
+ *
+ * Returns null when it looks fine or there is nothing to compare it with.
+ */
+export function odometerDoubt(value, previous) {
+  if (!previous || !Number.isFinite(value) || !Number.isFinite(previous.odometer)) return null;
+  if (value < previous.odometer) return 'lower';
+  if (value === previous.odometer) return 'same';
+  if (value - previous.odometer > FAR_JUMP_MILES) return 'far';
+  return null;
+}
+
+/**
  * MPG by the full-tank method.
  *
  * The idea: when you fill to the brim twice, the fuel you put in the second
@@ -44,7 +76,7 @@ export function lastReading(records) {
  * next full fill-up.
  *
  * Returns one entry per segment:
- *   { startId, endId, endDate, miles, gallons, cost, valid, mpg }
+ *   { startId, endId, endDate, miles, gallons, cost, missed, valid, mpg }
  *
  * A segment is not valid (mpg is null) when a fill-up inside it is marked
  * "missed a fill-up before this one", because then some fuel went in that we
@@ -86,6 +118,7 @@ export function mpgSegments(fillups) {
         miles,
         gallons,
         cost,
+        missed,
         valid,
         mpg: valid ? miles / gallons : null,
       });
@@ -96,6 +129,29 @@ export function mpgSegments(fillups) {
     missed = false;
   }
   return segments;
+}
+
+/**
+ * Why a fill-up has no MPG figure, as a short code. The Fill-up screen turns
+ * the code into a sentence. `fillups` is every fill-up, this one included.
+ *
+ *   'partial'   not filled to full, so the sum carries on to the next full tank
+ *   'first'     there is no full fill-up before it to measure from
+ *   'missed'    a fill-up in this tank was marked as missed
+ *   'odometer'  the odometer did not go up since the last full tank
+ *   'doubtful'  the figures do not add up (the reading before is in doubt, or
+ *               the answer came out impossibly high)
+ *
+ * Returns null if the fill-up does have an MPG.
+ */
+export function noMpgReason(fillup, fillups) {
+  if (fillup.isPartial) return 'partial';
+  const segment = mpgSegments(fillups).find((s) => s.endId === fillup.id);
+  if (!segment) return 'first';
+  if (segment.valid) return null;
+  if (segment.missed) return 'missed';
+  if (segment.miles <= 0) return 'odometer';
+  return 'doubtful';
 }
 
 /**

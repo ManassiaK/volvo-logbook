@@ -41,7 +41,10 @@ function setTitle(text) {
 
 let latestShow = 0;
 
-async function showScreen() {
+// `keepScroll` is for redrawing the screen you are already on (new entries
+// arrived from the other device): the page stays where you had scrolled to.
+// A tap on a tab or link starts the new screen at the top.
+async function showScreen({ keepScroll = false } = {}) {
   const { name, param } = currentRoute();
   const screen = SCREENS[name];
   const thisShow = ++latestShow;
@@ -71,7 +74,7 @@ async function showScreen() {
 
   if (failed) showError(`Something went wrong showing this screen: ${failed.message}`);
   else screenEl.replaceChildren(box);
-  document.getElementById('scroller').scrollTop = 0;
+  if (!keepScroll) document.getElementById('scroller').scrollTop = 0;
 }
 
 function showError(message) {
@@ -99,7 +102,7 @@ async function start() {
   if (!location.hash && !(await getSetting('setupDone', false))) {
     history.replaceState(null, '', '#setup');
   }
-  window.addEventListener('hashchange', showScreen);
+  window.addEventListener('hashchange', () => showScreen());
   await showScreen();
   goOffline();
   startCloudSync();
@@ -117,7 +120,8 @@ function startCloudSync() {
     const { name, param } = currentRoute();
     const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
       input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
-    if (['due', 'summary', 'inbox'].includes(name) || (name === 'fillup' && !param && untouched && !screenEl.querySelector('.flash'))) showScreen();
+    const blankFillup = name === 'fillup' && !param && untouched && !screenEl.querySelector('.flash');
+    if (['due', 'summary', 'inbox'].includes(name) || blankFillup) showScreen({ keepScroll: true });
   }
   let timer = null;
   onChange(() => {

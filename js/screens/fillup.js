@@ -9,7 +9,7 @@
 
 import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
-import { pricePerGallon, priceLooksWrong, lastReading, mpgByFillup } from '../calc.js';
+import { pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason } from '../calc.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
@@ -44,17 +44,12 @@ export async function render(root, ctx) {
   // Just snapped a photo? Then leave the keyboard down afterwards.
   const snapNoteShown = Boolean(snapNote);
 
-  // The newest odometer value we know of, from any kind of record.
+  // Every odometer value we know of, from any kind of record.
   const [fillups, readings, services] = await Promise.all([
     getAll('fillups'), getAll('odometerReadings'), getAll('services'),
   ]);
-  const last = lastReading([...fillups, ...readings, ...services]);
+  const everyReading = [...fillups, ...readings, ...services];
 
-  // ----- the fields -----
-  const odometer = numberInput('odometer', 'numeric',
-    editing ? String(editing.odometer) : last ? String(last.odometer) : '', { big: true });
-  const gallons = numberInput('gallons', 'decimal', editing ? String(editing.gallons) : '', { big: true });
-  const total = numberInput('total', 'decimal', editing ? editing.totalCost.toFixed(2) : '', { big: true });
   const when = el('input', {
     type: 'datetime-local', id: 'when',
     // From a photo, start with the moment the photo was taken.
@@ -63,7 +58,28 @@ export async function render(root, ctx) {
   // The app can sit open for days. Unless the date was changed by hand, a new
   // entry is dated the moment Save is tapped, not when the form appeared.
   let whenTouched = false;
-  when.addEventListener('input', () => { whenTouched = true; });
+
+  // The date this entry will be saved with.
+  function entryDate() {
+    if (!whenTouched) {
+      if (editing) return new Date(editing.date); // kept exactly, to the second
+      if (!fromPhoto) return new Date();
+    }
+    return new Date(when.value);
+  }
+  // The reading this entry follows: normally the newest one. For an entry
+  // dated in the past (typed in from a photo), the newest one before that date.
+  function previousReading() {
+    const date = entryDate();
+    return readingBefore(everyReading, Number.isNaN(date.getTime()) ? new Date() : date);
+  }
+  const startFrom = previousReading();
+
+  // ----- the fields -----
+  const odometer = numberInput('odometer', 'numeric',
+    editing ? String(editing.odometer) : startFrom ? String(startFrom.odometer) : '', { big: true });
+  const gallons = numberInput('gallons', 'decimal', editing ? String(editing.gallons) : '', { big: true });
+  const total = numberInput('total', 'decimal', editing ? editing.totalCost.toFixed(2) : '', { big: true });
   const partial = el('input', { type: 'checkbox', id: 'partial', checked: editing?.isPartial });
   const missed = el('input', { type: 'checkbox', id: 'missed', checked: editing?.missedPrevious });
 
@@ -82,16 +98,23 @@ export async function render(root, ctx) {
       ? 'That price looks unusual. Check gallons and total paid are in the right boxes.'
       : '';
 
+    // A gentle warning if the odometer looks wrong next to the reading before
+    // it. The box starts out holding that very reading, so "the same" is only
+    // worth mentioning once gallons have been typed.
     const odo = parseNumber(odometer.value);
+    const previous = editing ? null : previousReading();
+    const doubt = odometerDoubt(odo, previous);
+    const before = previous && `the ${whenTouched || fromPhoto ? 'reading before it' : 'last reading'} ` +
+      `(${fmtMiles(previous.odometer)})`;
     hint.textContent =
-      !editing && last && Number.isFinite(odo) &&
-      (odo < last.odometer || (odo === last.odometer && gallons.value.trim() !== ''))
-        ? `That is ${odo < last.odometer ? 'lower than' : 'the same as'} the last reading ` +
-          `(${fmtMiles(last.odometer)}). Save anyway if it is right.`
-        : '';
+      doubt === 'lower' ? `That is lower than ${before}. Save anyway if it is right.` :
+      doubt === 'same' && gallons.value.trim() !== '' ? `That is the same as ${before}. Save anyway if it is right.` :
+      doubt === 'far' ? `That is ${fmtMiles(odo - previous.odometer)} mi more than ${before}. Save anyway if it is right.` :
+      '';
     problem.textContent = '';
   }
   for (const input of [odometer, gallons, total]) input.addEventListener('input', refresh);
+  when.addEventListener('input', () => { whenTouched = true; refresh(); });
   refresh();
 
   // On keyboards with an Enter key, it moves to the next box. Only the last
@@ -111,7 +134,7 @@ export async function render(root, ctx) {
       gallons: parseNumber(gallons.value),
       totalCost: parseNumber(total.value),
     };
-    const date = !editing && !fromPhoto && !whenTouched ? new Date() : new Date(when.value);
+    const date = entryDate();
 
     // Say what is wrong and put the cursor there, rather than saving bad data.
     const bad =
@@ -142,12 +165,13 @@ export async function render(root, ctx) {
     }
 
     // New entry: show the one-line result and come back to an empty form.
-    const mpg = mpgByFillup(await getAll('fillups')).get(saved.id);
+    const everyFillup = await getAll('fillups');
+    const mpg = mpgByFillup(everyFillup).get(saved.id);
     const price = `${fmtMoney(pricePerGallon(saved.totalCost, saved.gallons))}/gal`;
     flash = {
       id: saved.id,
       text: mpg != null ? `${fmtMpg(mpg)} MPG, ${price}` : `Saved. ${price}`,
-      note: mpg != null ? '' : whyNoMpg(saved, fillups),
+      note: mpg != null ? '' : WHY_NO_MPG[noMpgReason(saved, everyFillup)] ?? '',
     };
     if (fromPhoto) {
       location.hash = '#fillup'; // back to the blank form, which shows the result line
@@ -239,14 +263,12 @@ export async function render(root, ctx) {
   }
 }
 
-/** A short, honest reason for the missing MPG on a just-saved fill-up. */
-function whyNoMpg(saved, earlier) {
-  if (saved.isPartial) return 'MPG will be worked out at your next full tank.';
-  if (saved.missedPrevious) return 'No MPG for this tank, because a fill-up was missed.';
-  if (earlier.length === 0) return 'MPG starts with your next full tank.';
-  const previous = lastReading(earlier);
-  if (previous && saved.odometer <= previous.odometer) {
-    return 'No MPG, because the odometer did not go up since the last fill-up. Tap Edit if that was a typo.';
-  }
-  return 'No MPG for this tank. An odometer reading may have been mistyped.';
-}
+// A short, honest reason for the missing MPG on a just-saved fill-up.
+// calc.js noMpgReason() works out which one applies.
+const WHY_NO_MPG = {
+  partial: 'MPG will be worked out at your next full tank.',
+  first: 'MPG starts with your next full tank.',
+  missed: 'No MPG for this tank, because a fill-up was missed.',
+  odometer: 'No MPG, because the odometer did not go up since the last full tank. Tap Edit if that was a typo.',
+  doubtful: 'No MPG for this tank. An odometer reading may have been mistyped.',
+};

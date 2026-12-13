@@ -7,6 +7,7 @@
 import { el } from '../ui.js';
 import { getAll, getSetting } from '../db.js';
 import { LAST_BACKUP_KEY } from '../backup.js';
+import { cloudStatus } from '../cloud.js';
 import {
   sortByDate, pricePerGallon, mpgSegments, mpgByFillup, averageMpg, lastMpg,
   costPerMile, monthlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
@@ -34,6 +35,15 @@ export async function render(root) {
       costLine(cost),
       mpgLine(segments))
   );
+
+  // One quiet line if automatic sync is switched on but its last try failed
+  // (an expired token, say). Otherwise nothing outside Settings would show it.
+  // Having no signal is normal and is not counted as a problem.
+  const cloud = await cloudStatus();
+  if (cloud.on && cloud.problem) {
+    root.append(el('p', { class: 'small muted lead' },
+      'Automatic sync is not working. ', el('a', { href: '#settings' }, 'See Settings')));
+  }
 
   // One quiet line if nothing has been backed up for a while.
   const firstRecordAt = [...fillups, ...services, ...manual].map((r) => r.createdAt).sort()[0] ?? null;
@@ -63,8 +73,12 @@ function dueLine(rows) {
   if (rows.length === 0) return headline('Due next', '—', 'Nothing on the schedule.', '#due');
   const { item, due } = rows[0];
   const others = rows.slice(1).filter((r) => r.due.status === 'overdue' || r.due.status === 'unknown').length;
-  const detail = `${STATUS_LABEL[due.status]}: ${fmtDue(due)}` +
-    (others ? ` (and ${others} more overdue or unknown)` : '');
+  // Items with no record sort below anything overdue or coming up. So if the
+  // first row has no record, every other one counted here has none either.
+  const detail = due.status === 'unknown'
+    ? 'No record, so assume due.' + (others ? ` ${others} more like it.` : '')
+    : `${STATUS_LABEL[due.status]}: ${fmtDue(due)}` +
+      (others ? ` (and ${others} more overdue or with no record)` : '');
   return headline('Due next', item.name, detail, '#due');
 }
 
@@ -73,7 +87,7 @@ const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 function costLine({ fuelOnly, allIn, totalMiles }) {
   let detail = `Fuel only: ${perMile(fuelOnly)}`;
   if (fuelOnly == null) {
-    detail = 'Appears after two full fill-ups in a row.';
+    detail = 'Appears with your first MPG figure.'; // the MPG line below says when that is
   } else if (allIn == null) {
     detail += `. All-in appears after ${fmtMiles(MIN_MILES_FOR_ALL_IN)} tracked miles ` +
       `(${fmtMiles(totalMiles)} so far).`;

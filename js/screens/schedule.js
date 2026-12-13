@@ -47,7 +47,8 @@ function renderForm(root, item) {
   const miles = numberInput('miles', 'numeric', item?.intervalMiles ?? '');
   const months = numberInput('months', 'numeric', item?.intervalMonths ?? '');
   const enabled = el('input', { type: 'checkbox', checked: item ? item.enabled : true });
-  const note = textInput('note', item?.note ?? '');
+  // Two lines tall, so a longer note can be read without scrolling sideways.
+  const note = el('textarea', { id: 'note', rows: '2' }, item?.note ?? '');
   const known = el('input', { type: 'checkbox', checked: item ? !item.historyUnknown : false });
   const doneDate = dateInput('doneDate', toDateField(item?.lastDoneDate));
   const doneOdo = numberInput('doneOdo', 'numeric', item?.lastDoneOdometer ?? '');
@@ -91,7 +92,7 @@ function renderForm(root, item) {
       intervalMiles: everyMiles > 0 ? everyMiles : null,
       intervalMonths: everyMonths > 0 ? everyMonths : null,
       enabled: enabled.checked,
-      note: note.value.trim(),
+      note: note.value.replace(/\s+/g, ' ').trim(), // one line, however it was typed
       historyUnknown: !hasHistory,
       lastDoneDate: hasHistory ? when : null,
       lastDoneOdometer: hasHistory && odo > 0 ? odo : null,
