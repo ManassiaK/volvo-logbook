@@ -8,6 +8,7 @@
 // the page.
 
 import { play } from './sound.js';
+import { partWay } from './format.js';
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -124,6 +125,55 @@ export function confirmButton(label, onConfirm) {
     },
   }, label);
   return button;
+}
+
+/**
+ * A headline number that counts up from zero when its screen opens, like a
+ * pump's display. A screen wraps the text in this; app.js starts the count
+ * (with countUp, below) when the screen arrives.
+ */
+export function figure(text) {
+  return el('span', { class: 'count-up' }, text);
+}
+
+// Which elements are counting right now, and the real text of each.
+const counting = new WeakMap();
+
+/**
+ * Rolls the number in `node` up from zero to what it says, over `ms`
+ * thousandths of a second: fast at first, slowing as it gets there.
+ *
+ * The figure it ends on is always the element's own text, put back exactly:
+ *  - a dash, or any text with no number in it, is left alone;
+ *  - if the browser stops drawing part-way (the app is put in the
+ *    background), a timer still puts the real figure in place;
+ *  - starting a second count on the same element takes over from the first
+ *    and still ends on the real figure, not on wherever the first had got to.
+ */
+export function countUp(node, ms = 800) {
+  const before = counting.get(node);
+  const final = before ? before.final : node.textContent;
+  if (partWay(final, 0) === final) return; // nothing to count
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const run = { final };
+  counting.set(node, run);
+  const finish = () => {
+    if (counting.get(node) !== run) return; // a newer count has taken over
+    counting.delete(node);
+    node.textContent = final;
+  };
+  const start = performance.now();
+  const frame = (now) => {
+    if (counting.get(node) !== run) return;
+    const share = (now - start) / ms;
+    if (share >= 1) return finish();
+    node.textContent = partWay(final, 1 - (1 - share) ** 3); // the "slowing down" curve
+    requestAnimationFrame(frame);
+  };
+  node.textContent = partWay(final, 0);
+  requestAnimationFrame(frame);
+  setTimeout(finish, ms + 200);
 }
 
 /**

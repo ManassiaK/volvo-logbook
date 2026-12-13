@@ -11,7 +11,7 @@
 // average, and what you last paid. Straight after a save the same card turns
 // into the confirmation for that entry.
 
-import { el, numberInput, field, checkRow, confirmButton, once } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton, once, figure, countUp } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import {
   pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason,
@@ -281,12 +281,16 @@ export async function render(root, ctx) {
 
 // The pieces every version of the card shares: the dial on the left, then a
 // small label, a big figure with its unit, and a line of detail.
-function dialCard({ tag, attrs, position, label, value, unit, detail, extra }) {
+// The figure counts up while the needle swings. app.js starts that when the
+// screen opens; `countNow` is for a card drawn at any other time.
+function dialCard({ tag, attrs, position, label, value, unit, detail, extra, countNow = false }) {
+  const number = figure(value);
+  if (countNow) countUp(number);
   return el(tag, attrs,
     dial(position),
     el('div', { class: 'hero-text' },
       el('div', { class: 'hero-label' }, label),
-      el('div', { class: 'hero-value' }, value, unit && el('span', { class: 'hero-unit' }, unit)),
+      el('div', { class: 'hero-value' }, number, unit && el('span', { class: 'hero-unit' }, unit)),
       detail && el('div', { class: 'hero-detail' }, detail)),
     extra);
 }
@@ -331,6 +335,7 @@ function savedCard(saved, fillups) {
     unit: hasMpg ? 'MPG' : '/gal',
     detail: hasMpg ? `${price} · average ${fmtMpg(average)}` : saved.note,
     extra: el('a', { href: `#fillup/${saved.id}`, class: 'hero-edit' }, 'Edit'),
+    countNow: true, // this card appears after a save, not when the screen opens
   });
 }
 

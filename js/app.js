@@ -15,6 +15,7 @@ import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { startBadges } from './badges.js';
+import { countUp } from './ui.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -149,6 +150,8 @@ async function showScreen({ keepScroll = false } = {}) {
     screenEl.replaceChildren(box);
     scroller.scrollTop = top;
   }
+  // The headline numbers on a screen that has just been opened count up.
+  if (!keepScroll && !failed) box.querySelectorAll('.count-up').forEach((node) => countUp(node));
   // The arrival is over well within a second. Taking the classes off then
   // means anything the screen draws later (the form after a save) just appears.
   setTimeout(() => box.classList.remove('screen-in', 'arriving'), 900);

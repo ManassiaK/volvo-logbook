@@ -4,7 +4,7 @@
 //   3. last MPG
 // Everything else (charts and the full history) sits behind a "More" tap.
 
-import { el } from '../ui.js';
+import { el, figure } from '../ui.js';
 import { getAll, getSetting } from '../db.js';
 import { LAST_BACKUP_KEY } from '../backup.js';
 import { cloudStatus } from '../cloud.js';
@@ -65,6 +65,8 @@ export async function render(root) {
 // One tile: a small label, the big figure, and a line of detail. With an
 // `href` the whole tile is a link. `status` ("overdue", "soon"...) puts a
 // dot in that status's colour in front of the label; styles.css draws it.
+// The two tiles that hold a number wrap it in figure(), so it counts up
+// when the screen opens.
 function headline(label, value, detail, href, status) {
   return el(href ? 'a' : 'div', { class: status ? `headline-row status-${status}` : 'headline-row', href },
     el('div', { class: 'headline-label' }, label),
@@ -95,7 +97,7 @@ function costLine({ fuelOnly, allIn, totalMiles }) {
     detail += `. All-in appears after ${fmtMiles(MIN_MILES_FOR_ALL_IN)} tracked miles ` +
       `(${fmtMiles(totalMiles)} so far).`;
   }
-  return headline('Cost per mile, all-in', perMile(allIn), detail);
+  return headline('Cost per mile, all-in', figure(perMile(allIn)), detail);
 }
 
 function mpgLine(segments) {
@@ -103,7 +105,7 @@ function mpgLine(segments) {
   const detail = valid >= 2
     ? `Average ${fmtMpg(averageMpg(segments))} over ${valid} tanks`
     : valid === 0 ? 'Appears after two full fill-ups in a row.' : null;
-  return headline('Last MPG', fmtMpg(lastMpg(segments)), detail);
+  return headline('Last MPG', figure(fmtMpg(lastMpg(segments))), detail);
 }
 
 // ---------- charts ----------
