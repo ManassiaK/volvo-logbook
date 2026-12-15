@@ -702,9 +702,19 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
-/* ----- coloured squares -----
-   A small rounded square with a white picture on it (tile() in icons.js),
-   in front of a row or a heading. The second "background" lightens the top
+/* ----- pictures and coloured squares -----
+   A picture on its own is line art in the colour of the text around it. */
+.picture {
+  flex: none;
+  width: 22px; height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* A small rounded square with a white picture on it (tile() and jobTile() in
+   icons.js), in front of a row or a heading. The second "background" lightens the top
    of the square a touch; a browser that does not know color-mix keeps the
    plain colour from the first. */
 .tile {
@@ -717,14 +727,7 @@ select {
   background: linear-gradient(color-mix(in srgb, var(--tile) 84%, #fff), var(--tile));
   color: #fff;
 }
-.tile svg {
-  width: 20px; height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
+.tile .picture { width: 20px; height: 20px; stroke-width: 1.9; }
 .tile-blue { --tile: var(--tile-blue); }
 .tile-orange { --tile: var(--tile-orange); }
 .tile-green { --tile: var(--tile-green); }
@@ -739,6 +742,31 @@ select {
 .card h2.titled { margin-bottom: 10px; }
 /* In a list of rows with squares, the hairlines start where the words do. */
 .history.tiled li + li::before { left: 58px; }
+/* A row with a square in front: the words take up all the room that is left. */
+.with-tile, .history a.with-tile { display: flex; align-items: center; gap: 12px; }
+.with-tile > :not(.tile) { flex: 1; min-width: 0; }
+/* An item switched off in the schedule keeps its picture, but loses its colour. */
+.switched-off .tile { filter: grayscale(1); opacity: 0.6; }
+.switched-off .nav-row > div { color: var(--muted); }
+
+/* A round button with only a picture on it. 44 pixels is the smallest size
+   that is comfortable to hit with a thumb. */
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px; min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--link);
+}
+.icon-button:active { background: var(--press); }
+.icon-button.done { color: var(--fine); }
+.icon-button.stale { color: var(--soon); }
+
+/* The small heading over a list ("Fine for now"). */
+.list-title { margin: 18px 4px 8px; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .nav-row::after, a.headline-row::after {
   content: "";
   flex: none;
@@ -815,6 +843,10 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
   min-height: 82px;
   margin-bottom: 12px;
   padding: 8px 16px;
+  transition: transform 0.45s var(--spring), filter 0.3s;
+}
+/* The MPG card on Summary (.panel) wears the same colours. */
+.hero, .panel {
   border-radius: var(--radius-card);
   /* Two layers: a soft glow from the top left corner, over a navy slope. */
   background:
@@ -823,7 +855,6 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
   box-shadow: 0 8px 22px rgb(20 54 92 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08);
   color: #fff;
   font-weight: 400;
-  transition: transform 0.45s var(--spring), filter 0.3s;
 }
 a.hero:active {
   transform: scale(0.97);
@@ -935,11 +966,13 @@ a.hero::after {
 .inbox-link { display: block; text-align: center; padding: 12px 0 0; }
 
 /* ----- Due -----
-   Each item is its own small card with a coloured bar down the left that
-   says how urgent it is. --status is set by the status-... classes below. */
+   An item that is overdue or coming up is a card of its own (.due-row). One
+   that is fine is a slim row in a shared card (.due-slim). Inside, they are
+   the same: the job's square, the words with a progress bar under them, and
+   a calendar button on the right. --status is the colour that says how
+   urgent the item is, set by the status-... classes below. */
 .due-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .due-row {
-  --status: var(--muted);
   position: relative;
   background: var(--surface);
   border: 1px solid var(--card-line);
@@ -948,21 +981,34 @@ a.hero::after {
   margin-bottom: 10px;
   overflow: hidden;
 }
-.due-row::before, .unknown-group > summary::before {
-  content: "";
-  position: absolute;
-  left: 10px; top: 12px; bottom: 12px;
-  width: 4px;
-  border-radius: 2px;
-  background: var(--status);
+/* An overdue card is washed with a little of its own red. */
+.due-row.status-overdue {
+  background: color-mix(in srgb, var(--overdue) 7%, var(--surface));
+  border-color: color-mix(in srgb, var(--overdue) 28%, transparent);
 }
-.due-main {
-  display: block;
-  padding: 13px 16px 13px 26px;
+.due-main, .history .due-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
   color: inherit;
   font-weight: 400;
   transition: background-color 0.15s;
 }
+.due-text { flex: 1; min-width: 0; }
+/* The card's square is larger than the one in a slim row. */
+.due-row .tile, .next-due .tile { width: 42px; height: 42px; border-radius: 11px; }
+.due-row .tile .picture, .next-due .tile .picture { width: 27px; height: 27px; }
+/* The calendar button sits over the right-hand end of the row, under the
+   "Overdue" label on a card. The words and the bar stop short of it. */
+.due-row .icon-button, .due-slim .icon-button { position: absolute; right: 6px; }
+.due-row .icon-button { bottom: 5px; }
+.due-slim .icon-button { top: 50%; margin-top: -22px; }
+.due-row .due-text > :not(.due-top), .due-slim .due-text { margin-right: 38px; }
+.due-slim .due-main { padding-top: 11px; padding-bottom: 11px; }
+.due-slim .due-main strong { font-weight: 400; }
+.due-slim .due-left { color: var(--muted); }
+.due-slim .due-bar { height: 4px; margin-top: 7px; }
 .due-main:active { background: var(--press); }
 .due-main strong { font-weight: 600; }
 .due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -983,17 +1029,6 @@ a.hero::after {
   border-radius: 3px;
   background: var(--status);
 }
-.due-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-left: 26px;
-  border-top: 1px solid var(--line);
-  padding-right: 4px;
-}
-.due-actions button { margin-left: auto; min-height: 40px; }
-
 .pill {
   flex: none;
   font-size: 0.75rem;
@@ -1016,7 +1051,7 @@ a.hero::after {
   border: 1px solid var(--card-line);
   border-radius: 16px;
   box-shadow: var(--shadow);
-  padding: 13px 44px 13px 26px;
+  padding: 13px 44px 13px 16px;
   font-weight: 600;
   color: var(--unknown);
 }
@@ -1031,19 +1066,20 @@ a.hero::after {
 .setup-item .check strong { display: block; font-weight: 600; }
 .setup-details { padding: 2px 0 10px; }
 
-/* ----- Summary: the three figures -----
-   The outer card is turned into an invisible grid, and each figure becomes a
-   tile of its own: "Due next" across the top, the two numbers side by side. */
-.card.headline {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  overflow: visible;
-}
+/* ----- Summary -----
+   One column of cards with even gaps. On a wide screen (section 5) the same
+   cards are laid out two across. */
+.summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.summary > .card { margin-bottom: 0; }
+.summary-notes > p { margin: 0 4px; }
+
+/* The MPG card. Its colours come from .hero, under Fill-up above. */
+.panel { padding: 14px 16px 10px; }
+.panel-value { font-size: 44px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
+.panel .chart { margin-top: 8px; }
+
+/* The two figures side by side. */
+.headline { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .headline-row {
   position: relative;
   display: block;
@@ -1055,7 +1091,6 @@ a.hero::after {
   color: inherit;
   font-weight: 400;
 }
-.headline-row:first-child { grid-column: 1 / -1; }
 a.headline-row { padding-right: 40px; transition: transform 0.45s var(--spring); }
 a.headline-row:active { transform: scale(0.97); transition-duration: 0.08s; transition-timing-function: ease-out; }
 a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -5px; }
@@ -1077,10 +1112,18 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
-/* The first tile holds a name, not a number, so it is set a little smaller. */
-.headline-row:first-child .headline-value { font-size: 1.5rem; letter-spacing: -0.02em; }
+/* "Due next": the job's square, then its name, which being words and not a
+   number is set a good deal smaller. */
+.next-due { display: flex; align-items: center; gap: 14px; }
+.next-due-text { flex: 1; min-width: 0; }
+.next-due .headline-value { margin: 1px 0; font-size: 1.1875rem; font-weight: 650; letter-spacing: -0.015em; }
 
-/* The "More" bar that opens the charts and history. */
+/* The line above a chart: its name, and the latest figure on the right. */
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.chart-head strong { font-size: 1.0625rem; color: var(--text); }
+
+/* The bars that open the price chart and the history. */
+.more { margin-bottom: 12px; }
 .more > summary {
   background: var(--surface);
   border: 1px solid var(--card-line);
@@ -1090,6 +1133,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   font-weight: 600;
   color: var(--link);
 }
+.more > summary .small { font-weight: 400; }
 .more > summary::after { right: 20px; }
 .more[open] > summary { margin-bottom: 12px; }
 
@@ -1101,21 +1145,53 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   :root { --series-1: #338ced; --series-2: #e76624; }
 }
 
-.chart { position: relative; max-width: 440px; }
+/* The colours a line chart is drawn in, named here so that a card with a
+   different background can swap the whole set (as .panel does below). */
+.chart {
+  --chart-line: var(--series-1);   /* the line, and the fade under it */
+  --chart-dot: var(--series-1);    /* the latest point */
+  --chart-ring: var(--surface);    /* the card showing round a dot */
+  --chart-grid: var(--line);
+  --chart-text: var(--muted);
+  --chart-fade: 0.22;              /* how strong the fade is at the top */
+  position: relative;
+  max-width: 560px;
+}
+/* On the navy card: a white line, and an amber dot like the dial's needle. */
+.panel .chart {
+  --chart-line: #fff;
+  --chart-dot: #f6a821;
+  --chart-ring: #14365c;
+  --chart-grid: rgb(255 255 255 / 0.13);
+  --chart-text: rgb(255 255 255 / 0.75);
+  --chart-fade: 0.3;
+}
 .chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; outline-offset: 2px; }
-.chart .grid { stroke: var(--line); stroke-width: 1; }
-.chart .axis { fill: var(--muted); font-size: 10px; }
-.chart .end-label { fill: var(--text); font-size: 11px; font-weight: 600; }
+.chart .grid { stroke: var(--chart-grid); stroke-width: 1; }
+.chart .axis { fill: var(--chart-text); font-size: 10px; font-variant-numeric: tabular-nums; }
+.chart .fade-top { stop-color: var(--chart-line); stop-opacity: var(--chart-fade); }
+.chart .fade-bottom { stop-color: var(--chart-line); stop-opacity: 0; }
+/* The average: a dashed line right across. The words that say what it is
+   (.average-key) start with a short piece of the same dashes. */
+.chart .average { stroke: var(--chart-text); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.average-key::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  margin-right: 6px;
+  border-top: 1.5px dashed currentColor;
+  vertical-align: 0.28em;
+}
 .chart .line {
   fill: none;
-  stroke: var(--series-1);
+  stroke: var(--chart-line);
   stroke-width: 2.25;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-/* Each dot has a ring in the card colour so it stays clear of the line. */
-.chart .dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
-.chart .crosshair { stroke: var(--muted); stroke-width: 1; }
+/* A dot has a ring in the card's colour so it stays clear of the line. */
+.chart .dot { fill: var(--chart-dot); stroke: var(--chart-ring); stroke-width: 2; }
+.chart .crosshair { stroke: var(--chart-text); stroke-width: 1; }
 .chart .bar.fuel, .swatch.fuel, .tip-key.fuel { fill: var(--series-1); background: var(--series-1); }
 .chart .bar.other, .swatch.other, .tip-key.other { fill: var(--series-2); background: var(--series-2); }
 .chart .hit { fill: transparent; }
@@ -1131,6 +1207,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   top: 0;
   transform: translateX(-50%);
   background: var(--surface);
+  color: var(--text);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 6px 10px;
@@ -1139,6 +1216,9 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   pointer-events: none;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
 }
+/* On a line chart it sits just above the drawing, so that it never covers
+   the point it is about. */
+.chart > svg:first-child + .chart-tip { top: auto; bottom: calc(100% - 6px); }
 .tip-key { display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; }
 
 .table-view { margin-top: 8px; }
@@ -1188,7 +1268,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 
 /* ---------- 5. Wide screens (desktop) ----------
    The tabs stop floating and become a column down the left side, and the
-   charts sit side by side. */
+   cards on Summary sit two across. */
 @media (min-width: 800px) {
   body { padding-left: 220px; }
   body::after { display: none; }
@@ -1242,8 +1322,16 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
     transform: translateY(calc(48px * var(--tab, 0)));
   }
 
-  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; margin-bottom: 12px; }
-  .charts .card { margin-bottom: 0; }
+  /* Summary, two across: the two charts side by side, the tiles beneath. */
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "mpg spending" "due cost";
+  }
+  .summary > .panel { grid-area: mpg; }
+  .summary > .spending { grid-area: spending; }
+  .summary > .next-due { grid-area: due; }
+  .summary > .headline { grid-area: cost; }
+  .summary > .summary-notes { grid-column: 1 / -1; }  /* a line of its own below */
 }
 
 
@@ -1262,22 +1350,23 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 .screen-in > *,
 .screen-in > .due-list > li,
-.screen-in > .headline > * {
+.screen-in > .summary > * {
   animation: rise 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-/* The Due list and the Summary tiles arrive row by row, not as one lump. */
-.screen-in > .due-list, .screen-in > .headline { animation: none; }
+/* The Due list and the Summary cards arrive one by one, not as one lump. */
+.screen-in > .due-list, .screen-in > .summary { animation: none; }
 /* Each one down the screen starts 35 thousandths of a second later. */
-.screen-in > :nth-child(2), .screen-in > .due-list > :nth-child(2), .screen-in > .headline > :nth-child(2) { animation-delay: 35ms; }
-.screen-in > :nth-child(3), .screen-in > .due-list > :nth-child(3), .screen-in > .headline > :nth-child(3) { animation-delay: 70ms; }
-.screen-in > :nth-child(4), .screen-in > .due-list > :nth-child(4) { animation-delay: 105ms; }
+.screen-in > :nth-child(2), .screen-in > .due-list > :nth-child(2), .screen-in > .summary > :nth-child(2) { animation-delay: 35ms; }
+.screen-in > :nth-child(3), .screen-in > .due-list > :nth-child(3), .screen-in > .summary > :nth-child(3) { animation-delay: 70ms; }
+.screen-in > :nth-child(4), .screen-in > .due-list > :nth-child(4), .screen-in > .summary > :nth-child(4) { animation-delay: 105ms; }
 .screen-in > :nth-child(5), .screen-in > .due-list > :nth-child(5) { animation-delay: 140ms; }
 .screen-in > :nth-child(n+6), .screen-in > .due-list > :nth-child(n+6) { animation-delay: 175ms; }
 
 /* Things that fill up as a screen arrives. app.js puts "arriving" on every
    screen for its first moment, however it came in. */
 @keyframes fill-up { from { width: 0; min-width: 0; } }
-.arriving .due-bar-fill { animation: fill-up 0.7s var(--glide) 0.2s backwards; }
+.arriving .due-bar-fill { animation: fill-up 0.6s var(--glide) 0.2s backwards; }
+/* (The charts on Summary draw themselves then too: see "charts" below.) */
 
 /* ----- going in and coming back -----
    A screen opened from inside another one slides on from the right while the
@@ -1323,11 +1412,17 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .shake { animation: shake 0.4s ease-in-out; }
 
 /* ----- opening a section -----
-   A folded section that you open with a tap eases down into view, and the
-   charts under "More" draw themselves: lines from left to right, columns up
-   from the floor. app.js adds "opened-by-tap" when a section is tapped, so
-   one that is merely redrawn already open stays still. */
+   A folded section that you open with a tap eases down into view. app.js adds
+   "opened-by-tap" when a section is tapped, so one that is merely redrawn
+   already open stays still. */
 @keyframes fold-in { from { opacity: 0; transform: translateY(-8px); } }
+details.opened-by-tap[open] > :not(summary) { animation: fold-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* ----- charts -----
+   A chart draws itself when its screen opens ("arriving"), or when the fold
+   it is in is tapped open: the line runs from left to right and then its fill
+   and dot fade in, and columns grow up from the floor. All of it has to be
+   over before app.js takes "arriving" off again, 0.9 seconds in. */
 @keyframes fade-in { from { opacity: 0; } }
 /* The line counts as 1 long (pathLength in charts.js). It is drawn as one
    dash that long, slid back out of sight, then slid into place. */
@@ -1336,14 +1431,13 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   to { stroke-dasharray: 1; stroke-dashoffset: 0; }
 }
 @keyframes grow-bar { from { transform: scaleY(0); } }
-details.opened-by-tap[open] > :not(summary) { animation: fold-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-details.opened-by-tap[open] .chart .line { animation: draw-line 0.9s cubic-bezier(0.4, 0, 0.2, 1) 0.15s backwards; }
-details.opened-by-tap[open] .chart .dot,
-details.opened-by-tap[open] .chart .end-label { animation: fade-in 0.3s 0.9s backwards; }
-details.opened-by-tap[open] .chart .bar {
+:is(.arriving, details.opened-by-tap[open]) .chart .line { animation: draw-line 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s backwards; }
+:is(.arriving, details.opened-by-tap[open]) .chart .area { animation: fade-in 0.4s 0.45s backwards; }
+:is(.arriving, details.opened-by-tap[open]) .chart .dot { animation: fade-in 0.2s 0.65s backwards; }
+:is(.arriving, details.opened-by-tap[open]) .chart .bar {
   transform-box: fill-box;        /* measure from the bar's own box... */
   transform-origin: 50% 100%;     /* ...and grow from its bottom edge */
-  animation: grow-bar 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+  animation: grow-bar 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards;
 }
 
 /* ----- the dial -----

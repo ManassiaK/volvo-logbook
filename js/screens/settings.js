@@ -287,7 +287,7 @@ export async function render(root, ctx) {
           'Adds a repeating "Update Volvo odometer" event to your calendar, on the 1st of each month. Only needed once.',
           () => downloadFile('volvo-odometer-nudge.ics', monthlyNudge(new Date()), 'text/calendar'))),
       el('p', { class: 'small muted' },
-        'Reminders for individual items are on the Due screen: "Add to calendar" on each row.')),
+        'Reminders for individual items are on the Due screen: tap the calendar at the end of a row.')),
 
     el('div', { class: 'card' },
       heading('speaker', 'pink', 'Sounds'),

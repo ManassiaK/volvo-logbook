@@ -1,9 +1,11 @@
-// Due screen: every enabled maintenance item, most urgent first. Items with
-// no record are gathered into one group underneath, so they do not bury the
-// ones that have a real date.
+// Due screen: every enabled maintenance item, most urgent first.
+//   Overdue and coming up   a card each, because these are the ones to act on
+//   Fine                    slim rows sharing one card
+//   No record               gathered into one folded group underneath, so they
+//                           do not bury the ones that have a real date
 // Tapping a row opens the "Done today" form for that item. Rows with a due
-// date also have an "Add to calendar" button, and a thin bar showing how far
-// through its interval the item is.
+// date also have a calendar button, and a thin bar showing how far through
+// its interval the item is.
 
 import { el, redraw } from '../ui.js';
 import { save } from '../db.js';
@@ -11,6 +13,7 @@ import { calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
+import { jobTile, picture } from '../icons.js';
 import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL } from '../format.js';
 
 export const title = 'Due';
@@ -36,10 +39,11 @@ export async function render(root) {
   // have no record and should be assumed due, so the row does not repeat it:
   // just the name, and why the item matters (or how often it comes round).
   function unknownRow({ item }) {
-    return el('li', { class: 'due-row status-unknown' },
-      el('a', { href: `#service/done/${item.id}`, class: 'due-main' },
-        el('strong', {}, item.name),
-        el('div', { class: 'small muted' }, item.note || fmtInterval(item))));
+    return el('li', {},
+      el('a', { href: `#service/done/${item.id}`, class: 'with-tile' },
+        jobTile(item.id, item.name),
+        el('div', {}, item.name,
+          el('div', { class: 'small muted' }, item.note || fmtInterval(item)))));
   }
 
   // The bar: an empty track with a filled part as long as the share of the
@@ -53,38 +57,57 @@ export async function render(root) {
       el('div', { class: 'due-bar-fill', style: `--used: ${(used * 100).toFixed(1)}%` }));
   }
 
-  function row({ item, due }) {
+  // The calendar button has no words on it, so its name for a screen reader
+  // says what it will do. Its picture gains a tick once a date has gone out,
+  // and turns amber if the estimate has since moved away from that date.
+  function calendarButton(item, due, stale) {
+    const done = item.calendarDate && !stale;
+    const says = `${item.calendarDate ? 'Export a fresh calendar event for' : 'Add to calendar:'} ${item.name}`;
+    return el('button', {
+      type: 'button', class: `icon-button ${done ? 'done' : stale ? 'stale' : ''}`,
+      'aria-label': says, title: says, onclick: () => addToCalendar(item, due),
+    }, picture(done ? 'calendarDone' : 'calendarAdd'));
+  }
+
+  // One item with a date. The same pieces serve for both sizes: styles.css
+  // makes a card of its own from a "due-row", and a slim row from a "due-slim".
+  function row({ item, due }, slim) {
     const stale = calendarOutOfDate(item.calendarDate, due.dueDate && reminderDate(due.dueDate, new Date()));
-    return el('li', { class: `due-row status-${due.status}` },
+    return el('li', { class: `${slim ? 'due-slim' : 'due-row'} status-${due.status}` },
       el('a', { href: `#service/done/${item.id}`, class: 'due-main' },
-        el('div', { class: 'due-top' },
-          el('strong', {}, item.name),
-          el('span', { class: 'pill' }, STATUS_LABEL[due.status])),
-        el('div', { class: 'small' }, fmtDue(due)),
-        progressBar(item, due)),
-      due.dueDate && el('div', { class: 'due-actions small' },
-        stale
-          ? el('span', { class: 'stale' }, `Calendar date (${fmtDate(item.calendarDate)}) is out of date.`)
-          : item.calendarDate && el('span', { class: 'muted' }, `On calendar for ${fmtDate(item.calendarDate)}`),
-        el('button', { type: 'button', class: 'plain small', onclick: () => addToCalendar(item, due) },
-          stale ? 'Export a fresh event' : item.calendarDate ? 'Export again' : 'Add to calendar')));
+        jobTile(item.id, item.name),
+        el('div', { class: 'due-text' },
+          el('div', { class: 'due-top' },
+            el('strong', {}, item.name),
+            !slim && el('span', { class: 'pill' }, STATUS_LABEL[due.status])),
+          el('div', { class: 'due-left small' }, fmtDue(due)),
+          progressBar(item, due),
+          stale
+            ? el('div', { class: 'small stale' },
+                `Calendar says ${fmtDate(item.calendarDate)}, which is out of date. Tap the calendar for a fresh one.`)
+            : item.calendarDate && el('div', { class: 'small muted' }, `On calendar for ${fmtDate(item.calendarDate)}`))),
+      due.dueDate && calendarButton(item, due, stale));
   }
 
   const known = rows.filter((r) => r.due.status !== 'unknown');
+  const fine = known.filter((r) => r.due.status === 'fine');
+  const pressing = known.filter((r) => r.due.status !== 'fine'); // overdue or coming up
   const unknown = rows.filter((r) => r.due.status === 'unknown');
   // With nothing else to show (a brand new logbook), the group starts open.
   const unknownGroup = el('details', { class: 'unknown-group', open: unknownOpen || known.length === 0 },
     el('summary', {},
       `${unknown.length} with no record`,
-      el('span', { class: 'small muted' }, ' · assume due until you log them')),
-    el('ul', { class: 'due-list' }, unknown.map(unknownRow)));
+      el('div', { class: 'small muted' }, 'Assume due until you log them')),
+    el('div', { class: 'card' }, el('ul', { class: 'history tiled' }, unknown.map(unknownRow))));
   // Only remember taps. When the group starts open by itself, that is not a choice.
   if (known.length > 0) unknownGroup.addEventListener('toggle', () => { unknownOpen = unknownGroup.open; });
 
   // Where the odometer is thought to be, since every mileage figure below depends on it.
   // Straight after a reading the estimate is that reading, so it is only said once.
   const justRead = estimate && fmtMiles(estimate.odometer) === fmtMiles(estimate.last.odometer);
-  root.append(
+  // Some pieces only appear when there is something to put in them. The
+  // filter drops the rest, or the page would print the word "false" for each.
+  root.append(...[
     estimate
       ? el('p', { class: 'small muted lead' },
           justRead
@@ -95,9 +118,13 @@ export async function render(root) {
       : el('div', { class: 'card' },
           el('p', {}, 'No odometer reading yet, so mileage-based items cannot be worked out.'),
           el('a', { href: '#settings' }, 'Enter the odometer')),
-    known.length > 0 && el('ul', { class: 'due-list' }, known.map(row)),
+    pressing.length > 0 && el('ul', { class: 'due-list' }, pressing.map((r) => row(r, false))),
+    fine.length > 0 && el('h2', { class: 'list-title' }, 'Fine for now'),
+    fine.length > 0 && el('div', { class: 'card' },
+      el('ul', { class: 'history tiled' }, fine.map((r) => row(r, true)))),
     unknown.length > 0 && unknownGroup,
-    el('p', { class: 'small muted' }, 'Tap an item when it has been done.'),
-    el('a', { href: '#service/new', class: 'button-link outline wide' }, 'Log a repair or other cost')
-  );
+    el('p', { class: 'small muted lead' },
+      'Tap an item when it has been done. The calendar at the end of a row adds a reminder for it.'),
+    el('a', { href: '#service/new', class: 'button-link outline wide' }, 'Log a repair or other cost'),
+  ].filter(Boolean));
 }

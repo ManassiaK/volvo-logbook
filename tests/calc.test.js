@@ -392,7 +392,7 @@ test('overdueCount counts only what is known to be late', () => {
 // Summary figures
 // =====================================================================
 
-import { lastMpg, dialPosition, costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN } from '../js/calc.js';
+import { averagePrice, lastMpg, dialPosition, costPerMile, monthlySpending, MIN_MILES_FOR_ALL_IN } from '../js/calc.js';
 
 test('lastMpg is the newest valid tank, skipping a blanked one', () => {
   const segs = mpgSegments([
@@ -648,4 +648,18 @@ test('money shows commas, long intervals show years, and nothing reads "0 mi"', 
   assert.equal(fmtDue(due('overdue', -1204)), '1,200 mi over');
   assert.equal(fmtDue(due('soon', 3)), 'due now');
   assert.equal(fmtDue(due('soon', 360)), 'in about 360 mi, around Jun 1, 2026');
+});
+
+// ---------- averagePrice ----------
+
+test('averagePrice is total money over total gallons, not a mean of prices', () => {
+  // $3 a gallon for 10, $5 a gallon for 30: $180 for 40 gallons.
+  const fillups = [{ totalCost: 30, gallons: 10 }, { totalCost: 150, gallons: 30 }];
+  assert.equal(averagePrice(fillups), 4.5);
+});
+
+test('averagePrice leaves out entries with a missing or nonsense figure', () => {
+  const fillups = [{ totalCost: 30, gallons: 10 }, { totalCost: 50, gallons: 0 }, { totalCost: NaN, gallons: 9 }];
+  assert.equal(averagePrice(fillups), 3);
+  assert.equal(averagePrice([]), null);
 });

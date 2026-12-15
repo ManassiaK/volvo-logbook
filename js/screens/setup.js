@@ -10,6 +10,7 @@ import { loadReadings } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
 import { go } from '../nav.js';
+import { jobTile } from '../icons.js';
 
 export const title = 'Setup';
 export const tab = 'settings';
@@ -50,9 +51,11 @@ export async function render(root) {
     return {
       item, known, date, odo, problem: itemProblem,
       node: el('div', { class: 'setup-item' },
-        checkRow(known, el('span', {},
-          el('strong', {}, item.name),
-          el('span', { class: 'small muted' }, ` ${fmtInterval(item)}${item.enabled ? '' : ' (off)'}`))),
+        checkRow(known, el('span', { class: 'with-tile' },
+          jobTile(item.id, item.name),
+          el('span', {},
+            el('strong', {}, item.name),
+            el('span', { class: 'small muted' }, ` ${fmtInterval(item)}${item.enabled ? '' : ' (off)'}`)))),
         details),
     };
   });

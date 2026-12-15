@@ -30,13 +30,15 @@ Four tabs. The Due tab carries a red count of overdue items, and the Settings ta
 - Save returns to an empty form, and the dial card shows that entry's result once ("Saved, 31.2 MPG, $3.19/gal") with an Edit button. If there is no MPG, the card shows the price and says why.
 
 **Due**
-- Maintenance items sorted by urgency: overdue, coming up, fine. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
+- Maintenance items sorted by urgency. Overdue and coming up get a card each; the fine ones are slim rows sharing one card. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
+- Every job has its own picture on a coloured square (an oil drop, a brake disc), here and in the schedule, setup, Summary and the service history. Jobs you add are matched on the words in their name; anything unrecognised gets a spanner.
 - Each row shows what is left in miles and time, and a bar of how much of the interval is used up (whichever of miles and time is further along). Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
-- "Add to calendar" per row, and a button to log a one-off repair or cost.
+- A calendar button per row (a tick once it is on your calendar, amber if that date has gone out of date), and a button to log a one-off repair or cost.
 
 **Summary**
-- Three lines: what is due next, cost per mile (all-in, fuel-only beneath), last MPG. The two numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial.
-- Under "More": MPG over time, price per gallon over time, spending by month, full history with edit and delete.
+- The main card is last MPG, large, over a chart of every tank with a dashed line at your average. Below it: what is due next, cost per mile (all-in, and fuel alone), and spending by month. The big numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial, and the charts draw themselves.
+- Touching a chart shows the exact figure and date at that point.
+- Folded away below: price per gallon over time, and the full history with edit and delete.
 - One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 
 **Settings**

@@ -8,6 +8,7 @@ import { get, getAll, save, remove } from '../db.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
 import { go } from '../nav.js';
+import { jobTile } from '../icons.js';
 
 export const title = 'Maintenance schedule';
 export const tab = 'settings';
@@ -32,13 +33,12 @@ async function renderList(root) {
     el('p', { class: 'small muted lead' },
       'Starting values, not gospel. Check them against the owner\'s manual or a Volvo specialist.'),
     el('div', { class: 'card' },
-      el('ul', { class: 'history' }, items.map((item) =>
-        el('li', {},
-          el('a', { href: `#schedule/${item.id}` },
-            el('div', { class: 'history-top' },
-              el('span', {}, item.name),
-              !item.enabled && el('span', { class: 'tag small' }, 'off')),
-            el('div', { class: 'small muted' }, fmtInterval(item))))))),
+      el('ul', { class: 'history tiled' }, items.map((item) =>
+        el('li', { class: item.enabled ? null : 'switched-off' },
+          el('a', { href: `#schedule/${item.id}`, class: 'nav-row' },
+            jobTile(item.id, item.name),
+            el('div', {}, item.name, el('div', { class: 'small muted' }, fmtInterval(item))),
+            !item.enabled && el('span', { class: 'tag small' }, 'off')))))),
     el('a', { href: '#schedule/new', class: 'button-link outline wide' }, 'Add an item'),
     el('div', { class: 'button-row' }, el('a', { href: '#settings', class: 'button-link' }, 'Back to Settings'))
   );

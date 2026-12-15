@@ -373,6 +373,22 @@ export function overdueCount(rows) {
 // Summary figures
 // =====================================================================
 
+/**
+ * The average price per gallon: all the money ÷ all the gallons, so a big
+ * fill-up counts for more than a splash. Entries with a missing or nonsense
+ * figure are left out. Null if nothing is left.
+ */
+export function averagePrice(fillups) {
+  let cost = 0;
+  let gallons = 0;
+  for (const f of fillups) {
+    if (pricePerGallon(f.totalCost, f.gallons) == null) continue;
+    cost += f.totalCost;
+    gallons += f.gallons;
+  }
+  return gallons > 0 ? cost / gallons : null;
+}
+
 /** MPG of the most recent tank that has an honest figure, or null. */
 export function lastMpg(segments) {
   const valid = segments.filter((s) => s.valid);

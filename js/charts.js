@@ -1,5 +1,5 @@
-// charts.js: the three small charts under "More" on the Summary screen, and
-// the dial at the top of the Fill-up screen.
+// charts.js: the three small charts on the Summary screen, and the dial at
+// the top of the Fill-up screen.
 //
 // They are drawn as SVG (the browser's built-in drawing format) by plain
 // code, so there is no chart library to download or keep up to date.
@@ -16,11 +16,9 @@ import { el, svg } from './ui.js';
 // The drawing is laid out on a fixed 340 x 170 grid and scaled to fit.
 const W = 340;
 const H = 170;
-const LEFT = 38;
-const RIGHT = 46;  // room for the value label at the end of a line
+const RIGHT = 8;   // just enough that the last dot is not cut in half
 const TOP = 12;
 const BOTTOM = 24;
-const PLOT_W = W - LEFT - RIGHT;
 const PLOT_H = H - TOP - BOTTOM;
 
 /** Round axis values that cover min..max, e.g. 24, 26, 28, 30. */
@@ -35,12 +33,45 @@ export function niceTicks(min, max, target = 4) {
   return ticks;
 }
 
-function gridAndAxis(ticks, yOf, formatTick) {
-  return ticks.map((t) => [
-    svg('line', { class: 'grid', x1: LEFT, x2: W - RIGHT, y1: yOf(t), y2: yOf(t) }),
-    svg('text', { class: 'axis', x: LEFT - 6, y: yOf(t) + 3.5, 'text-anchor': 'end' }, formatTick(t)),
+// The numbers up the side, as text. If every one is a whole number, the ".0"
+// or ".00" is left off.
+function axisTexts(ticks, format) {
+  const whole = ticks.every(Number.isInteger);
+  return ticks.map((t) => (whole ? format(t).replace(/\.0+$/, '') : format(t)));
+}
+
+// How much room those numbers need: about 6 for each character of the
+// longest, and a gap. The rest of the width goes to the chart.
+const roomFor = (texts) => 8 + 6 * Math.max(...texts.map((text) => text.length));
+
+function gridAndAxis(ticks, texts, left, yOf) {
+  return ticks.map((t, i) => [
+    svg('line', { class: 'grid', x1: left, x2: W - RIGHT, y1: yOf(t), y2: yOf(t) }),
+    svg('text', { class: 'axis', x: left - 6, y: yOf(t) + 3.5, 'text-anchor': 'end' }, texts[i]),
   ]);
 }
+
+// Takes the exact-value box away again when the pointer leaves. A mouse
+// leaving clears it at once. A finger "leaves" the moment it lifts, so after
+// a tap the box stays for a few seconds, long enough to be read.
+// All the columns of one chart share a box, so they share one timer too:
+// touching a second column must not let the first one's timer clear it.
+function clearWhenDone(nodes, clear) {
+  let timer = 0;
+  const stay = () => clearTimeout(timer);
+  for (const node of nodes) {
+    node.addEventListener('pointerdown', stay);
+    node.addEventListener('pointerenter', stay);
+    node.addEventListener('pointerleave', (event) => {
+      stay();
+      if (event.pointerType === 'mouse') clear();
+      else timer = setTimeout(clear, 2500);
+    });
+    node.addEventListener('blur', () => { stay(); clear(); });
+  }
+}
+
+let fades = 0; // how many lines have been drawn, to give each one's fade its own name
 
 // The little box that shows exact values. Values lead, labels follow.
 function makeTooltip() {
@@ -61,26 +92,37 @@ function makeTooltip() {
 }
 
 /**
- * A single line over time.
- *   points:  [{ t: time in ms, v: value, label: text for the tooltip }]
- *   format:  turns a value into text ("28.4", "$3.20")
- *   name:    what is plotted, for screen readers ("MPG by tank")
+ * A single line over time, with the space under it softly filled in.
+ *   points:   [{ t: time in ms, v: value, label: text for the tooltip }]
+ *   average:  draws a dashed line across at this value (leave out for none).
+ *             averageKey(), below, makes the words that say what it is.
+ *   format:   turns a value into text ("28.4", "$3.20")
+ *   name:     what is plotted, for screen readers ("MPG by tank")
+ *
+ * Only the latest point has a dot. The screen shows its value as a big
+ * figure above the chart, so the chart does not need to repeat it.
  */
-export function lineChart({ points, format, name }) {
+export function lineChart({ points, average = null, format, name }) {
   if (points.length < 2) return el('p', { class: 'muted small' }, 'Not enough data yet.');
 
   const t0 = points[0].t;
   const t1 = points[points.length - 1].t;
   const values = points.map((p) => p.v);
+  if (average != null) values.push(average); // so the dashed line is always in view
   const ticks = niceTicks(Math.min(...values), Math.max(...values));
   const lo = ticks[0];
   const hi = ticks[ticks.length - 1];
-  const xOf = (t) => LEFT + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * PLOT_W;
+  const texts = axisTexts(ticks, format);
+  const left = roomFor(texts);
+  const xOf = (t) => left + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - RIGHT - left);
   const yOf = (v) => TOP + (1 - (v - lo) / (hi - lo)) * PLOT_H;
 
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.t).toFixed(1)},${yOf(p.v).toFixed(1)}`).join('');
   const last = points[points.length - 1];
-  const showDots = points.length <= 24;
+  // The fill is the same outline, closed off along the bottom.
+  const area = `${path}L${xOf(t1).toFixed(1)},${TOP + PLOT_H}L${xOf(t0).toFixed(1)},${TOP + PLOT_H}Z`;
+  fades += 1;
+  const fade = `chart-fade-${fades}`;
 
   const dateLabel = (t) => new Date(t).toLocaleDateString('en-US',
     t1 - t0 > 300 * 86400000 ? { month: 'short', year: '2-digit' } : { month: 'short', day: 'numeric' });
@@ -93,18 +135,24 @@ export function lineChart({ points, format, name }) {
     viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: 0,
     'aria-label': `${name}. Latest ${format(last.v)}. Use the left and right arrow keys to read each value.`,
   },
-    gridAndAxis(ticks, yOf, format),
-    svg('text', { class: 'axis', x: LEFT, y: H - 6 }, dateLabel(t0)),
+    gridAndAxis(ticks, texts, left, yOf),
+    svg('text', { class: 'axis', x: left, y: H - 6 }, dateLabel(t0)),
     svg('text', { class: 'axis', x: W - RIGHT, y: H - 6, 'text-anchor': 'end' }, dateLabel(t1)),
+    // The fill fades from the line's colour at the top to nothing at the
+    // bottom. styles.css gives the two ends ("stops") their colour.
+    svg('defs', {}, svg('linearGradient', { id: fade, x1: 0, y1: 0, x2: 0, y2: 1 },
+      svg('stop', { class: 'fade-top', offset: 0 }),
+      svg('stop', { class: 'fade-bottom', offset: 1 }))),
+    svg('path', { class: 'area', d: area, fill: `url(#${fade})` }),
+    average != null && svg('line', {
+      class: 'average', x1: left, x2: W - RIGHT, y1: yOf(average), y2: yOf(average),
+    }),
     crosshair,
     // pathLength makes the line count as 1 long, whatever its real length,
     // which is what lets styles.css draw it in from left to right.
     svg('path', { class: 'line', d: path, pathLength: 1 }),
-    points.map((p, i) => (showDots || i === points.length - 1) &&
-      svg('circle', { class: 'dot', cx: xOf(p.t), cy: yOf(p.v), r: 4 })),
-    hotDot,
-    // The latest value is labelled directly; the rest are in the tooltip.
-    svg('text', { class: 'end-label', x: xOf(last.t) + 8, y: yOf(last.v) + 4 }, format(last.v))
+    svg('circle', { class: 'dot', cx: xOf(last.t), cy: yOf(last.v), r: 4.5 }),
+    hotDot
   );
 
   let current = -1;
@@ -135,8 +183,7 @@ export function lineChart({ points, format, name }) {
   }
   chart.addEventListener('pointermove', nearest);
   chart.addEventListener('pointerdown', nearest);
-  chart.addEventListener('pointerleave', clear);
-  chart.addEventListener('blur', clear);
+  clearWhenDone([chart], clear);
   chart.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
@@ -145,6 +192,11 @@ export function lineChart({ points, format, name }) {
   });
 
   return el('div', { class: 'chart' }, chart, tip.node);
+}
+
+/** The words that go with a chart's dashed line: a short dash, then "Average 25.6". */
+export function averageKey(text) {
+  return el('span', { class: 'average-key' }, text);
 }
 
 /**
@@ -157,8 +209,10 @@ export function columnChart({ months, format, name }) {
 
   const ticks = niceTicks(0, Math.max(1, ...months.map((m) => m.fuel + m.other)));
   const hi = ticks[ticks.length - 1];
-  const band = PLOT_W / months.length;
-  const barW = Math.min(24, Math.max(4, band - 6));
+  const texts = axisTexts(ticks, format);
+  const left = roomFor(texts);
+  const band = (W - RIGHT - left) / months.length;
+  const barW = Math.min(24, Math.max(4, band * 0.55));
   const yOf = (v) => TOP + (1 - v / hi) * PLOT_H;
   const base = yOf(0);
   const GAP = 2; // a sliver of background between the two parts of a column
@@ -176,7 +230,7 @@ export function columnChart({ months, format, name }) {
   }
 
   const columns = months.map((m, i) => {
-    const x = LEFT + band * i + (band - barW) / 2;
+    const x = left + band * i + (band - barW) / 2;
     const fuelTop = yOf(m.fuel);
     const otherBottom = m.fuel > 0 ? fuelTop - GAP : base;
     const otherTop = otherBottom - (base - yOf(m.other));
@@ -187,7 +241,7 @@ export function columnChart({ months, format, name }) {
       segment('bar fuel', x, fuelTop, base, !(m.other > 0)),
       m.other > 0 && segment('bar other', x, otherTop, otherBottom, true),
       // An invisible full-height strip, so the whole slot responds, not just the ink.
-      svg('rect', { class: 'hit', x: LEFT + band * i, y: TOP, width: band, height: PLOT_H })
+      svg('rect', { class: 'hit', x: left + band * i, y: TOP, width: band, height: PLOT_H })
     );
     const show = () => tip.show((x + barW / 2) / W, [
       { value: format(m.fuel + m.other), label: m.longLabel },
@@ -197,16 +251,15 @@ export function columnChart({ months, format, name }) {
     group.addEventListener('pointerenter', show);
     group.addEventListener('pointerdown', show);
     group.addEventListener('focus', show);
-    group.addEventListener('pointerleave', tip.hide);
-    group.addEventListener('blur', tip.hide);
     return group;
   });
+  clearWhenDone(columns, tip.hide);
 
   const chart = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': name },
-    gridAndAxis(ticks, yOf, format),
+    gridAndAxis(ticks, texts, left, yOf),
     columns,
     months.map((m, i) => (months.length - 1 - i) % labelEvery === 0 &&
-      svg('text', { class: 'axis', x: LEFT + band * (i + 0.5), y: H - 6, 'text-anchor': 'middle' }, m.label))
+      svg('text', { class: 'axis', x: left + band * (i + 0.5), y: H - 6, 'text-anchor': 'middle' }, m.label))
   );
 
   return el('div', { class: 'chart' },

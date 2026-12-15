@@ -13,6 +13,7 @@ import { parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
 import { go } from '../nav.js';
+import { jobTile } from '../icons.js';
 
 export const title = 'Service';
 export const tab = 'due';
@@ -144,7 +145,7 @@ export async function render(root, ctx) {
   root.append(
     el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       item
-        ? el('h2', {}, item.name)
+        ? el('h2', { class: 'titled' }, jobTile(item.id, item.name), item.name)
         : [field('What was done', titleInput), field('Type', kind)],
       field('Date', date),
       field('Odometer', odometer, 'mi'),
