@@ -1,5 +1,5 @@
 // Settings screen: update the odometer without a fill-up ("lazy mode"),
-// links to the schedule editor, setup and the photo inbox, the monthly
+// links to the car details, the schedule editor, setup and the photo inbox, the monthly
 // calendar nudge, sync with the other device, and backup.
 //
 // Each section starts with a small coloured square (tile(), from icons.js),
@@ -178,7 +178,7 @@ export async function render(root, ctx) {
   const cloudCard = cloud.on
     ? el('div', { class: 'card' },
         heading('sync', 'teal', 'Automatic sync'),
-        el('p', { class: 'small muted' }, `On. ${syncedLine} Photos are not included.`),
+        el('p', { class: 'small muted' }, `On. ${syncedLine} Photos and the car's papers are not included.`),
         cloudProblem,
         // A token cannot be swapped while sync is on, so say how to do it.
         cloud.problem && el('p', { class: 'small muted' },
@@ -271,6 +271,8 @@ export async function render(root, ctx) {
     // The other screens that have no tab of their own.
     el('div', { class: 'card' },
       el('ul', { class: 'history tiled' },
+        goTo('#car', tile('paper', 'blue'), 'Car details',
+          'Tyre pressures, oil, VIN, insurance'),
         goTo('#schedule', tile('calendar', 'orange'), 'Maintenance schedule',
           'Intervals, when each was last done, add your own'),
         goTo('#setup', tile('checklist', 'green'), 'Go through setup again',
@@ -311,7 +313,7 @@ export async function render(root, ctx) {
     fold('Backup and export', tile('tray', 'indigo'),
       el('p', { class: 'small muted' },
         cloud.on
-          ? 'Automatic sync keeps a copy in your private GitHub file, without photos. A backup file has everything. '
+          ? 'Automatic sync keeps a copy in your private GitHub file, without photos or the car\'s papers. A backup file has everything. '
           : 'Your data lives only in this browser on this device. ',
         lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
       el('ul', { class: 'history' },

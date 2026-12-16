@@ -46,6 +46,7 @@ Four tabs. The Due tab carries a red count of overdue items plus urgent problems
 **Settings**
 - Each section starts with a small coloured square and picture, so it can be found by colour.
 - Update odometer without a fill-up.
+- Car details: tyre size and pressures, oil, wiper sizes, battery; and the papers (VIN, plate, insurance). Tap a paper to copy it, or the insurance phone to call. Only what has been filled in is shown.
 - Maintenance schedule: intervals, enable or disable, custom items.
 - Setup again, to tick off several items on one screen.
 - Photo inbox.
@@ -68,6 +69,7 @@ Every record has `id` (random UUID), `vehicleId`, `createdAt`, `updatedAt`, `del
 | `scheduleItems` | name, intervalMiles, intervalMonths, enabled, lastDoneDate, lastDoneOdometer, historyUnknown, note |
 | `services` | date, odometer, scheduleItemId (null for one-offs), problemId (only if it fixed a problem), title, kind, cost, doneBy, notes, photoId |
 | `problems` | title, urgency (urgent, soon, later), date (when noticed), notes |
+| `carDetails` | two records with fixed ids: `facts` (tyres, oil, parts) and `papers` (VIN, plate, insurance) |
 | `photos` | blob, takenAt, linkedTo (null while in the inbox) |
 | `settings` | key, value |
 
@@ -122,7 +124,7 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 - A deleted record stays deleted unless the other side edited it later.
 - A merge never removes local data. Syncing either way, or twice, is safe.
 
-**Automatic.** The owner creates a GitHub access token with only the `gist` permission and pastes it into Settings on each device. The app keeps one secret gist up to date and syncs on open, on return, and just after each save. The token stays on the device. Photos are not included. If the token expires, sync stops with a plain message (in Settings, and one line on Summary) until sync is turned off and on again with a new one.
+**Automatic.** The owner creates a GitHub access token with only the `gist` permission and pastes it into Settings on each device. The app keeps one secret gist up to date and syncs on open, on return, and just after each save. The token stays on the device. Photos and the car's papers are not included. If the token expires, sync stops with a plain message (in Settings, and one line on Summary) until sync is turned off and on again with a new one.
 
 "Secret" is GitHub's word for unlisted. Nobody can find or search for the gist, but anyone who had its exact link could read it, so the link (the gist's id) is never shown or logged anywhere.
 
@@ -136,4 +138,4 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 
 ## Not built
 
-Tyre tread tracking, parts and specs sheet, several jobs on one service entry, cost forecast, per-trip cost, fault-code log, service-history PDF, a second vehicle in the interface, receipt text recognition, accounts.
+Tyre tread tracking, several jobs on one service entry, cost forecast, per-trip cost, fault-code log, service-history PDF, a second vehicle in the interface, receipt text recognition, accounts.

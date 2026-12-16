@@ -8,7 +8,7 @@
 // It only ever handles the app's own files. Your logbook data is not stored
 // here; that lives in the database (see js/db.js) and never leaves the device.
 
-const CACHE = 'volvo-logbook-v19';
+const CACHE = 'volvo-logbook-v20';
 
 // Every file the app needs to run. tests/sw.test.js fails if a file is added
 // to the project and forgotten here, because a missing file would mean a
@@ -27,6 +27,7 @@ const FILES = [
   'js/backup.js',
   'js/badges.js',
   'js/calc.js',
+  'js/cardetails.js',
   'js/charts.js',
   'js/cloud.js',
   'js/db.js',
@@ -45,6 +46,7 @@ const FILES = [
   'js/sync.js',
   'js/ui.js',
   'js/version.js',
+  'js/screens/car.js',
   'js/screens/due.js',
   'js/screens/fillup.js',
   'js/screens/inbox.js',

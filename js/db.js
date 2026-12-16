@@ -20,7 +20,8 @@ const DB_NAME = 'volvo-logbook';
 // run "onupgradeneeded" and create it. It must never go back down: a browser
 // refuses to open a database with a lower number than the one it has.
 //   2  added "problems"
-const DB_VERSION = 2;
+//   3  added "carDetails"
+const DB_VERSION = 3;
 
 // One "store" is like one table in a spreadsheet workbook.
 export const STORES = [
@@ -30,6 +31,7 @@ export const STORES = [
   'scheduleItems',
   'services',
   'problems',
+  'carDetails',
   'photos',
   'settings',
 ];

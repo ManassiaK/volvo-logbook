@@ -684,6 +684,13 @@ select {
 .row-button:active { transform: none; filter: none; box-shadow: none; }
 .row-button .small { font-weight: 400; margin-top: 1px; }
 
+/* A row on the Car details page: what it is, with the answer under it. */
+.detail { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+li.detail { padding: 10px 16px; }
+.detail strong { font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.history a.detail { display: flex; color: var(--link); }
+.history + p { margin-top: 14px; }
+
 /* A list row that leads to another screen: the small arrow at the right says so. */
 .history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .nav-row > div { flex: 1; min-width: 0; }

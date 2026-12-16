@@ -55,6 +55,7 @@ js/db.js                   the only file that touches IndexedDB
 js/calc.js                 all maths (pure, tested)
 js/sync.js                 merge rules (pure, tested)
 js/exportformat.js         backup/sync file format and CSV (pure, tested)
+js/cardetails.js           what the Car details page can hold (pure, tested)
 js/ics.js                  calendar files (pure, tested)
 js/charts.js               SVG charts for Summary, and the dial on Fill-up
 js/backup.js               export, import, Send/Receive by hand
@@ -99,7 +100,7 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
 
-**Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Eight stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `problems`, `photos`, `settings`. Adding a store means adding it to `STORES` and raising `DB_VERSION`, which must never go down again, even to undo a release: a browser will not open a database with a lower number than it has. A new store syncs and backs up by itself, because both go by `STORES`; give it a name in `NAMES` in `sync.js`. If an older copy of the app is open in another tab the upgrade has to wait, and `onBlocked` lets app.js say so.
+**Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Nine stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `problems`, `carDetails`, `photos`, `settings`. Adding a store means adding it to `STORES` and raising `DB_VERSION`, which must never go down again, even to undo a release: a browser will not open a database with a lower number than it has. A new store syncs and backs up by itself, because both go by `STORES`; give it a name in `NAMES` in `sync.js`. If an older copy of the app is open in another tab the upgrade has to wait, and `onBlocked` lets app.js say so.
 
 - `save` fills in `id`, `createdAt`, `updatedAt`. `remove` is a soft delete: it sets `deletedAt`, so the deletion can sync. `getAll` hides deleted records unless asked.
 - Fixed ids where two devices must agree: the car is `vehicle-1`, starter schedule items are `sched-*`. Starter items are stamped `2000-01-01` so any real edit beats them in a merge.
@@ -108,9 +109,11 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Problems** (the to-fix list on Due; `js/screens/problem.js`) have no "fixed" field. A problem is fixed when a live service has its id in `problemId` (`repairFor` and `openProblems` in `calc.js`), so the two records cannot disagree after a merge. `#service/fix/<problemId>` is the repair form opened from "Fixed".
 
+**Car details** (`js/screens/car.js`) are two records, `facts` and `papers`. The papers (VIN, plate, insurance) must never reach the gist: `syncStores` drops them unless `includePrivate` is passed, which only Send does. A record is saved only if its answers changed, so a blank one cannot beat the real one in a merge.
+
 **Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings a schedule item up to its newest service, but only if one side had not seen that item's services, so a deliberate "unknown" survives. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
 
-**Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
+**Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos and the car's papers never go to the gist.
 
 **Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public: the to-fix list is left out of them (a test checks), and the job must never print logbook data, or the gist's id, to its log (`pathForLog` strips it from error messages).
 

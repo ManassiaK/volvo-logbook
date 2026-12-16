@@ -26,12 +26,13 @@ import * as setup from './screens/setup.js';
 import * as schedule from './screens/schedule.js';
 import * as service from './screens/service.js';
 import * as problem from './screens/problem.js';
+import * as car from './screens/car.js';
 import * as inbox from './screens/inbox.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
 // and export `tab` to say which tab should stay highlighted.
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, inbox };
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
@@ -330,7 +331,8 @@ function startCloudSync() {
     const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
       input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
     const blankFillup = name === 'fillup' && !param && untouched && !screenEl.querySelector('.hero.saved');
-    if (['due', 'summary', 'inbox'].includes(name) || blankFillup) showScreen({ keepScroll: true });
+    const readingCar = name === 'car' && !param;
+    if (['due', 'summary', 'inbox'].includes(name) || readingCar || blankFillup) showScreen({ keepScroll: true });
   }
   let timer = null;
   onChange(() => {

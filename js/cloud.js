@@ -9,8 +9,9 @@
 //   2. merge it into this device (the same tested rules as Send/Receive)
 //   3. if this device knows anything the file does not, write the file back
 //
-// Only logbook data goes into the file. Photos and device-only settings
-// (including the access token itself) never do. If there is no signal the
+// Only logbook data goes into the file. Photos, the car's papers (VIN, plate,
+// insurance) and device-only settings (including the access token itself)
+// never do. If there is no signal the
 // sync quietly does nothing and catches up next time.
 
 import { STORES, getAll, getSetting, setSetting, putMany } from './db.js';
@@ -105,7 +106,7 @@ async function readGist(token, id) {
 async function localStores() {
   const stores = {};
   for (const name of STORES) stores[name] = await getAll(name, { includeDeleted: true });
-  return syncStores(stores); // no photos, no device-only settings
+  return syncStores(stores); // no photos, no car papers, no device-only settings
 }
 
 let running = null;

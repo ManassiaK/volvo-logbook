@@ -115,7 +115,7 @@ export async function restoreBackup(backup) {
  * Returns 'shared', 'downloaded' or 'cancelled'.
  */
 export async function sendSync({ includePhotos = false } = {}) {
-  const stores = syncStores(await readEverything(), { includePhotos });
+  const stores = syncStores(await readEverything(), { includePhotos, includePrivate: true });
   stores.photos = await photosToText(stores.photos);
   const text = JSON.stringify(buildBackup(stores, new Date(), 'sync'));
   const name = `volvo-logbook-sync-${today()}`;

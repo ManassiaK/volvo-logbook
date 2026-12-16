@@ -13,6 +13,8 @@
 //     the other device edited it after the deletion.
 //   - Nothing on this device is ever removed by a merge.
 
+import { PAPERS_ID } from './cardetails.js';
+
 // Settings whose key starts with this describe one device only (such as when
 // it was last backed up) and never travel.
 export const LOCAL_PREFIX = 'local:';
@@ -133,11 +135,16 @@ export function mergeAll(local, incoming, storeNames) {
   return { writes, tallies };
 }
 
-/** What goes into a sync file: everything except device-only settings. */
-export function syncStores(stores, { includePhotos = false } = {}) {
+/**
+ * What goes into a sync file: everything except device-only settings. Photos
+ * and the car's papers (VIN, plate, insurance) are left out unless asked for.
+ * Automatic sync never asks, because its file is only unlisted, not locked.
+ */
+export function syncStores(stores, { includePhotos = false, includePrivate = false } = {}) {
   const out = {};
   for (const [name, rows] of Object.entries(stores)) {
     if (name === 'photos' && !includePhotos) out[name] = [];
+    else if (name === 'carDetails' && !includePrivate) out[name] = rows.filter((row) => row.id !== PAPERS_ID);
     else if (name === 'settings') out[name] = rows.filter((row) => !String(row.key).startsWith(LOCAL_PREFIX));
     else out[name] = rows;
   }
@@ -151,6 +158,7 @@ const NAMES = [
   ['problems', 'problem', 'problems'],
   ['odometerReadings', 'odometer update', 'odometer updates'],
   ['scheduleItems', 'schedule item', 'schedule items'],
+  ['carDetails', 'car details section', 'car details sections'],
   ['photos', 'photo', 'photos'],
 ];
 
