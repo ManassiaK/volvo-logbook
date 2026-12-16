@@ -1,14 +1,14 @@
 // badges.js: the small counts on the tab bar.
 //
-//   Due        how many items are overdue (red)
+//   Due        how many items are overdue, plus any urgent problems (red)
 //   Settings   how many photos are waiting in the inbox (blue)
 //
 // They are there so that something wanting attention can be seen without
 // opening the tab. A count of nothing shows no badge at all.
 
 import { onWrite } from './db.js';
-import { overdueCount } from './calc.js';
-import { loadDueList } from './maintenance.js';
+import { overdueCount, urgentCount } from './calc.js';
+import { loadDueList, loadProblems } from './maintenance.js';
 import { inboxPhotos } from './photos.js';
 
 // Puts a count on one tab, or takes its badge off when the count is 0.
@@ -40,8 +40,9 @@ function setBadge(tab, count, what) {
 /** Counts again and updates both badges. */
 export async function refreshBadges() {
   try {
-    const [{ rows }, photos] = await Promise.all([loadDueList(), inboxPhotos()]);
-    setBadge('due', overdueCount(rows), 'overdue');
+    const [{ rows }, problems, photos] = await Promise.all([loadDueList(), loadProblems(), inboxPhotos()]);
+    const urgent = urgentCount(problems);
+    setBadge('due', overdueCount(rows) + urgent, urgent > 0 ? 'overdue or urgent' : 'overdue');
     setBadge('settings', photos.length, photos.length === 1 ? 'photo waiting' : 'photos waiting');
   } catch (err) {
     console.warn('Badges unavailable:', err); // a badge must never get in the way of the app

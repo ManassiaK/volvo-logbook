@@ -19,7 +19,7 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 
 ## Screens
 
-Four tabs. The Due tab carries a red count of overdue items, and the Settings tab a blue count of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
+Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a blue count of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
 
 **Fill-up** (the app opens here)
 - A card with a dial sits above the blank form: the last tank's MPG, the average, and the price last paid. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
@@ -30,6 +30,8 @@ Four tabs. The Due tab carries a red count of overdue items, and the Settings ta
 - Save returns to an empty form, and the dial card shows that entry's result once ("Saved, 31.2 MPG, $3.19/gal") with an Edit button. If there is no MPG, the card shows the price and says why.
 
 **Due**
+- "To fix" at the top: problems noticed and not fixed yet. Adding one asks what is wrong, how urgent it is (urgent, soon, can wait), when it was noticed, and optional notes. Most urgent first, then the oldest. Tap one to edit or delete it. With none, the list is a single line.
+- "Fixed" on a problem opens the repair form with its name and notes filled in. Saving that puts the repair in the history and takes the problem off the list. Deleting the repair later puts the problem back.
 - Maintenance items sorted by urgency. Overdue and coming up get a card each; the fine ones are slim rows sharing one card. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
 - Every job has its own picture on a coloured square (an oil drop, a brake disc), here and in the schedule, setup, Summary and the service history. Jobs you add are matched on the words in their name; anything unrecognised gets a spanner.
 - Each row shows what is left in miles and time, and a bar of how much of the interval is used up (whichever of miles and time is further along). Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
@@ -64,7 +66,8 @@ Every record has `id` (random UUID), `vehicleId`, `createdAt`, `updatedAt`, `del
 | `fillups` | date, odometer, gallons, totalCost, isPartial, missedPrevious, photoId |
 | `odometerReadings` | date, odometer |
 | `scheduleItems` | name, intervalMiles, intervalMonths, enabled, lastDoneDate, lastDoneOdometer, historyUnknown, note |
-| `services` | date, odometer, scheduleItemId (null for one-offs), title, kind, cost, doneBy, notes, photoId |
+| `services` | date, odometer, scheduleItemId (null for one-offs), problemId (only if it fixed a problem), title, kind, cost, doneBy, notes, photoId |
+| `problems` | title, urgency (urgent, soon, later), date (when noticed), notes |
 | `photos` | blob, takenAt, linkedTo (null while in the inbox) |
 | `settings` | key, value |
 
@@ -102,7 +105,7 @@ The starter list is in `js/schedule.js`. The values are starting points, not gos
 
 A web app cannot send its own notifications without a server. There are two kinds of reminder.
 
-**Email (optional).** With automatic sync on and a token added to the repo as the `GIST_TOKEN` secret, GitHub checks the logbook once a day and opens an issue for each item that is overdue or coming up. GitHub emails the owner about it, and the issue closes itself once the item is logged as done.
+**Email (optional).** With automatic sync on and a token added to the repo as the `GIST_TOKEN` secret, GitHub checks the logbook once a day and opens an issue for each item that is overdue or coming up. GitHub emails the owner about it, and the issue closes itself once the item is logged as done. Problems on the to-fix list are never sent this way, because the repo's issues are public.
 
 **Calendar files (`.ics`).**
 
@@ -133,4 +136,4 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 
 ## Not built
 
-Tyre tread tracking, symptom journal, parts and specs sheet, per-trip cost, fault-code log, service-history PDF, a second vehicle in the interface, receipt text recognition, accounts.
+Tyre tread tracking, parts and specs sheet, several jobs on one service entry, cost forecast, per-trip cost, fault-code log, service-history PDF, a second vehicle in the interface, receipt text recognition, accounts.

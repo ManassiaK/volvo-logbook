@@ -5,7 +5,7 @@
 import { DEFAULT_VEHICLE_ID, get, getAll, save, putRaw, remove, getSetting, setSetting } from './db.js';
 import { DEFAULT_SCHEDULE, scheduleCorrections } from './schedule.js';
 import {
-  DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, sortByDate,
+  DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, sortByDate, openProblems,
 } from './calc.js';
 
 /**
@@ -72,6 +72,12 @@ export async function loadDueList(now = new Date()) {
     .filter((item) => item.enabled)
     .map((item) => ({ item, due: dueStatus(item, car) }));
   return { estimate, rows: sortDue(rows) };
+}
+
+/** The problems that have been noted and not fixed yet, most urgent first. */
+export async function loadProblems() {
+  const [problems, services] = await Promise.all([getAll('problems'), getAll('services')]);
+  return openProblems(problems, services);
 }
 
 /**

@@ -148,6 +148,7 @@ export function syncStores(stores, { includePhotos = false } = {}) {
 const NAMES = [
   ['fillups', 'fill-up', 'fill-ups'],
   ['services', 'service', 'services'],
+  ['problems', 'problem', 'problems'],
   ['odometerReadings', 'odometer update', 'odometer updates'],
   ['scheduleItems', 'schedule item', 'schedule items'],
   ['photos', 'photo', 'photos'],

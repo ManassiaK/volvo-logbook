@@ -1,15 +1,18 @@
-// Service form. One form, three uses:
-//   #service/done/<itemId>   "Done today" for a schedule item
-//   #service/new             a one-off repair or other cost
-//   #service/<serviceId>     edit or delete an existing record
+// Service form. One form, four uses:
+//   #service/done/<itemId>      "Done today" for a schedule item
+//   #service/fix/<problemId>    "Fixed" for a problem on the to-fix list
+//   #service/new                a one-off repair or other cost
+//   #service/<serviceId>        edit or delete an existing record
 //
-// For "Done today" everything is prefilled, so it is normally one tap on Save.
+// For "Done today" and "Fixed" everything is prefilled, so it is normally one
+// tap on Save. A repair saved from "Fixed" keeps the problem's id (problemId),
+// and that is what takes the problem off the list (see repairFor in calc.js).
 
 import { el, numberInput, textInput, dateInput, selectInput, field, confirmButton, once } from '../ui.js';
-import { get } from '../db.js';
-import { estimateOdometer } from '../calc.js';
+import { get, getAll } from '../db.js';
+import { estimateOdometer, repairFor } from '../calc.js';
 import { loadReadings, saveService, deleteService } from '../maintenance.js';
-import { parseNumber, toDateField, fromDateField } from '../format.js';
+import { fmtDate, parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
 import { go } from '../nav.js';
@@ -24,18 +27,25 @@ const DONE_BY = [['', 'Not recorded'], ['diy', 'DIY'], ['shop', 'Shop']];
 export async function render(root, ctx) {
   const [first, second] = ctx.param.split('/');
   let item = null;     // the schedule item this record belongs to, if any
+  let fixing = null;   // the problem this repair puts right, if it came from "Fixed"
   let editing = null;  // the existing record, when editing
 
   if (first === 'done') {
     item = await get('scheduleItems', second);
     if (!item || item.deletedAt) return notFound(root, '#due');
+  } else if (first === 'fix') {
+    fixing = await get('problems', second);
+    if (!fixing || fixing.deletedAt) return notFound(root, '#due');
+    // Without this, going back to the form and saving again would log the
+    // same repair twice.
+    if (repairFor(fixing, await getAll('services'))) return notFound(root, '#due', 'That problem has already been fixed.');
   } else if (first !== 'new') {
     editing = await get('services', first);
     if (!editing || editing.deletedAt) return notFound(root, '#summary');
     if (editing.scheduleItemId) item = await get('scheduleItems', editing.scheduleItemId);
   }
   const backTo = editing ? '#summary' : '#due';
-  ctx.setTitle(editing ? 'Edit service' : item ? 'Done today' : 'Log a cost');
+  ctx.setTitle(editing ? 'Edit service' : item ? 'Done today' : fixing ? 'Fixed' : 'Log a cost');
   ctx.setBack(backTo);
 
   // An item with a mileage interval and no time interval can only be worked
@@ -46,14 +56,14 @@ export async function render(root, ctx) {
   // New records start with today's date and the current odometer estimate.
   const estimate = editing ? null : estimateOdometer(await loadReadings(), new Date());
 
-  const titleInput = textInput('title', editing?.title ?? '');
+  const titleInput = textInput('title', (editing ?? fixing)?.title ?? '');
   const kind = selectInput('kind', KINDS, editing?.kind ?? 'repair');
   const date = dateInput('date', toDateField(editing ? editing.date : new Date()));
   const odometer = numberInput('odometer', 'numeric',
     editing ? editing.odometer ?? '' : estimate ? Math.round(estimate.odometer) : '');
   const cost = numberInput('cost', 'decimal', editing?.cost != null ? editing.cost.toFixed(2) : '');
   const doneBy = selectInput('doneBy', DONE_BY, editing?.doneBy ?? '');
-  const notes = el('textarea', { id: 'notes', rows: '3' }, editing?.notes ?? '');
+  const notes = el('textarea', { id: 'notes', rows: '3' }, (editing ?? fixing)?.notes ?? '');
   const problem = el('div', { class: 'problem small', role: 'alert' });
 
   // The prefilled odometer is today's estimate. If the date is moved to an
@@ -126,6 +136,7 @@ export async function render(root, ctx) {
 
     const saved = await saveService({
       ...editing,
+      ...(fixing && { problemId: fixing.id }),
       photoId,
       date: when,
       odometer: Number.isFinite(odo) ? odo : null,
@@ -138,15 +149,17 @@ export async function render(root, ctx) {
     }, editing);
     if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
     if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
-    play(item && !editing ? 'done' : 'save'); // ticking off maintenance gets the fuller sound
+    play((item || fixing) && !editing ? 'done' : 'save'); // ticking something off gets the fuller sound
     go(backTo);
   }
 
   root.append(
     el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
+      fixing && el('p', { class: 'small muted' },
+        `Noticed ${fmtDate(fixing.date)}. Saving this takes it off your to-fix list.`),
       item
         ? el('h2', { class: 'titled' }, jobTile(item.id, item.name), item.name)
-        : [field('What was done', titleInput), field('Type', kind)],
+        : [field(fixing ? 'What was fixed' : 'What was done', titleInput), field('Type', kind)],
       field('Date', date),
       field('Odometer', odometer, 'mi'),
       estimateNote,
@@ -168,10 +181,10 @@ export async function render(root, ctx) {
   );
 }
 
-function notFound(root, backTo) {
+function notFound(root, backTo, message = 'That record is no longer here.') {
   root.append(
     el('div', { class: 'card' },
-      el('p', {}, 'That record is no longer here.'),
+      el('p', {}, message),
       el('a', { href: backTo }, 'Back'))
   );
 }

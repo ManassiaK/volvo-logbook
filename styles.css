@@ -767,6 +767,10 @@ select {
 
 /* The small heading over a list ("Fine for now"). */
 .list-title { margin: 18px 4px 8px; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+/* The same with a link at the other end of the line ("To fix ... Add a problem"). */
+.list-head { display: flex; justify-content: space-between; align-items: baseline; }
+.list-head a { padding: 10px 6px; margin: -10px -2px; }
+.list-head:first-child .list-title { margin-top: 4px; }
 .nav-row::after, a.headline-row::after {
   content: "";
   flex: none;
@@ -1012,6 +1016,25 @@ a.hero::after {
 .due-main:active { background: var(--press); }
 .due-main strong { font-weight: 600; }
 .due-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+/* The to-fix list: rows in one card, each with its "Fixed" button beside the
+   part that opens the problem. */
+.fix-row { display: flex; align-items: center; }
+.fix-row .due-main { flex: 1; min-width: 0; padding-right: 10px; }
+.fix-row > button { flex: none; min-height: 44px; margin-right: 14px; padding: 0 15px; font-size: 0.9375rem; }
+.fix-row strong { overflow-wrap: anywhere; }
+.fix-urgency { font-weight: 650; color: var(--urgency, var(--muted)); }
+.urgency-urgent { --urgency: var(--overdue); }
+.urgency-soon { --urgency: var(--soon); }
+/* Long notes are cut off after two lines here. The form shows them in full. */
+.fix-notes {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* How far through its interval an item is: an empty track, filled from the
    left in the item's status colour. due.js sets --used, as a percentage.
    Even a brand new interval shows a dot, so the track never looks broken. */

@@ -663,3 +663,42 @@ test('averagePrice leaves out entries with a missing or nonsense figure', () => 
   assert.equal(averagePrice(fillups), 3);
   assert.equal(averagePrice([]), null);
 });
+
+// ---------- problems waiting to be fixed ----------
+
+import { URGENCIES, openProblems, repairFor, urgentCount } from '../js/calc.js';
+import { URGENCY_LABEL } from '../js/format.js';
+
+const problem = (id, urgency, day, extra = {}) =>
+  ({ id, title: id, urgency, date: new Date(Date.UTC(2026, 0, day)).toISOString(), deletedAt: null, ...extra });
+const ids = (list) => list.map((p) => p.id);
+
+test('problems come most urgent first, then the one noticed longest ago', () => {
+  const list = [problem('d', 'later', 1), problem('c', 'soon', 9), problem('b', 'soon', 2), problem('a', 'urgent', 20)];
+  assert.deepEqual(ids(openProblems(list, [])), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(ids(list), ['d', 'c', 'b', 'a']); // the list handed in is left alone
+});
+
+test('a problem leaves the list when a repair points at it, and comes back if that repair is deleted', () => {
+  const list = [problem('leak', 'urgent', 1), problem('squeak', 'later', 1)];
+  const repair = { id: 's1', problemId: 'leak', deletedAt: null };
+  assert.deepEqual(ids(openProblems(list, [repair])), ['squeak']);
+  assert.equal(repairFor(list[0], [repair]), repair);
+  assert.equal(repairFor(list[1], [repair]), null);
+  assert.deepEqual(ids(openProblems(list, [{ ...repair, deletedAt: '2026-02-01' }])), ['leak', 'squeak']);
+});
+
+test('ordinary services and deleted problems do not confuse the list', () => {
+  const list = [problem('leak', 'soon', 1), problem('gone', 'urgent', 1, { deletedAt: '2026-01-05' })];
+  const services = [{ id: 's1', deletedAt: null }, { id: 's2', problemId: null, deletedAt: null }];
+  assert.deepEqual(ids(openProblems(list, services)), ['leak']);
+});
+
+test('only urgent problems are counted for the badge', () => {
+  assert.equal(urgentCount([problem('a', 'urgent', 1), problem('b', 'soon', 1), problem('c', 'later', 1)]), 1);
+  assert.equal(urgentCount([]), 0);
+});
+
+test('every urgency has a name to show', () => {
+  assert.deepEqual(Object.keys(URGENCY_LABEL), URGENCIES);
+});

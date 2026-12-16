@@ -370,6 +370,39 @@ export function overdueCount(rows) {
 }
 
 // =====================================================================
+// Problems: things noticed on the car that are not fixed yet
+// =====================================================================
+
+/** How urgent a problem can be, most urgent first. */
+export const URGENCIES = ['urgent', 'soon', 'later'];
+
+/**
+ * The repair that fixed a problem, or null if it is still waiting.
+ *
+ * A problem has no "fixed" switch of its own. It is fixed when there is a
+ * service record that points at it (problemId). Keeping the answer in one
+ * place means the two can never disagree: delete the repair, and the problem
+ * is back on the list.
+ */
+export function repairFor(problem, services) {
+  return services.find((s) => !s.deletedAt && s.problemId === problem.id) ?? null;
+}
+
+/** The problems still waiting, most urgent first, and the oldest first within each. */
+export function openProblems(problems, services) {
+  return problems
+    .filter((p) => !p.deletedAt && !repairFor(p, services))
+    .sort((a, b) =>
+      URGENCIES.indexOf(a.urgency) - URGENCIES.indexOf(b.urgency) ||
+      Date.parse(a.date) - Date.parse(b.date));
+}
+
+/** How many of these problems are urgent, for the count on the Due tab. */
+export function urgentCount(problems) {
+  return problems.filter((p) => p.urgency === 'urgent').length;
+}
+
+// =====================================================================
 // Summary figures
 // =====================================================================
 

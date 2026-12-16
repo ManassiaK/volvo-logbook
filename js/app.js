@@ -9,7 +9,7 @@
 // from below, a screen opened from inside another slides on from the right,
 // and going back slides it away again.
 
-import { ensureVehicle, getSetting, onChange } from './db.js';
+import { ensureVehicle, getSetting, onBlocked, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
@@ -25,12 +25,13 @@ import * as settings from './screens/settings.js';
 import * as setup from './screens/setup.js';
 import * as schedule from './screens/schedule.js';
 import * as service from './screens/service.js';
+import * as problem from './screens/problem.js';
 import * as inbox from './screens/inbox.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
 // and export `tab` to say which tab should stay highlighted.
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service, inbox };
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, inbox };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
@@ -221,6 +222,11 @@ function showError(message) {
 }
 
 async function start() {
+  // This message goes away by itself: once the other tab is closed, the app
+  // carries on below and draws its first screen over it.
+  onBlocked(() => showError(
+    'The app has been updated, but an older copy of it is still open in another tab or window. ' +
+    'Close that one and this one will carry on.'));
   try {
     await ensureVehicle();
     await seedSchedule();

@@ -54,3 +54,8 @@ test('an error message never shows the id of the secret sync file', async () => 
   assert.equal(pathForLog('/gists?per_page=100'), '/gists');
   assert.equal(pathForLog('/repos/someone/volvo-logbook/issues?state=open'), '/repos/someone/volvo-logbook/issues');
 });
+
+test('problems on the to-fix list never become issues, which anyone could read', () => {
+  const stores = { problems: [{ id: 'p', title: 'Coolant leak', urgency: 'urgent', date: ago(3), deletedAt: null }] };
+  assert.deepEqual(reminderPlan(stores, [], NOW), { open: [], close: [] });
+});

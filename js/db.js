@@ -16,7 +16,11 @@
 // simply vanished, the other device would just add it back.
 
 const DB_NAME = 'volvo-logbook';
-const DB_VERSION = 1;
+// Goes up by one when a store is added below, which is what makes the browser
+// run "onupgradeneeded" and create it. It must never go back down: a browser
+// refuses to open a database with a lower number than the one it has.
+//   2  added "problems"
+const DB_VERSION = 2;
 
 // One "store" is like one table in a spreadsheet workbook.
 export const STORES = [
@@ -25,6 +29,7 @@ export const STORES = [
   'odometerReadings',
   'scheduleItems',
   'services',
+  'problems',
   'photos',
   'settings',
 ];
@@ -53,7 +58,15 @@ function wrote() {
   if (writeListener) writeListener();
 }
 
-/** Opens the database, creating the stores the first time the app runs. */
+// The database cannot gain a store while another tab still has it open. The
+// browser waits for that tab to close, and app.js registers a function here
+// to say so, or the app would just look stuck.
+let blockedListener = null;
+export function onBlocked(listener) {
+  blockedListener = listener;
+}
+
+/** Opens the database, creating any stores it does not have yet. */
 export function openDb() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
@@ -69,6 +82,7 @@ export function openDb() {
           }
         }
       };
+      request.onblocked = () => { if (blockedListener) blockedListener(); };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });

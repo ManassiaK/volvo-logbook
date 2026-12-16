@@ -102,6 +102,13 @@ export const STATUS_LABEL = {
   fine: 'Fine',
 };
 
+/** How urgent a problem is, in words. The keys are URGENCIES in calc.js. */
+export const URGENCY_LABEL = {
+  urgent: 'Urgent',
+  soon: 'Soon',
+  later: 'Can wait',
+};
+
 /**
  * One line saying what is left on a maintenance item, from the result of
  * calc.js dueStatus(): "in about 1,200 mi, around Mar 14, 2027".

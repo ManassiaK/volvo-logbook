@@ -209,3 +209,17 @@ test('either device syncing first ends with the same schedule item', () => {
   assert.deepEqual(desktopAfter, phoneFirst);
   assert.equal(desktopAfter.scheduleItems[0].lastDoneOdometer, 98000);
 });
+
+// ---------- a device still on the version before the to-fix list ----------
+
+test('a sync file from before problems existed takes none away, and they are sent again', () => {
+  const stores = [...STORES, 'problems'];
+  const mine = { services: [rec('s1', 1)], problems: [rec('leak', 2)] };
+  const older = { services: [rec('s1', 1)] }; // that version left "problems" out
+  assert.deepEqual(mergeAll(mine, older, stores).writes.problems, []);
+  assert.deepEqual(mergeAll(older, mine, stores).writes.problems, [rec('leak', 2)]);
+});
+
+test('problems are named in the report after Receive', () => {
+  assert.equal(syncSummary({ problems: { added: 1, updated: 0, deleted: 2 } }), '1 problem added, 2 problems deleted.');
+});

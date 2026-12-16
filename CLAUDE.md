@@ -85,7 +85,7 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Moving between screens.** A screen with no tab of its own, or with a `param`, is "deep": it slides in from the right and gets a back arrow, and going back slides the other way and restores the scroll position. `nav.js` keeps the trail of screens visited and decides which it is (`arrivalStyle`, tested). Two rules keep that trail and the browser's own history in step: a screen sends the owner somewhere with `go('#...')` from `nav.js`, never by setting `location.hash`, and a deep screen calls `ctx.setBack('#...')` to say where its arrow leads when there is nothing to go back to (the page was opened or reloaded there). `go` steps back in history when the target is the screen just left; app.js does the same for any tapped link. During a slide the old screen stays in `#screen` for under half a second as a second child, pinned in place (`.leaving`), so do not assume `#screen` has one child.
 
-**Counts on the tabs** (`badges.js`) are recounted after any write to the database (`onWrite` in `db.js`, which unlike `onChange` also fires for photos and `local:` settings) and on returning to the app. What counts as overdue is `overdueCount` in `calc.js`.
+**Counts on the tabs** (`badges.js`) are recounted after any write to the database (`onWrite` in `db.js`, which unlike `onChange` also fires for photos and `local:` settings) and on returning to the app. What counts is `overdueCount` plus `urgentCount` in `calc.js`.
 
 **Numbers that count up.** Wrap the text in `figure(text)` from `ui.js`; app.js runs `countUp` on every `.count-up` when a screen arrives, never on a redraw. A screen that wants one to count after a redraw (the saved card on Fill-up) calls `countUp` itself. The in-between text comes from `partWay` in `format.js` (tested); the final text is always exactly what was passed in.
 
@@ -99,18 +99,20 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
 
-**Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Seven stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `photos`, `settings`. Adding a store means raising `DB_VERSION`.
+**Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Eight stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `problems`, `photos`, `settings`. Adding a store means adding it to `STORES` and raising `DB_VERSION`, which must never go down again, even to undo a release: a browser will not open a database with a lower number than it has. A new store syncs and backs up by itself, because both go by `STORES`; give it a name in `NAMES` in `sync.js`. If an older copy of the app is open in another tab the upgrade has to wait, and `onBlocked` lets app.js say so.
 
 - `save` fills in `id`, `createdAt`, `updatedAt`. `remove` is a soft delete: it sets `deletedAt`, so the deletion can sync. `getAll` hides deleted records unless asked.
 - Fixed ids where two devices must agree: the car is `vehicle-1`, starter schedule items are `sched-*`. Starter items are stamped `2000-01-01` so any real edit beats them in a merge.
 - Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`, `local:sounds`. To erase one, set it to `null` (a soft delete would keep the value).
 - `putMany` writes merge results in one transaction. `replaceEverything` is only for Import.
 
+**Problems** (the to-fix list on Due; `js/screens/problem.js`) have no "fixed" field. A problem is fixed when a live service has its id in `problemId` (`repairFor` and `openProblems` in `calc.js`), so the two records cannot disagree after a merge. `#service/fix/<problemId>` is the repair form opened from "Fixed".
+
 **Sync.** One set of merge rules in `sync.js` serves both Send/Receive and automatic sync: match by id, later `updatedAt` wins, ties keep the local copy, a deletion is a change, a merge never removes local data. After merging, `settleLastDone` brings a schedule item up to its newest service, but only if one side had not seen that item's services, so a deliberate "unknown" survives. A sync file is a backup file with `kind: 'sync'`; Import refuses those, Receive accepts either.
 
 **Automatic sync** (`cloud.js`): fetch the gist, merge, upload only if this device has news. It runs on open, on returning to the app, and two seconds after a save (`onChange` in `db.js`, which ignores `local:` settings and photos). Photos never go to the gist.
 
-**Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public and the job must never print logbook data, or the gist's id, to its log (`pathForLog` strips it from error messages).
+**Email reminders** (`tools/reminders.js`, run daily by `.github/workflows/reminders.yml`): reads the gist, reuses `calc.js`, and keeps one open issue titled "Reminder: <item>" per overdue or coming-up item; GitHub's issue email is the reminder. It needs a repo secret `GIST_TOKEN` that only the owner can add, and does nothing without it. The repo is public, so issues are public: the to-fix list is left out of them (a test checks), and the job must never print logbook data, or the gist's id, to its log (`pathForLog` strips it from error messages).
 
 **Sounds** (`sound.js`) are synthesized with Web Audio, no files. Call `play('save' | 'done' | 'delete' | 'error')` after the action succeeds. The error sound is played centrally by `once()` in `ui.js` whenever a form leaves text in its `.problem` line. Nobody but the owner can hear them, so tune by their feedback.
 

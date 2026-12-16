@@ -1,20 +1,23 @@
-// Due screen: every enabled maintenance item, most urgent first.
+// Due screen: what the car needs. First the problems you have noticed and not
+// fixed yet ("To fix"), then every enabled maintenance item, most urgent first.
 //   Overdue and coming up   a card each, because these are the ones to act on
 //   Fine                    slim rows sharing one card
 //   No record               gathered into one folded group underneath, so they
 //                           do not bury the ones that have a real date
 // Tapping a row opens the "Done today" form for that item. Rows with a due
 // date also have a calendar button, and a thin bar showing how far through
-// its interval the item is.
+// its interval the item is. Tapping a problem opens it for editing, and its
+// "Fixed" button opens the repair form, already filled in.
 
 import { el, redraw } from '../ui.js';
 import { save } from '../db.js';
 import { calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
-import { loadDueList } from '../maintenance.js';
+import { loadDueList, loadProblems } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
 import { jobTile, picture } from '../icons.js';
-import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL } from '../format.js';
+import { go } from '../nav.js';
+import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL, URGENCY_LABEL } from '../format.js';
 
 export const title = 'Due';
 
@@ -22,7 +25,7 @@ export const title = 'Due';
 let unknownOpen = false;
 
 export async function render(root) {
-  const { estimate, rows } = await loadDueList();
+  const [{ estimate, rows }, problems] = await Promise.all([loadDueList(), loadProblems()]);
 
   // Makes a calendar file for one item and remembers which date went out,
   // so the row can say later if the estimate has moved away from it.
@@ -89,6 +92,35 @@ export async function render(root) {
       due.dueDate && calendarButton(item, due, stale));
   }
 
+  // A problem: what is wrong, how urgent, since when, and a button for the day
+  // it is fixed.
+  function problemRow(p) {
+    return el('li', { class: `fix-row urgency-${p.urgency}` },
+      el('a', { href: `#problem/${p.id}`, class: 'due-main' },
+        jobTile(null, p.title),
+        el('div', { class: 'due-text' },
+          el('strong', {}, p.title),
+          el('div', { class: 'small muted' },
+            el('span', { class: 'fix-urgency' }, URGENCY_LABEL[p.urgency]), ` · noticed ${fmtDate(p.date)}`),
+          p.notes && el('div', { class: 'small muted fix-notes' }, p.notes))),
+      el('button', {
+        type: 'button', class: 'outline', 'aria-label': `Fixed: ${p.title}`,
+        onclick: () => go(`#service/fix/${p.id}`),
+      }, 'Fixed'));
+  }
+
+  // With nothing to fix, the list is one quiet line, so the maintenance below
+  // stays near the top. With something, it gets a heading and a card.
+  const toFix = problems.length === 0
+    ? [el('p', { class: 'small muted lead' }, 'No problems noted. ', el('a', { href: '#problem/new' }, 'Add one'))]
+    : [
+        el('div', { class: 'list-head' },
+          el('h2', { class: 'list-title' }, 'To fix'),
+          el('a', { href: '#problem/new', class: 'small' }, 'Add a problem')),
+        el('div', { class: 'card' }, el('ul', { class: 'history tiled' }, problems.map(problemRow))),
+        el('h2', { class: 'list-title' }, 'Maintenance'),
+      ];
+
   const known = rows.filter((r) => r.due.status !== 'unknown');
   const fine = known.filter((r) => r.due.status === 'fine');
   const pressing = known.filter((r) => r.due.status !== 'fine'); // overdue or coming up
@@ -108,6 +140,7 @@ export async function render(root) {
   // Some pieces only appear when there is something to put in them. The
   // filter drops the rest, or the page would print the word "false" for each.
   root.append(...[
+    ...toFix,
     estimate
       ? el('p', { class: 'small muted lead' },
           justRead

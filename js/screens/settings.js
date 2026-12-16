@@ -110,7 +110,7 @@ export async function render(root, ctx) {
     importArea.replaceChildren(
       el('p', { class: 'small' },
         `Backup from ${backup.exportedAt ? fmtDate(backup.exportedAt) : 'an unknown date'}: ` +
-        `${c.fillups} fill-ups, ${c.services} services, ${c.odometerReadings} odometer updates, ` +
+        `${c.fillups} fill-ups, ${c.services} services, ${c.problems} problems, ${c.odometerReadings} odometer updates, ` +
         `${c.scheduleItems} schedule items, ${c.photos} photos.`),
       el('p', { class: 'small stale' },
         'Importing replaces everything on this device with this backup. It cannot be undone.'),
