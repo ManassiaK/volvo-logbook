@@ -8,13 +8,14 @@
 // tap on Save. A repair saved from "Fixed" keeps the problem's id (problemId),
 // and that is what takes the problem off the list (see repairFor in calc.js).
 
-import { el, numberInput, textInput, dateInput, selectInput, field, confirmButton, once } from '../ui.js';
+import { el, numberInput, textInput, dateInput, selectInput, field, deleteButton, once } from '../ui.js';
 import { get, getAll } from '../db.js';
 import { estimateOdometer, repairFor } from '../calc.js';
 import { loadReadings, saveService, deleteService } from '../maintenance.js';
 import { fmtDate, parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 import { jobTile } from '../icons.js';
 
@@ -129,26 +130,29 @@ export async function render(root, ctx) {
       return;
     }
 
-    // Work out the photo first: keep the stored one, save a new one, or none.
-    let photoId = receipt?.photo ? receipt.photo.id : null;
-    const fresh = receipt?.blob ? await addPhoto(receipt.blob) : null;
-    if (fresh) photoId = fresh.id;
+    const message = editing ? 'Changes saved' : item ? 'Marked as done' : fixing ? 'Marked as fixed' : 'Added to history';
+    await withUndo(message, async () => {
+      // Work out the photo first: keep the stored one, save a new one, or none.
+      let photoId = receipt?.photo ? receipt.photo.id : null;
+      const fresh = receipt?.blob ? await addPhoto(receipt.blob) : null;
+      if (fresh) photoId = fresh.id;
 
-    const saved = await saveService({
-      ...editing,
-      ...(fixing && { problemId: fixing.id }),
-      photoId,
-      date: when,
-      odometer: Number.isFinite(odo) ? odo : null,
-      scheduleItemId: item ? item.id : null,
-      title: name,
-      kind: item ? 'maintenance' : kind.value,
-      cost: Number.isFinite(paid) ? paid : null,
-      doneBy: doneBy.value || null,
-      notes: notes.value.trim(),
-    }, editing);
-    if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
-    if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
+      const saved = await saveService({
+        ...editing,
+        ...(fixing && { problemId: fixing.id }),
+        photoId,
+        date: when,
+        odometer: Number.isFinite(odo) ? odo : null,
+        scheduleItemId: item ? item.id : null,
+        title: name,
+        kind: item ? 'maintenance' : kind.value,
+        cost: Number.isFinite(paid) ? paid : null,
+        doneBy: doneBy.value || null,
+        notes: notes.value.trim(),
+      }, editing);
+      if (fresh) await linkPhoto(fresh.id, { store: 'services', id: saved.id });
+      if (stored && stored.id !== photoId) await deletePhoto(stored.id); // removed or replaced
+    });
     play((item || fixing) && !editing ? 'done' : 'save'); // ticking something off gets the fuller sound
     go(backTo);
   }
@@ -171,9 +175,11 @@ export async function render(root, ctx) {
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
-        editing && confirmButton('Delete', async () => {
-          await deleteService(editing);
-          await deletePhoto(editing.photoId);
+        editing && deleteButton(async () => {
+          await withUndo('Entry deleted', async () => {
+            await deleteService(editing);
+            await deletePhoto(editing.photoId);
+          });
           play('delete');
           go(backTo);
         }))

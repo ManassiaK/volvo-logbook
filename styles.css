@@ -65,6 +65,10 @@
   --glass-line: rgb(15 23 34 / 0.08);
   --glass-shadow: 0 10px 30px rgb(15 23 34 / 0.16), 0 1px 3px rgb(15 23 34 / 0.08);
 
+  /* The Undo bar, and the word Undo on it. */
+  --undo: #2a303a;
+  --undo-link: #8fc0ff;
+
   /* Two "springs": ways of moving that run a little past the target and
      settle back, like something with weight. Used wherever a thing is let
      go of or slides into place. --spring is the bouncier of the two. */
@@ -109,6 +113,8 @@
     --soon: #f0b660;
     --fine: #6fd49b;
     --unknown: #b7a8f0;
+
+    --undo: #3a424f;
 
     --glass: rgb(32 36 44 / 0.72);
     --glass-line: rgb(255 255 255 / 0.1);
@@ -368,6 +374,47 @@ body {
    the screen gets enough room underneath to scroll its last box clear of
    the keyboard and the bar. */
 .keyboard-up #screen { padding-bottom: calc(var(--keyboard, 0px) + 96px); }
+
+/* The bar with the Undo button (undo.js), just above the tabs. It is dark in
+   light mode and a lighter grey in dark mode, so that it stands apart from
+   the cards either way. Only the bar itself can be tapped, not the empty
+   space beside it. */
+.undo-holder {
+  position: fixed;
+  left: 16px; right: 16px;
+  bottom: calc(var(--tab-bottom) + var(--tab-height) + 10px);
+  z-index: 15;
+  pointer-events: none;
+}
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 480px;
+  min-height: 52px;
+  margin: 0 auto;
+  padding: 4px 6px 4px 18px;
+  border-radius: 16px;
+  background: var(--undo);
+  color: #fff;
+  font-size: 0.9375rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  pointer-events: auto;
+  animation: undo-in 0.4s var(--spring-soft);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.undo-bar > span { padding: 8px 0; }
+.undo-bar.going { opacity: 0; transform: translateY(8px); }
+.undo-bar button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  background: none;
+  color: var(--undo-link);
+  box-shadow: none;
+}
+@keyframes undo-in { from { opacity: 0; transform: translateY(24px); } }
 
 /* A soft fade behind the tab bar, so a screen scrolling underneath melts
    away instead of being chopped off. It cannot be tapped (pointer-events). */
@@ -1108,6 +1155,10 @@ a.hero::after {
 .panel-value { font-size: 44px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; }
 .panel .chart { margin-top: 8px; }
 
+/* The insights: rows like any other list, only not for tapping. */
+.insights li { padding: 11px 16px; }
+.insights strong { font-weight: 600; }
+
 /* The two figures side by side. */
 .headline { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .headline-row {
@@ -1166,6 +1217,37 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .more > summary .small { font-weight: 400; }
 .more > summary::after { right: 20px; }
 .more[open] > summary { margin-bottom: 12px; }
+
+/* Searching the history: a rounded box on the page itself, with the filter
+   buttons under it. A button that is on is filled in and has a tick. */
+.history-tools { margin-bottom: 12px; }
+.search-row { padding: 0 4px 0 14px; border-radius: 24px; background: var(--surface); border: 1px solid var(--card-line); box-shadow: var(--shadow); }
+.search-row .picture { color: var(--muted); }
+.search-row > input { padding-left: 10px; }
+.search-row > input::placeholder { color: var(--muted); opacity: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip {
+  position: relative;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.chip::after { content: ""; position: absolute; inset: -5px -4px; }  /* a little more room for the thumb */
+.chip:active { box-shadow: none; }
+.chip:focus-visible { border-radius: 18px; }
+.chip[aria-pressed="true"] { background: var(--tint); color: var(--link); border-color: transparent; font-weight: 600; }
+.chip[aria-pressed="true"]::before { content: "✓ "; }
+/* Once the search box has been used, the list keeps its height even if little
+   is found, so the box can stay at the top, clear of the keyboard. It must not
+   depend on the cursor being in the box: the page would then jump as the
+   cursor left it, and a tap on an entry would miss. */
+.history-tools.used + .history-results { min-height: 75vh; }
 
 /* ----- Charts -----
    Chart colours are separate from the status colours above, so "orange"
@@ -1338,6 +1420,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   /* The Save bar above an on-screen keyboard (a tablet) starts where the
      page does, to the right of the column of tabs. */
   .keyboard-bar { left: 220px; }
+  .undo-holder { left: 236px; bottom: 24px; }
 
   /* With the tabs in a column, a badge sits at the far end of its row. */
   .tab-bar .badge { position: static; margin-left: auto; }
@@ -1361,7 +1444,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   .summary > .spending { grid-area: spending; }
   .summary > .next-due { grid-area: due; }
   .summary > .headline { grid-area: cost; }
-  .summary > .summary-notes { grid-column: 1 / -1; }  /* a line of its own below */
+  .summary > .insights, .summary > .summary-notes { grid-column: 1 / -1; }  /* a line of its own below */
 }
 
 

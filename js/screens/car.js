@@ -12,6 +12,7 @@ import {
 } from '../cardetails.js';
 import { tile } from '../icons.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 
 export const title = 'Car details';
@@ -20,8 +21,12 @@ export const tab = 'settings';
 const PRIVATE_NOTE = 'Never sent by automatic sync. "Sync by hand" and backup files do include these.';
 
 export async function render(root, ctx) {
-  const facts = await get('carDetails', FACTS_ID);
-  const papers = await get('carDetails', PAPERS_ID);
+  const read = async (id) => {
+    const record = await get('carDetails', id);
+    return record && !record.deletedAt ? record : null; // undoing the first save deletes it
+  };
+  const facts = await read(FACTS_ID);
+  const papers = await read(PAPERS_ID);
   if (ctx.param === 'edit') drawForm(root, ctx, facts, papers);
   else drawPage(root, ctx, facts, papers);
 }
@@ -101,8 +106,10 @@ function drawForm(root, ctx, facts, papers) {
   }
 
   async function onSubmit() {
-    await saveIfChanged(FACTS_ID, FACTS, facts);
-    await saveIfChanged(PAPERS_ID, PAPERS, papers);
+    await withUndo('Car details saved', async () => {
+      await saveIfChanged(FACTS_ID, FACTS, facts);
+      await saveIfChanged(PAPERS_ID, PAPERS, papers);
+    });
     play('save');
     go('#car');
   }

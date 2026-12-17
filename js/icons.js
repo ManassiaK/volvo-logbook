@@ -1,5 +1,5 @@
 // icons.js: the small pictures on coloured squares, in front of the rows in
-// Settings and in front of every maintenance job.
+// Settings, every maintenance job and the insights on Summary.
 //
 // Each picture is a few lines on a 24 by 24 grid, written in SVG's "path"
 // shorthand: M moves the pen, l/h/v draw straight lines, a draws part of a
@@ -46,6 +46,21 @@ const SHAPES = {
   swap: ['M4 8.5h15', 'M15.5 5L19 8.5 15.5 12', 'M20 15.5H5', 'M8.5 12L5 15.5 8.5 19'],
   // An arrow into a tray: backup and export.
   tray: ['M12 3.5V14', 'M8 10.2l4 4 4-4', 'M4.5 14.5V18A1.5 1.5 0 0 0 6 19.5h12a1.5 1.5 0 0 0 1.5-1.5v-3.5'],
+
+  // ----- Summary -----
+  // A star, a line going up, a line going down, a petrol pump and a price
+  // tag: the insights.
+  star: ['M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z'],
+  trendUp: ['M4 16.5l5-5 3.5 3.5L20 7.5', 'M15 7.5h5v5'],
+  trendDown: ['M4 7.5l5 5L12.5 9l7.5 7.5', 'M15 16.5h5v-5'],
+  pump: [
+    'M5.5 19.5V6A1.5 1.5 0 0 1 7 4.5h5A1.5 1.5 0 0 1 13.5 6v13.5', 'M4.5 19.5h10', 'M8 8h3v3H8z',
+    'M13.5 12.5H15a1.5 1.5 0 0 1 1.5 1.5v2.5a1.3 1.3 0 0 0 2.6 0V10l-2.4-2.4',
+  ],
+  tag: ['M4.5 12V6A1.5 1.5 0 0 1 6 4.5h6l7.3 7.3a1.4 1.4 0 0 1 0 2l-5.5 5.5a1.4 1.4 0 0 1-2 0z', 'M8.5 8.5h.01'],
+  // A magnifying glass and a cross: the search box over the history.
+  search: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12z', 'M15 15l4.5 4.5'],
+  cross: ['M7 7l10 10', 'M17 7L7 17'],
 
   // ----- maintenance jobs (jobs.js says which job gets which) -----
   // A belt round two wheels: the timing belt. ("h.01" is a line too short to

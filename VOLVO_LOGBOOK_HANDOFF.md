@@ -21,6 +21,8 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 
 Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a blue count of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
 
+Delete takes one tap. After a delete, or a change to an entry, a dark bar above the tabs offers Undo for eight seconds. Undo brings back everything that went with it: the photo, and the "last done" of a maintenance item.
+
 **Fill-up** (the app opens here)
 - A card with a dial sits above the blank form: the last tank's MPG, the average, and the price last paid. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
 - Odometer (prefilled with the last reading), then gallons and total paid side by side. Price per gallon is calculated, never typed.
@@ -40,7 +42,9 @@ Four tabs. The Due tab carries a red count of overdue items plus urgent problems
 **Summary**
 - The main card is last MPG, large, over a chart of every tank with a dashed line at your average. Below it: what is due next, cost per mile (all-in, and fuel alone), and spending by month. The big numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial, and the charts draw themselves.
 - Touching a chart shows the exact figure and date at that point.
+- Up to two insights in plain words, such as "MPG is down 8%" or "$39 less on fuel", with the figures behind them. They compare the last three tanks with those before, last month's fuel with the month before (never this month, which is not over), the best tank so far, and the lowest or highest price lately. Each stays quiet unless there is enough logged to be sure and the difference is worth mentioning, so often there is no card at all.
 - Folded away below: price per gallon over time, and the full history with edit and delete.
+- The history has a search box and filter buttons (Fuel, Repairs, Maintenance, This year). Search looks at names, notes, dates, odometers and costs, and treats "tire" and "tyre" as the same word. The line above the results says how many there are and what they cost in all, and says so if some have no cost.
 - One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 
 **Settings**

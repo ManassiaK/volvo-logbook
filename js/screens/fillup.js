@@ -11,7 +11,7 @@
 // average, and what you last paid. Straight after a save the same card turns
 // into the confirmation for that entry.
 
-import { el, numberInput, field, checkRow, confirmButton, once, figure, countUp } from '../ui.js';
+import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import {
   pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason,
@@ -21,6 +21,7 @@ import { dial } from '../charts.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 
 export const title = 'Fill-up';
@@ -164,13 +165,15 @@ export async function render(root, ctx) {
       return;
     }
 
-    const saved = await save('fillups', {
+    const write = () => save('fillups', {
       ...(editing || { photoId: fromPhoto ? fromPhoto.id : null }),
       ...values,
       date: date.toISOString(),
       isPartial: partial.checked,
       missedPrevious: missed.checked,
     });
+    // A new entry gets the card at the top, with its own way back in (Edit).
+    const saved = editing ? await withUndo('Changes saved', write) : await write();
 
     if (fromPhoto) await linkPhoto(fromPhoto.id, { store: 'fillups', id: saved.id });
     play('save');
@@ -245,9 +248,11 @@ export async function render(root, ctx) {
         el('a', { href: '#inbox', class: 'button-link' }, 'Cancel')),
       editing && el('div', { class: 'button-row' },
         el('a', { href: '#summary', class: 'button-link' }, 'Cancel'),
-        confirmButton('Delete', async () => {
-          await remove('fillups', editing.id);
-          await deletePhoto(editing.photoId);
+        deleteButton(async () => {
+          await withUndo('Fill-up deleted', async () => {
+            await remove('fillups', editing.id);
+            await deletePhoto(editing.photoId);
+          });
           play('delete');
           go('#summary');
         }))

@@ -3,10 +3,11 @@
 //   #schedule/new     add a custom item
 //   #schedule/<id>    edit one item: interval, on or off, note, when last done
 
-import { el, numberInput, textInput, dateInput, field, checkRow, confirmButton, once } from '../ui.js';
+import { el, numberInput, textInput, dateInput, field, checkRow, deleteButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 import { jobTile } from '../icons.js';
 
@@ -87,7 +88,7 @@ function renderForm(root, item) {
       return;
     }
     const hasHistory = known.checked && (when || odo > 0);
-    await save('scheduleItems', {
+    await withUndo(item ? 'Changes saved' : 'Item added', () => save('scheduleItems', {
       // A new item goes to the end of the list.
       ...(item || { sortOrder: Date.now() }),
       name: name.value.trim(),
@@ -98,7 +99,7 @@ function renderForm(root, item) {
       historyUnknown: !hasHistory,
       lastDoneDate: hasHistory ? when : null,
       lastDoneOdometer: hasHistory && odo > 0 ? odo : null,
-    });
+    }));
     play('save');
     go('#schedule');
   }
@@ -117,8 +118,8 @@ function renderForm(root, item) {
       el('button', { type: 'submit', class: 'wide' }, 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: '#schedule', class: 'button-link' }, 'Cancel'),
-        item && confirmButton('Delete', async () => {
-          await remove('scheduleItems', item.id);
+        item && deleteButton(async () => {
+          await withUndo('Item deleted', () => remove('scheduleItems', item.id));
           play('delete');
           go('#schedule');
         }))

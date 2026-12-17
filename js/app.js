@@ -17,6 +17,7 @@ import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
 import { startKeyboardBar } from './keyboard.js';
+import { onUndone } from './undo.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -252,6 +253,7 @@ async function start() {
   feelTaps();
   await showScreen();
   startBadges();
+  onUndone(() => redrawIfSafe({ afterUndo: true }));
   startKeyboardBar();
   goOffline();
   startCloudSync();
@@ -318,21 +320,30 @@ function feelTaps() {
   });
 }
 
+// Draws the current screen again because the records behind it have changed:
+// the other device's entries arrived, or something was undone. Only screens
+// that list things are redrawn, and a form nobody has touched. A form with
+// something typed into it is left alone, so that nothing is lost.
+function redrawIfSafe({ afterUndo = false } = {}) {
+  const { name, param } = currentRoute();
+  if (param) return;
+  const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
+    input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
+  const blankForm = untouched && !screenEl.querySelector('.hero.saved') &&
+    (name === 'fillup' || (afterUndo && name === 'settings'));
+  // News from the other device can wait until you have finished searching.
+  const searching = !afterUndo && document.activeElement && document.activeElement.id === 'history-search';
+  const list = ['due', 'summary', 'inbox', 'schedule', 'car'].includes(name) && !searching;
+  if (list || blankForm) showScreen({ keepScroll: true });
+}
+
 // Automatic sync (see cloud.js). It does nothing unless it has been turned
 // on in Settings, and it never gets in the way: everything is saved on this
 // device first, and the upload follows a moment later.
 function startCloudSync() {
   async function sync() {
     const result = await syncNow();
-    // If the other device's entries just arrived, redraw the screens that
-    // list things. Forms are left alone so nothing being typed is lost.
-    if (!result.received) return;
-    const { name, param } = currentRoute();
-    const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
-      input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
-    const blankFillup = name === 'fillup' && !param && untouched && !screenEl.querySelector('.hero.saved');
-    const readingCar = name === 'car' && !param;
-    if (['due', 'summary', 'inbox'].includes(name) || readingCar || blankFillup) showScreen({ keepScroll: true });
+    if (result.received) redrawIfSafe();
   }
   let timer = null;
   onChange(() => {

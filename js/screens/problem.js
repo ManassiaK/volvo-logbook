@@ -7,11 +7,12 @@
 // it is fixed: the "Fixed" button on the Due screen opens the repair form
 // (service.js) with what was written here already filled in.
 
-import { el, textInput, dateInput, selectInput, field, confirmButton, once } from '../ui.js';
+import { el, textInput, dateInput, selectInput, field, deleteButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import { URGENCIES, repairFor } from '../calc.js';
 import { URGENCY_LABEL, toDateField, fromDateField } from '../format.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 
 export const title = 'Problem';
@@ -50,13 +51,13 @@ export async function render(root, ctx) {
       noticed.focus();
       return;
     }
-    await save('problems', {
+    await withUndo(editing ? 'Changes saved' : 'Problem added', () => save('problems', {
       ...editing,
       title: what.value.trim(),
       urgency: urgency.value,
       date: when,
       notes: notes.value.trim(),
-    });
+    }));
     play('save');
     go('#due');
   }
@@ -72,8 +73,8 @@ export async function render(root, ctx) {
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: '#due', class: 'button-link' }, 'Cancel'),
-        editing && confirmButton('Delete', async () => {
-          await remove('problems', editing.id);
+        editing && deleteButton(async () => {
+          await withUndo('Problem deleted', () => remove('problems', editing.id));
           play('delete');
           go('#due');
         })))

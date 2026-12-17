@@ -1,11 +1,13 @@
 // Summary screen. From the top:
 //   1. last MPG, with the chart of every tank, on a card in the dial's colours
-//   2. what is due next
-//   3. cost per mile: all-in, and fuel only
-//   4. spending by month
-// Below those, folded away: the price per gallon chart, and the full history.
+//   2. up to two insights: what the figures mean, in words (insights.js)
+//   3. what is due next
+//   4. cost per mile: all-in, and fuel only
+//   5. spending by month
+// Below those, folded away: the price per gallon chart, and the full history,
+// which can be searched and filtered (history.js).
 
-import { el, figure } from '../ui.js';
+import { el, figure, textInput } from '../ui.js';
 import { getAll, getSetting } from '../db.js';
 import { LAST_BACKUP_KEY } from '../backup.js';
 import { cloudStatus } from '../cloud.js';
@@ -15,7 +17,9 @@ import {
 } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { lineChart, columnChart, averageKey, dataTable } from '../charts.js';
-import { jobTile } from '../icons.js';
+import { insights } from '../insights.js';
+import { HISTORY_KINDS, NO_FILTER, isFiltering, filterHistory, historyTotal } from '../history.js';
+import { jobTile, picture, tile } from '../icons.js';
 import { fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtMpg, STATUS_LABEL } from '../format.js';
 
 export const title = 'Summary';
@@ -40,6 +44,7 @@ export async function render(root) {
   root.append(
     el('div', { class: 'summary' },
       mpgPanel(mpgSegments(fillups)),
+      insightsCard(insights(fillups, new Date())),
       dueTile(dueList.rows),
       costTiles(cost),
       await quietNotes([...fillups, ...services, ...manual]),
@@ -92,12 +97,31 @@ function mpgPanel(segments) {
     }));
 }
 
+// ---------- insights ----------
+
+const INSIGHT_PICTURES = {
+  best: () => 'star',
+  economy: (good) => (good ? 'trendUp' : 'trendDown'),
+  month: () => 'pump',
+  price: () => 'tag',
+};
+
+// Green for good news and orange for bad. With nothing worth saying there is
+// no card at all.
+function insightsCard(list) {
+  return list.length > 0 && el('div', { class: 'card insights' },
+    el('ul', { class: 'history tiled' }, list.map(({ key, good, title: says, detail }) =>
+      el('li', { class: 'with-tile' },
+        tile(INSIGHT_PICTURES[key](good), good ? 'green' : 'orange'),
+        el('div', {}, el('strong', {}, says), el('div', { class: 'small muted' }, detail))))));
+}
+
 // ---------- the tiles ----------
 
 // What is due next: the job's picture, its name, and how it stands. The
 // "status-..." class puts a dot in that status's colour in front of the label.
 function dueTile(rows) {
-  const tile = (status, picture, name, ...lines) =>
+  const box = (status, picture, name, ...lines) =>
     el('a', { class: `headline-row next-due ${status ? `status-${status}` : ''}`, href: '#due' },
       picture,
       el('div', { class: 'next-due-text' },
@@ -105,15 +129,15 @@ function dueTile(rows) {
         el('div', { class: 'headline-value' }, name),
         lines.filter(Boolean).map((line) => el('div', { class: 'small muted' }, line))));
 
-  if (rows.length === 0) return tile(null, null, '—', 'Nothing on the schedule.');
+  if (rows.length === 0) return box(null, null, '—', 'Nothing on the schedule.');
   const { item, due } = rows[0];
   const others = rows.slice(1).filter((r) => r.due.status === 'overdue' || r.due.status === 'unknown').length;
   // Items with no record sort below anything overdue or coming up. So if the
   // first row has no record, every other one counted here has none either.
-  const picture = jobTile(item.id, item.name);
+  const square = jobTile(item.id, item.name);
   return due.status === 'unknown'
-    ? tile(due.status, picture, item.name, 'No record, so assume due.', others > 0 && `${others} more like it`)
-    : tile(due.status, picture, item.name, `${STATUS_LABEL[due.status]}: ${fmtDue(due)}`,
+    ? box(due.status, square, item.name, 'No record, so assume due.', others > 0 && `${others} more like it`)
+    : box(due.status, square, item.name, `${STATUS_LABEL[due.status]}: ${fmtDue(due)}`,
         others > 0 && `and ${others} more overdue or with no record`);
 }
 
@@ -122,7 +146,7 @@ const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 // Two figures side by side. Each is wrapped in figure(), so it counts up when
 // the screen opens. A missing one is a dash, with the reason underneath.
 function costTiles({ fuelOnly, allIn, totalMiles }) {
-  const tile = (label, value, detail) =>
+  const box = (label, value, detail) =>
     el('div', { class: 'headline-row' },
       el('div', { class: 'headline-label' }, label),
       el('div', { class: 'headline-value' }, figure(perMile(value))),
@@ -130,11 +154,11 @@ function costTiles({ fuelOnly, allIn, totalMiles }) {
 
   const waiting = 'Appears with your first MPG figure.'; // the card above says when that is
   return el('div', { class: 'headline' },
-    tile('Cost per mile, all-in', allIn,
+    box('Cost per mile, all-in', allIn,
       allIn != null ? 'Fuel, service, repairs'
         : fuelOnly == null ? waiting
         : `Appears after ${fmtMiles(MIN_MILES_FOR_ALL_IN)} tracked miles (${fmtMiles(totalMiles)} so far).`),
-    tile('Cost per mile, fuel', fuelOnly, fuelOnly != null ? 'Filling up only' : waiting));
+    box('Cost per mile, fuel', fuelOnly, fuelOnly != null ? 'Filling up only' : waiting));
 }
 
 // ---------- the other charts ----------
@@ -182,8 +206,91 @@ function priceFold(fillups) {
 
 // ---------- history ----------
 
+// What is typed in the search box and which buttons are on. Kept while the
+// app is open, so coming back from an entry returns you to what you had found.
+let filter = { ...NO_FILTER };
+
 function historySection(fillups, services) {
+  // MPG comes from the whole list. Worked out from a filtered one it would
+  // measure between the wrong fill-ups.
   const mpg = mpgByFillup(fillups);
+  const results = el('div', { class: 'history-results' });
+  const show = () => {
+    results.replaceChildren(...(isFiltering(filter)
+      ? foundCards(filterHistory({ fillups, services }, filter, new Date()), mpg)
+      : historyCards(fillups, services, mpg)));
+  };
+  show();
+  // With nothing logged yet there is nothing to search.
+  return [fillups.length + services.length > 0 && historyTools(show), results];
+}
+
+// The search box and the filter buttons. Both change the list underneath as
+// you type or tap; `show` draws it again.
+function historyTools(show) {
+  const box = textInput('history-search', filter.text);
+  box.placeholder = 'Search history';
+  box.setAttribute('aria-label', 'Search history');
+  box.setAttribute('enterkeyhint', 'search');
+  const clear = el('button', {
+    type: 'button', class: 'icon-button', 'aria-label': 'Clear the search', hidden: !filter.text,
+    onclick: () => { box.value = ''; change({ text: '' }); box.focus(); },
+  }, picture('cross'));
+
+  function change(part) {
+    filter = { ...filter, ...part };
+    clear.hidden = !filter.text;
+    for (const draw of redrawChips) draw();
+    show();
+  }
+  box.addEventListener('input', () => change({ text: box.value }));
+  // Nothing to submit: the list is already up to date. Put the keyboard away.
+  box.addEventListener('keydown', (event) => { if (event.key === 'Enter') box.blur(); });
+  // Bring the box to the top, so the keyboard does not cover what is found.
+  box.addEventListener('focus', () => {
+    tools.classList.add('used'); // keeps room below for it, see styles.css
+    const scroller = document.getElementById('scroller');
+    scroller.scrollTop += tools.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
+  });
+
+  // A filter button: tap for on, tap again for off. Only one kind can be on
+  // at a time, because an entry is only ever of one kind.
+  const redrawChips = [];
+  const chip = (words, isOn, onTap) => {
+    const button = el('button', { type: 'button', class: 'chip', onclick: onTap }, words);
+    const draw = () => button.setAttribute('aria-pressed', String(isOn()));
+    redrawChips.push(draw);
+    draw();
+    return button;
+  };
+  // Coming back to a search: the room below is needed at once, so that the
+  // page can be put back where it was.
+  const tools = el('div', { class: isFiltering(filter) ? 'history-tools used' : 'history-tools' },
+    el('div', { class: 'field-row search-row' }, picture('search'), box, clear),
+    el('div', { class: 'chips' },
+      HISTORY_KINDS.map(([kind, words]) =>
+        chip(words, () => filter.kind === kind, () => change({ kind: filter.kind === kind ? null : kind }))),
+      chip('This year', () => filter.thisYear, () => change({ thisYear: !filter.thisYear }))));
+  return tools;
+}
+
+// What a search or filter found: how many and what they cost, then the entries.
+function foundCards(found, mpg) {
+  const { fillups, services } = found;
+  if (fillups.length + services.length === 0) {
+    return [el('p', { class: 'small muted lead', role: 'status' }, 'Nothing matches.')];
+  }
+  return [
+    el('p', { class: 'small muted lead', role: 'status' }, historyTotal(found)),
+    services.length > 0 && el('div', { class: 'card' },
+      el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
+    fillups.length > 0 && el('div', { class: 'card' },
+      el('ul', { class: 'history' }, sortByDate(fillups).reverse().map((f) => fillupRow(f, mpg.get(f.id))))),
+  ].filter(Boolean);
+}
+
+// The whole history, when nothing is being looked for.
+function historyCards(fillups, services, mpg) {
   return [
     el('div', { class: 'card' },
       el('h2', {}, 'Fill-up history'),

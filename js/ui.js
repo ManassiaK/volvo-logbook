@@ -106,7 +106,29 @@ export function shake(node) {
   node.classList.add('shake');
 }
 
-// A button that needs two taps, so a slip of the thumb is harmless.
+/**
+ * A Delete button that acts on the first tap. Only for things that can be
+ * taken back: `onDelete` should go through withUndo() in undo.js. While it is
+ * running, further taps are ignored.
+ */
+export function deleteButton(onDelete) {
+  let busy = false;
+  return el('button', {
+    type: 'button', class: 'danger',
+    onclick: async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await onDelete();
+      } finally {
+        busy = false;
+      }
+    },
+  }, 'Delete');
+}
+
+// A button that needs two taps, for the few things Undo cannot take back
+// (replacing everything with a backup, turning sync off).
 // A third tap while the action is still running is ignored, so nothing is
 // ever done twice.
 export function confirmButton(label, onConfirm) {

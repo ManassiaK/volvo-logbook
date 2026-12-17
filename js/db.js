@@ -130,6 +130,72 @@ export function get(storeName, id) {
   return run(storeName, 'readonly', (store) => store.get(id));
 }
 
+// ---------- noting changes, so that they can be undone (see undo.js) ----------
+
+// While recordChanges() is running something, this holds what each record it
+// touches looked like beforehand. The rest of the time it is null.
+let journal = null;
+
+/**
+ * Runs `work` and returns { result, changes }. `changes` has one entry for
+ * each record that was saved or deleted along the way, ready for undoChanges().
+ * Settings are not noted: none of the things that can be undone touch them.
+ */
+export async function recordChanges(work) {
+  const notes = new Map();
+  journal = notes;
+  try {
+    const result = await work();
+    return { result, changes: [...notes.values()] };
+  } finally {
+    journal = null;
+  }
+}
+
+async function noteChange(notes, storeName, record) {
+  const name = `${storeName}/${record.id}`;
+  const noted = notes.get(name);
+  if (noted) { // changed twice in one go: what matters is how it was at the start
+    noted.writtenAt = record.updatedAt;
+    return;
+  }
+  const before = (await get(storeName, record.id)) ?? null;
+  // Deleting a photo throws its picture away, so take a real copy of it. What
+  // the database hands out may only be a pointer to the stored one.
+  if (before && before.blob) {
+    try {
+      before.blob = new Blob([await before.blob.arrayBuffer()], { type: before.blob.type });
+    } catch { /* unreadable; keep what there is */ }
+  }
+  notes.set(name, { storeName, id: record.id, before, writtenAt: record.updatedAt });
+}
+
+/**
+ * Puts every record in `changes` back as it was. Each counts as a new change,
+ * so an undo also reaches the other device, even if the deletion got there first.
+ *
+ * If any of them has been changed again in the meantime (here or by a sync),
+ * nothing is touched, rather than undoing that too. Returns true if undone.
+ */
+export async function undoChanges(changes) {
+  const current = [];
+  for (const change of changes) {
+    const now = await get(change.storeName, change.id);
+    if (!now || now.updatedAt !== change.writtenAt) return false;
+    current.push(now);
+  }
+  for (const [i, { storeName, before }] of changes.entries()) {
+    if (before) {
+      await save(storeName, before);
+    } else {
+      // It did not exist before, so it is deleted, along with any picture.
+      const picture = 'blob' in current[i] ? { blob: null } : {};
+      await save(storeName, { ...current[i], ...picture, deletedAt: new Date().toISOString() });
+    }
+  }
+  return true;
+}
+
 /**
  * Adds a new record or updates an existing one, and returns the saved copy.
  * Fills in the housekeeping fields so callers never have to think about them.
@@ -144,6 +210,7 @@ export async function save(storeName, record) {
     updatedAt: now,
   };
   if (storeName !== 'settings' && !saved.id) saved.id = newId();
+  if (journal && storeName !== 'settings') await noteChange(journal, storeName, saved);
   await run(storeName, 'readwrite', (store) => store.put(saved));
   // Device-only settings ("local:...") are never synced, so they are not news.
   const deviceOnly = storeName === 'settings' && String(saved.key).startsWith('local:');

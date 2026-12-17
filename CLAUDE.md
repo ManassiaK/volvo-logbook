@@ -57,6 +57,9 @@ js/sync.js                 merge rules (pure, tested)
 js/exportformat.js         backup/sync file format and CSV (pure, tested)
 js/cardetails.js           what the Car details page can hold (pure, tested)
 js/ics.js                  calendar files (pure, tested)
+js/insights.js             the plain-words insights on Summary (pure, tested)
+js/history.js              searching and filtering the history (pure, tested)
+js/undo.js                 the bar with the Undo button
 js/charts.js               SVG charts for Summary, and the dial on Fill-up
 js/backup.js               export, import, Send/Receive by hand
 js/cloud.js                automatic sync through a private gist
@@ -96,9 +99,13 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Redrawing.** When a screen must draw itself again after an action, call `redraw(root, render)` from `ui.js`. It builds the new version off to one side and swaps it in, so the page does not blink or jump to the top. Do not empty `root` and refill it. `el()` skips `false` and `null` children, so `condition && el(...)` is safe inside it; `root.append()` is the browser's own and would print the word "false".
 
+**Undo** (`undo.js`). Every delete, and every save that leaves its screen, goes through `withUndo(message, work)`. While `work` runs, `recordChanges` in `db.js` notes how each record looked before `save` touched it, photos included; `undoChanges` puts them all back as a new change, unless one of them has changed again since. So a screen never writes its own reversal, but everything an action changes has to happen inside `work`. Deletes use `deleteButton` (one tap). `confirmButton` (two taps) is only for what Undo cannot take back: Replace everything, and turning automatic sync off. The bar lives outside `#screen`, so it survives the move to the next screen. A new fill-up has no Undo bar; its saved card has Edit.
+
+**Insights** (`insights.js`). Each is a function that returns null unless it is both true and worth saying. Anything that compares totals must first be sure nothing is missing from them (`fuelMonth` shows how), and figures shown together must add up, so round before subtracting.
+
 **Error messages** go in a `.problem` line right under the field they are about, so they are on screen when the cursor lands there.
 
-**Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
+**Maths goes in pure modules.** Anything calculated belongs in `calc.js`, `insights.js`, `history.js`, `sync.js`, `exportformat.js` or `ics.js` with a test. Screens only read, call and draw.
 
 **Database.** Go through `db.js`: `getAll`, `get`, `save`, `remove`, `getSetting`, `setSetting`. Nine stores: `vehicles`, `fillups`, `odometerReadings`, `scheduleItems`, `services`, `problems`, `carDetails`, `photos`, `settings`. Adding a store means adding it to `STORES` and raising `DB_VERSION`, which must never go down again, even to undo a release: a browser will not open a database with a lower number than it has. A new store syncs and backs up by itself, because both go by `STORES`; give it a name in `NAMES` in `sync.js`. If an older copy of the app is open in another tab the upgrade has to wait, and `onBlocked` lets app.js say so.
 

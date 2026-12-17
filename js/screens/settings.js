@@ -19,6 +19,7 @@ import { inboxPhotos } from '../photos.js';
 import { VERSION, RELEASED } from '../version.js';
 import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
 import { play, soundsOn, setSoundsOn } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { tile } from '../icons.js';
 
 export const title = 'Settings';
@@ -80,9 +81,11 @@ export async function render(root, ctx) {
       odometer.focus();
       return;
     }
-    await save('odometerReadings', { date: new Date().toISOString(), odometer: value });
+    // A reading has no screen of its own to delete it from, so Undo is the way back.
+    await withUndo(`Saved ${fmtMiles(value)} mi`,
+      () => save('odometerReadings', { date: new Date().toISOString(), odometer: value }));
     play('save');
-    await reload(`Saved ${fmtMiles(value)} mi.`);
+    await reload();
   }
 
   // ----- import -----
