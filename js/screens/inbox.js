@@ -2,6 +2,7 @@
 // Reached from Settings, or from the link under the fill-up form.
 
 import { el, deleteButton, redraw } from '../ui.js';
+import { emptyState } from '../drawings.js';
 import { inboxPhotos, deletePhoto, thumbnail } from '../photos.js';
 import { fmtDate } from '../format.js';
 import { play } from '../sound.js';
@@ -18,11 +19,9 @@ export async function render(root, ctx) {
   if (photos.length === 0) {
     root.append(
       el('div', { class: 'card' },
-        el('p', {}, 'The inbox is empty.'),
-        el('p', { class: 'small muted' },
-          'When there is no time to type at the pump, use "Snap a photo for later" on the Fill-up screen. ',
-          'The photo waits here until you enter the numbers.'),
-        el('a', { href: '#fillup', class: 'button-link' }, 'Back to Fill-up')));
+        emptyState('photo', 'No photos waiting',
+          'No time to type at the pump? Snap a photo on the Fill-up screen, and it waits here until you enter the numbers.',
+          el('a', { href: '#fillup', class: 'button-link filled' }, 'Go to Fill-up'))));
     return;
   }
 

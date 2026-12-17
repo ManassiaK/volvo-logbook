@@ -33,8 +33,9 @@ For every change that ships:
 
 1. Raise `VERSION` (and `RELEASED`) in `js/version.js`.
 2. Raise `CACHE` in `sw.js` to the same number. A test fails if they differ.
-3. Add any new file to `FILES` in `sw.js`. A test fails if one is missing.
-4. `npm test`, commit, `git push origin main`.
+3. Add an entry to the top of `CHANGES` in `js/news.js`: what changed, in the owner's words, not the code's. A test fails if it is missing.
+4. Add any new file to `FILES` in `sw.js`. A test fails if one is missing.
+5. `npm test`, commit, `git push origin main`.
 
 Installed copies answer from saved files first and refresh in the background, so an update is saved on the first open after a release and runs from the next load. When the new service worker takes over, `app.js` shows a "New version ready. Tap to reload." bar. Settings shows the version number so the owner can check. On localhost the service worker is network-first, so edits show on refresh.
 
@@ -48,7 +49,9 @@ sw.js                      offline file cache
 js/app.js                  startup, hash routing, slides between screens, automatic sync triggers
 js/nav.js                  which way a move between screens goes: on, back or sideways (pure half tested)
 js/badges.js               the counts on the Due and Settings tabs
+js/addmenu.js              the round + button on Due and Summary
 js/keyboard.js             the Save bar that rides above the phone's keyboard (pure half tested)
+js/drawings.js             the drawings and cards for screens with nothing to show yet
 js/icons.js                the pictures, and the coloured squares in front of rows
 js/jobs.js                 which picture and colour each maintenance job gets (pure, tested)
 js/db.js                   the only file that touches IndexedDB
@@ -59,6 +62,8 @@ js/cardetails.js           what the Car details page can hold (pure, tested)
 js/ics.js                  calendar files (pure, tested)
 js/insights.js             the plain-words insights on Summary (pure, tested)
 js/history.js              searching and filtering the history (pure, tested)
+js/ranges.js               how far back each chart goes (pure, tested)
+js/news.js                 what changed in each version, for the What's new card (pure, tested)
 js/undo.js                 the bar with the Undo button
 js/charts.js               SVG charts for Summary, and the dial on Fill-up
 js/backup.js               export, import, Send/Receive by hand
@@ -83,11 +88,17 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 **Charts** (`charts.js`) take their colours from the `--chart-*` properties on `.chart`, so a card with another background swaps the set, as `.panel` does. A line chart marks only the latest point and repeats no figure: the screen prints the latest value above it, and `averageKey()` makes the words for the dashed line. They animate under `arriving` or `opened-by-tap`, and must be done within 0.9 seconds, when app.js takes `arriving` off.
 
+**Time buttons.** Each chart on Summary goes through `timed()` in `summary.js`, which puts `timeButtons()` (`charts.js`) under it and redraws only that chart on a tap. `rangesToOffer` in `ranges.js` leaves out any range that would show the same as All or too little to draw, so a new logbook has no buttons. Figures printed with a chart (the average) are for the range on show. Past 24 months the spending columns become years.
+
+**Empty screens.** A screen or list with nothing in it shows `emptyState(drawing, heading, words, action)` from `drawings.js`: one drawing, one sentence, one button. `.button-link.filled` is a link that looks like the main button.
+
 **Movement.** Section 6 of `styles.css`, apart from how buttons move when pressed, which is with the buttons. A press goes down fast (the `:active` rule) and comes back on a spring (the transition on the resting rule, using `--spring`). Anything that animates when it appears must not replay on a redraw, so each is tied to a class that is only there at the right moment: `arriving` (app.js puts it on the screen's box on every arrival, never on a redraw, and removes it under a second later; the Due bars fill under it), `screen-in` (added with it when the screen rises in, as from a tab), `opened-by-tap` (app.js adds it to a folded section the owner taps open), `shake` and `armed` (ui.js). `feelTaps` in app.js also calls `tick()` from `haptics.js` on real presses. Everything is switched off by the reduced-motion rule at the end of the file.
 
-**Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). `ctx` is `{ param, setTitle, setBack }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
+**Screens.** Each file in `js/screens/` exports `title`, `render(root, ctx)` and, if it has no tab of its own, `tab` (which tab stays lit). One that wants the floating + exports `addButton = true`; the button and its choices are in `addmenu.js`, outside `#screen`. `ctx` is `{ param, setTitle, setBack }`. Register new screens in `SCREENS` in `js/app.js`. Addresses look like `#fillup/<id>`; `param` is everything after the first slash.
 
-**Moving between screens.** A screen with no tab of its own, or with a `param`, is "deep": it slides in from the right and gets a back arrow, and going back slides the other way and restores the scroll position. `nav.js` keeps the trail of screens visited and decides which it is (`arrivalStyle`, tested). Two rules keep that trail and the browser's own history in step: a screen sends the owner somewhere with `go('#...')` from `nav.js`, never by setting `location.hash`, and a deep screen calls `ctx.setBack('#...')` to say where its arrow leads when there is nothing to go back to (the page was opened or reloaded there). `go` steps back in history when the target is the screen just left; app.js does the same for any tapped link. During a slide the old screen stays in `#screen` for under half a second as a second child, pinned in place (`.leaving`), so do not assume `#screen` has one child.
+**Moving between screens.** A screen with no tab of its own, or with a `param`, is "deep": it slides in from the right and gets a back arrow, and going back slides the other way and restores the scroll position. `nav.js` keeps the trail of screens visited and decides which it is (`arrivalStyle`, tested). Two rules keep that trail and the browser's own history in step: a screen sends the owner somewhere with `go('#...')` from `nav.js`, never by setting `location.hash`, and a deep screen calls `ctx.setBack('#...')` (with `backToTab(...)` if it can be opened from more than one tab) to say where its arrow leads when there is nothing to go back to (the page was opened or reloaded there). `go` steps back in history when the target is the screen just left; app.js does the same for any tapped link. During a slide the old screen stays in `#screen` for under half a second as a second child, pinned in place (`.leaving`), so do not assume `#screen` has one child.
+
+**What's new.** `local:seenVersion` is the last version whose news this device has seen. While `newsSince` finds anything newer, Summary opens with a card and its tab has a dot; "Got it", or opening `#news`, sets it to `VERSION`. It is not shown on Fill-up, which has to stay short and quick.
 
 **Counts on the tabs** (`badges.js`) are recounted after any write to the database (`onWrite` in `db.js`, which unlike `onChange` also fires for photos and `local:` settings) and on returning to the app. What counts is `overdueCount` plus `urgentCount` in `calc.js`.
 
@@ -111,7 +122,7 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 - `save` fills in `id`, `createdAt`, `updatedAt`. `remove` is a soft delete: it sets `deletedAt`, so the deletion can sync. `getAll` hides deleted records unless asked.
 - Fixed ids where two devices must agree: the car is `vehicle-1`, starter schedule items are `sched-*`. Starter items are stamped `2000-01-01` so any real edit beats them in a merge.
-- Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`, `local:sounds`. To erase one, set it to `null` (a soft delete would keep the value).
+- Settings whose key starts with `local:` belong to one device. They are never synced, are left out of backups, and survive a restore. Current ones: `local:lastBackupAt`, `local:cloudToken`, `local:cloudGistId`, `local:cloudLastSyncAt`, `local:sounds`, `local:seenVersion`. To erase one, set it to `null` (a soft delete would keep the value).
 - `putMany` writes merge results in one transaction. `replaceEverything` is only for Import.
 
 **Problems** (the to-fix list on Due; `js/screens/problem.js`) have no "fixed" field. A problem is fixed when a live service has its id in `problemId` (`repairFor` and `openProblems` in `calc.js`), so the two records cannot disagree after a merge. `#service/fix/<problemId>` is the repair form opened from "Fixed".

@@ -10,6 +10,7 @@
 // "Fixed" button opens the repair form, already filled in.
 
 import { el, redraw } from '../ui.js';
+import { emptyState } from '../drawings.js';
 import { save } from '../db.js';
 import { calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
 import { loadDueList, loadProblems } from '../maintenance.js';
@@ -20,6 +21,7 @@ import { go } from '../nav.js';
 import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL, URGENCY_LABEL } from '../format.js';
 
 export const title = 'Due';
+export const addButton = true; // the floating + (addmenu.js), for repairs and problems
 
 // Remembers whether the "no record" group was opened.
 let unknownOpen = false;
@@ -149,15 +151,17 @@ export async function render(root) {
               `(last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}). `,
           el('a', { href: '#settings' }, 'Update'))
       : el('div', { class: 'card' },
-          el('p', {}, 'No odometer reading yet, so mileage-based items cannot be worked out.'),
-          el('a', { href: '#settings' }, 'Enter the odometer')),
+          emptyState('car', 'Where is the odometer?', 'Jobs that go by mileage can only be worked out from a reading.',
+            el('a', { href: '#settings', class: 'button-link filled' }, 'Enter the odometer'))),
+    rows.length === 0 && el('div', { class: 'card' },
+      emptyState('list', 'Nothing on the schedule', 'Switch on the jobs you want to keep track of, or add your own.',
+        el('a', { href: '#schedule', class: 'button-link outline' }, 'Open the schedule'))),
     pressing.length > 0 && el('ul', { class: 'due-list' }, pressing.map((r) => row(r, false))),
     fine.length > 0 && el('h2', { class: 'list-title' }, 'Fine for now'),
     fine.length > 0 && el('div', { class: 'card' },
       el('ul', { class: 'history tiled' }, fine.map((r) => row(r, true)))),
     unknown.length > 0 && unknownGroup,
-    el('p', { class: 'small muted lead' },
+    rows.length > 0 && el('p', { class: 'small muted lead' },
       'Tap an item when it has been done. The calendar at the end of a row adds a reminder for it.'),
-    el('a', { href: '#service/new', class: 'button-link outline wide' }, 'Log a repair or other cost'),
   ].filter(Boolean));
 }

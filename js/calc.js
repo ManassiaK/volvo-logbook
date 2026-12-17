@@ -509,6 +509,17 @@ export function monthlySpending(fillups, services) {
   return out;
 }
 
+/** The months from monthlySpending() added up into years: [{ year: '2026', fuel, other }]. */
+export function yearlySpending(months) {
+  const years = new Map();
+  for (const { month, fuel, other } of months) {
+    const year = month.slice(0, 4);
+    const sum = years.get(year) ?? { year, fuel: 0, other: 0 };
+    years.set(year, { year, fuel: sum.fuel + fuel, other: sum.other + other });
+  }
+  return [...years.values()];
+}
+
 // =====================================================================
 // Reminders and backup
 // =====================================================================

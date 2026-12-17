@@ -11,6 +11,7 @@ import {
   FACTS, PAPERS, FACTS_ID, PAPERS_ID, filledIn, detailsChanged, tidyVin, vinDoubt,
 } from '../cardetails.js';
 import { tile } from '../icons.js';
+import { emptyState } from '../drawings.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
@@ -41,6 +42,15 @@ function drawPage(root, ctx, facts, papers) {
   const paperLines = filledIn(PAPERS, papers);
   const nothing = (text) => el('p', { class: 'small muted' }, text);
 
+  if (factLines.length + paperLines.length === 0) {
+    root.append(el('div', { class: 'card' },
+      emptyState('list', 'Everything in one place',
+        'Tyre size and pressures, oil, VIN and insurance, ready for the tyre shop or the phone. ' +
+        'The tyre figures are on the sticker by the driver\'s door.',
+        el('a', { href: '#car/edit', class: 'button-link filled' }, 'Fill in'))));
+    return;
+  }
+
   root.append(
     el('div', { class: 'card' },
       heading('tyre', 'grey', 'Tyres, oil and parts'),
@@ -54,8 +64,7 @@ function drawPage(root, ctx, facts, papers) {
         ? nothing('VIN, license plate and insurance.')
         : el('ul', { class: 'history' }, paperLines.map(paperRow)),
       el('p', { class: 'small muted' }, PRIVATE_NOTE)),
-    el('a', { href: '#car/edit', class: 'button-link outline wide' },
-      factLines.length + paperLines.length === 0 ? 'Fill in' : 'Edit')
+    el('a', { href: '#car/edit', class: 'button-link outline wide' }, 'Edit')
   );
 }
 

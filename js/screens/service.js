@@ -16,7 +16,7 @@ import { fmtDate, parseNumber, toDateField, fromDateField } from '../format.js';
 import { addPhoto, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
-import { go } from '../nav.js';
+import { go, backToTab } from '../nav.js';
 import { jobTile } from '../icons.js';
 
 export const title = 'Service';
@@ -45,7 +45,8 @@ export async function render(root, ctx) {
     if (!editing || editing.deletedAt) return notFound(root, '#summary');
     if (editing.scheduleItemId) item = await get('scheduleItems', editing.scheduleItemId);
   }
-  const backTo = editing ? '#summary' : '#due';
+  // A one-off repair can be opened from the + button on either tab.
+  const backTo = editing ? '#summary' : first === 'new' ? backToTab('due', 'summary') : '#due';
   ctx.setTitle(editing ? 'Edit service' : item ? 'Done today' : fixing ? 'Fixed' : 'Log a cost');
   ctx.setBack(backTo);
 

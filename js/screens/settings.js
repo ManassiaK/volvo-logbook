@@ -329,6 +329,8 @@ export async function render(root, ctx) {
       importArea),
 
     // So you can tell whether this device has picked up the latest update.
-    el('p', { class: 'small muted version' }, `${vehicle.year} ${vehicle.name} · Version ${VERSION} · ${fmtDate(RELEASED + 'T12:00:00')}`)
+    // Tapping it opens the list of what changed.
+    el('p', { class: 'small muted version' }, `${vehicle.year} ${vehicle.name} · `,
+      el('a', { href: '#news' }, `Version ${VERSION}, ${fmtDate(RELEASED + 'T12:00:00')}`))
   );
 }

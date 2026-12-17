@@ -83,6 +83,16 @@ export function leadsBack(hash) {
 }
 
 /**
+ * Where a form goes when it is done, if it can be opened from more than one
+ * tab: the one it was opened from. If that is none of `tabs` (the app was
+ * opened straight onto the form, say), the first of them.
+ */
+export function backToTab(...tabs) {
+  const from = cameFrom();
+  return `#${tabs.includes(from) ? from : tabs[0]}`;
+}
+
+/**
  * Moves to another screen from code, for example after a save. Screens call
  * this rather than setting location.hash themselves.
  *

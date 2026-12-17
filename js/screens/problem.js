@@ -13,13 +13,14 @@ import { URGENCIES, repairFor } from '../calc.js';
 import { URGENCY_LABEL, toDateField, fromDateField } from '../format.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
-import { go } from '../nav.js';
+import { go, backToTab } from '../nav.js';
 
 export const title = 'Problem';
 export const tab = 'due';
 
 export async function render(root, ctx) {
-  ctx.setBack('#due');
+  const backTo = backToTab('due', 'summary'); // the + button is on both
+  ctx.setBack(backTo);
   const editing = ctx.param === 'new' ? null : await get('problems', ctx.param);
   if (ctx.param !== 'new') {
     if (!editing || editing.deletedAt) return gone(root, 'That problem is no longer here.', '#due', 'Back');
@@ -59,7 +60,7 @@ export async function render(root, ctx) {
       notes: notes.value.trim(),
     }));
     play('save');
-    go('#due');
+    go(backTo);
   }
 
   root.append(
@@ -72,11 +73,11 @@ export async function render(root, ctx) {
       field('Notes (optional)', notes),
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       el('div', { class: 'button-row' },
-        el('a', { href: '#due', class: 'button-link' }, 'Cancel'),
+        el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
         editing && deleteButton(async () => {
           await withUndo('Problem deleted', () => remove('problems', editing.id));
           play('delete');
-          go('#due');
+          go(backTo);
         })))
   );
 }

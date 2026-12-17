@@ -2,31 +2,36 @@
 //
 //   Due        how many items are overdue, plus any urgent problems (red)
 //   Settings   how many photos are waiting in the inbox (blue)
+//   Summary    a plain blue dot after an update, until you have seen what is new
 //
 // They are there so that something wanting attention can be seen without
 // opening the tab. A count of nothing shows no badge at all.
 
-import { onWrite } from './db.js';
+import { getSetting, onWrite } from './db.js';
+import { SEEN_KEY, newsSince } from './news.js';
 import { overdueCount, urgentCount } from './calc.js';
 import { loadDueList, loadProblems } from './maintenance.js';
 import { inboxPhotos } from './photos.js';
 
 // Puts a count on one tab, or takes its badge off when the count is 0.
 // `what` finishes what a screen reader says for the tab: "Due, 3 overdue".
-function setBadge(tab, count, what) {
+const setCount = (tab, count, what) =>
+  setBadge(tab, count > 0, count > 99 ? '99+' : String(count), `${count} ${what}`);
+
+// The badge itself. With no text in it, it is only a dot.
+function setBadge(tab, wanted, text, says) {
   const link = document.querySelector(`.tab-bar a[data-tab="${tab}"]`);
   const badge = link.querySelector('.badge');
-  if (count === 0) {
+  if (!wanted) {
     badge.hidden = true;
     badge.textContent = '';
     link.removeAttribute('aria-label');
     return;
   }
-  const text = count > 99 ? '99+' : String(count);
   const changed = badge.hidden || badge.textContent !== text;
   badge.textContent = text;
   badge.hidden = false;
-  link.setAttribute('aria-label', `${link.querySelector('span').textContent}, ${count} ${what}`);
+  link.setAttribute('aria-label', `${link.querySelector('span').textContent}, ${says}`);
   // A badge that has just appeared, or whose number has just changed, pops
   // (see "badge-in" in styles.css). Taking the class off and putting it back
   // is what makes the movement play again.
@@ -37,13 +42,16 @@ function setBadge(tab, count, what) {
   }
 }
 
-/** Counts again and updates both badges. */
+/** Counts again and updates all the badges. */
 export async function refreshBadges() {
   try {
-    const [{ rows }, problems, photos] = await Promise.all([loadDueList(), loadProblems(), inboxPhotos()]);
+    const [{ rows }, problems, photos, seen] = await Promise.all([
+      loadDueList(), loadProblems(), inboxPhotos(), getSetting(SEEN_KEY),
+    ]);
     const urgent = urgentCount(problems);
-    setBadge('due', overdueCount(rows) + urgent, urgent > 0 ? 'overdue or urgent' : 'overdue');
-    setBadge('settings', photos.length, photos.length === 1 ? 'photo waiting' : 'photos waiting');
+    setCount('due', overdueCount(rows) + urgent, urgent > 0 ? 'overdue or urgent' : 'overdue');
+    setCount('settings', photos.length, photos.length === 1 ? 'photo waiting' : 'photos waiting');
+    setBadge('summary', newsSince(seen).length > 0, '', 'see what is new');
   } catch (err) {
     console.warn('Badges unavailable:', err); // a badge must never get in the way of the app
   }

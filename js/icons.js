@@ -58,6 +58,9 @@ const SHAPES = {
     'M13.5 12.5H15a1.5 1.5 0 0 1 1.5 1.5v2.5a1.3 1.3 0 0 0 2.6 0V10l-2.4-2.4',
   ],
   tag: ['M4.5 12V6A1.5 1.5 0 0 1 6 4.5h6l7.3 7.3a1.4 1.4 0 0 1 0 2l-5.5 5.5a1.4 1.4 0 0 1-2 0z', 'M8.5 8.5h.01'],
+  // A plus, and a warning triangle: the + button and its "Problem".
+  plus: ['M12 5v14', 'M5 12h14'],
+  warning: ['M12 4.5l8.3 14.3H3.7z', 'M12 10v4', 'M12 16.4h.01'],
   // A magnifying glass and a cross: the search box over the history.
   search: ['M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12z', 'M15 15l4.5 4.5'],
   cross: ['M7 7l10 10', 'M17 7L7 17'],

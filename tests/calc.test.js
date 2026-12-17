@@ -488,6 +488,14 @@ test('monthlySpending totals by month and fills empty months with zeros', () => 
   ]);
 });
 
+test('yearlySpending adds the months up by year, in order', async () => {
+  const { yearlySpending } = await import('../js/calc.js');
+  assert.deepEqual(yearlySpending([
+    { month: '2025-11', fuel: 10, other: 1 }, { month: '2025-12', fuel: 20, other: 0 }, { month: '2026-01', fuel: 5, other: 100 },
+  ]), [{ year: '2025', fuel: 30, other: 1 }, { year: '2026', fuel: 5, other: 100 }]);
+  assert.deepEqual(yearlySpending([]), []);
+});
+
 test('monthlySpending is empty with no records', () => {
   assert.deepEqual(monthlySpending([], []), []);
 });

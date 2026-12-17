@@ -10,6 +10,7 @@ import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 import { jobTile } from '../icons.js';
+import { emptyState } from '../drawings.js';
 
 export const title = 'Maintenance schedule';
 export const tab = 'settings';
@@ -30,6 +31,12 @@ export async function render(root, ctx) {
 
 async function renderList(root) {
   const items = (await getAll('scheduleItems')).sort((a, b) => a.sortOrder - b.sortOrder);
+  if (items.length === 0) {
+    root.append(el('div', { class: 'card' },
+      emptyState('list', 'No jobs on the schedule', 'Add the ones you want to keep track of, such as oil changes.',
+        el('a', { href: '#schedule/new', class: 'button-link filled' }, 'Add an item'))));
+    return;
+  }
   root.append(
     el('p', { class: 'small muted lead' },
       'Starting values, not gospel. Check them against the owner\'s manual or a Volvo specialist.'),

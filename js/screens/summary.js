@@ -6,23 +6,32 @@
 //   5. spending by month
 // Below those, folded away: the price per gallon chart, and the full history,
 // which can be searched and filtered (history.js).
+//
+// Each chart has buttons for how far back it goes (ranges.js). Straight after
+// an update a card at the very top says what is new (news.js). Before anything
+// has been logged there is one card that says how to start, and no charts.
 
-import { el, figure, textInput } from '../ui.js';
-import { getAll, getSetting } from '../db.js';
+import { el, figure, textInput, redraw } from '../ui.js';
+import { getAll, getSetting, setSetting } from '../db.js';
 import { LAST_BACKUP_KEY } from '../backup.js';
 import { cloudStatus } from '../cloud.js';
 import {
   sortByDate, pricePerGallon, averagePrice, mpgSegments, mpgByFillup, averageMpg, lastMpg,
-  costPerMile, monthlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
+  costPerMile, monthlySpending, yearlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
 } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
-import { lineChart, columnChart, averageKey, dataTable } from '../charts.js';
+import { lineChart, columnChart, averageKey, dataTable, timeButtons } from '../charts.js';
+import { startOf, firstMonthOf, rangesToOffer, pickRange } from '../ranges.js';
+import { emptyState } from '../drawings.js';
+import { SEEN_KEY, newsSince } from '../news.js';
+import { VERSION } from '../version.js';
 import { insights } from '../insights.js';
 import { HISTORY_KINDS, NO_FILTER, isFiltering, filterHistory, historyTotal } from '../history.js';
 import { jobTile, picture, tile } from '../icons.js';
 import { fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtMpg, STATUS_LABEL } from '../format.js';
 
 export const title = 'Summary';
+export const addButton = true; // the floating + (addmenu.js)
 
 // A section that folds away. Which ones are open is remembered, so coming
 // back from editing an entry returns you to the list you were looking at.
@@ -39,8 +48,22 @@ export async function render(root) {
   const [fillups, services, manual, dueList] = await Promise.all([
     getAll('fillups'), getAll('services'), getAll('odometerReadings'), loadDueList(),
   ]);
-  const cost = costPerMile(fillups, services, [...fillups, ...services, ...manual]);
+  const news = newsSince(await getSetting(SEEN_KEY));
+  if (news.length > 0) root.append(newsCard(news, () => redraw(root, render)));
 
+  // Nothing logged yet: no point in a page of dashes.
+  if (fillups.length + services.length === 0) {
+    root.append(el('div', { class: 'summary' },
+      el('div', { class: 'card start' },
+        emptyState('car', 'Your numbers start here',
+          'Log a fill-up each time you buy gas. MPG, cost per mile and spending build up from there.',
+          el('a', { href: '#fillup', class: 'button-link filled' }, 'Log a fill-up'))),
+      dueTile(dueList.rows),
+      await quietNotes(manual)));
+    return;
+  }
+
+  const cost = costPerMile(fillups, services, [...fillups, ...services, ...manual]);
   root.append(
     el('div', { class: 'summary' },
       mpgPanel(mpgSegments(fillups)),
@@ -56,6 +79,24 @@ export async function render(root) {
 }
 
 const countOf = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+// ---------- what's new ----------
+
+// What has changed since this device last looked. If several updates came in
+// at once, the first few things are listed and the rest are a tap away.
+function newsCard(news, redrawPage) {
+  const items = news.flatMap((change) => change.items);
+  return el('div', { class: 'card news' },
+    el('h2', { class: 'titled' }, tile('star', 'blue'), 'What\'s new'),
+    el('ul', {}, items.slice(0, 4).map(([name, text]) =>
+      el('li', {}, el('strong', {}, name), el('div', { class: 'small muted' }, text)))),
+    el('div', { class: 'button-row' },
+      el('a', { href: '#news', class: 'button-link' }, items.length > 4 ? `${items.length - 4} more` : 'Older updates'),
+      el('button', { type: 'button', class: 'outline', onclick: async () => {
+        await setSetting(SEEN_KEY, VERSION);
+        await redrawPage();
+      } }, 'Got it')));
+}
 
 // One quiet line each for the two things that could lose your records.
 async function quietNotes(records) {
@@ -77,24 +118,73 @@ async function quietNotes(records) {
   return notes.length > 0 && el('div', { class: 'summary-notes' }, notes);
 }
 
+// ---------- charts with time buttons ----------
+
+// How far back each chart goes. Kept while the app is open.
+const chosen = { mpg: 'all', spending: '1y', price: 'all' };
+
+/**
+ * A chart, the time buttons under it, and the table of its numbers.
+ *   which  its name in `chosen`
+ *   items  what it is drawn from, and isIn(item, range) whether one of them
+ *          falls in a range
+ *   draw   given the items to show, returns { chart, table }: what goes above
+ *          the buttons and what goes below. Either can be a list.
+ * Tapping a button draws those two again and leaves the rest of the page alone.
+ */
+function timed({ which, items, isIn, draw }) {
+  const offered = rangesToOffer(items, isIn);
+  const above = el('div', { class: 'timed' });
+  const below = el('div');
+  const show = (range) => {
+    const open = below.querySelector('details')?.open;
+    const { chart, table } = draw(items.filter((item) => isIn(item, range)), range);
+    above.replaceChildren(...[chart].flat().filter(Boolean));
+    below.replaceChildren(...[table].flat().filter(Boolean));
+    if (open && below.querySelector('details')) below.querySelector('details').open = true;
+  };
+  const current = pickRange(offered, chosen[which]);
+  show(current);
+  return [
+    above,
+    offered.length > 0 && timeButtons(offered, current, (range) => {
+      chosen[which] = range.key;
+      above.classList.add('picked'); // the new line draws itself (styles.css)
+      show(range);
+    }),
+    below,
+  ];
+}
+
+// For the two line charts: is this moment in the range?
+const since = (time, range) => time >= +startOf(range, new Date());
+
 // ---------- last MPG, and every tank before it ----------
 
 // The card borrows its colours and small text styles from the dial card on
 // Fill-up ("hero-..."), so the two read as a pair.
 function mpgPanel(segments) {
   const tanks = segments.filter((s) => s.valid);
-  const average = averageMpg(segments);
-  const detail = tanks.length === 0 ? 'Appears after two full fill-ups in a row.'
-    : tanks.length === 1 ? 'The chart starts with your next full tank.'
-    : [averageKey(`Average ${fmtMpg(average)}`), ` over ${tanks.length} tanks`];
+  // The average goes with the chart: over the last three months, say, it is
+  // the average of the tanks in those three months.
+  const draw = (some) => {
+    const average = averageMpg(some);
+    return { chart: [
+      el('div', { class: 'hero-detail' }, averageKey(`Average ${fmtMpg(average)}`), ` over ${some.length} tanks`),
+      lineChart({
+        points: some.map((s) => ({ t: Date.parse(s.endDate), v: s.mpg, label: fmtDate(s.endDate) })),
+        average, format: fmtMpg, name: 'MPG by tank',
+      }),
+    ] };
+  };
   return el('div', { class: 'panel' },
     el('div', { class: 'hero-label' }, 'Last tank'),
     el('div', { class: 'panel-value' }, figure(fmtMpg(lastMpg(segments))), el('span', { class: 'hero-unit' }, 'MPG')),
-    el('div', { class: 'hero-detail' }, detail),
-    tanks.length >= 2 && lineChart({
-      points: tanks.map((s) => ({ t: Date.parse(s.endDate), v: s.mpg, label: fmtDate(s.endDate) })),
-      average, format: fmtMpg, name: 'MPG by tank',
-    }));
+    tanks.length >= 2
+      ? timed({ which: 'mpg', items: tanks, isIn: (s, range) => since(Date.parse(s.endDate), range), draw })
+      : el('div', { class: 'hero-detail' }, tanks.length === 0
+          ? 'Appears after two full fill-ups in a row.'
+          : 'The chart starts with your next full tank.'));
 }
 
 // ---------- insights ----------
@@ -169,39 +259,65 @@ const chartHead = (name, value, when) =>
     el('h2', {}, name),
     value && el('div', { class: 'small muted' }, el('strong', {}, value), ` ${when}`));
 
-function spendingCard(fillups, services) {
-  // The last twelve months.
-  const months = monthlySpending(fillups, services).slice(-12).map((m) => {
-    const [year, month] = m.month.split('-').map(Number);
-    const d = new Date(year, month - 1, 1);
-    return {
-      ...m,
-      label: d.toLocaleDateString('en-US', { month: 'short' }),
-      longLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
-    };
-  });
-  const wholeDollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
-  const latest = months[months.length - 1];
+const wholeDollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
-  return el('div', { class: 'card spending' },
-    chartHead('Spending by month', latest && wholeDollars(latest.fuel + latest.other), latest && `in ${latest.label}`),
-    columnChart({ months, format: wholeDollars, name: 'Spending by month, last twelve months' }),
-    months.length > 0 && dataTable(['Month', 'Fuel', 'Other', 'Total'],
-      months.map((m) => [m.longLabel, fmtMoney(m.fuel), fmtMoney(m.other), fmtMoney(m.fuel + m.other)])));
+// The words for one month's column. With more than a year on show the same
+// month comes round twice, so the year goes with it ("Nov 26").
+function nameMonth(m, withYear) {
+  const [year, month] = m.month.split('-').map(Number);
+  const d = new Date(year, month - 1, 1);
+  return {
+    ...m,
+    label: d.toLocaleDateString('en-US', withYear ? { month: 'short', year: '2-digit' } : { month: 'short' }),
+    longLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+  };
+}
+
+function spendingCard(fillups, services) {
+  const draw = (months) => {
+    // Past two years the columns would be too thin to read or touch, so they
+    // are added up into one for each year.
+    const unit = months.length > 24 ? 'year' : 'month';
+    const columns = unit === 'year'
+      ? yearlySpending(months).map((y) => ({ ...y, label: y.year, longLabel: y.year }))
+      : months.map((m) => nameMonth(m, months.length > 12));
+    const latest = columns[columns.length - 1];
+    return {
+      chart: [
+        chartHead(`Spending by ${unit}`, latest && wholeDollars(latest.fuel + latest.other), latest && `in ${latest.label}`),
+        columnChart({ months: columns, format: wholeDollars, name: `Spending by ${unit}` }),
+      ],
+      table: columns.length > 0 && dataTable([unit === 'year' ? 'Year' : 'Month', 'Fuel', 'Other', 'Total'],
+        columns.map((m) => [m.longLabel, fmtMoney(m.fuel), fmtMoney(m.other), fmtMoney(m.fuel + m.other)])),
+    };
+  };
+  return el('div', { class: 'card spending' }, timed({
+    which: 'spending', draw,
+    items: monthlySpending(fillups, services),
+    isIn: (m, range) => m.month >= firstMonthOf(range, new Date()),
+  }));
 }
 
 function priceFold(fillups) {
-  const points = sortByDate(fillups)
-    .map((f) => ({ t: Date.parse(f.date), v: pricePerGallon(f.totalCost, f.gallons), label: fmtDate(f.date) }))
-    .filter((p) => p.v != null);
-  const latest = points[points.length - 1];
-  const average = averagePrice(fillups);
-  const enough = points.length >= 2;
-  return fold('Price per gallon', latest && `last paid ${fmtMoney(latest.v)}`,
-    el('div', { class: 'card' },
-      enough && el('p', { class: 'small muted' }, averageKey(`Average ${fmtMoney(average)}`)),
-      lineChart({ points, average, format: fmtMoney, name: 'Price per gallon' }),
-      enough && dataTable(['Date', 'Price'], points.map((p) => [p.label, fmtMoney(p.v)]))));
+  const priceOf = (f) => pricePerGallon(f.totalCost, f.gallons);
+  const priced = sortByDate(fillups).filter((f) => priceOf(f) != null);
+  const latest = priced[priced.length - 1];
+  const draw = (some) => {
+    const points = some.map((f) => ({ t: Date.parse(f.date), v: priceOf(f), label: fmtDate(f.date) }));
+    const average = averagePrice(some);
+    const enough = points.length >= 2;
+    return {
+      chart: [
+        enough && el('p', { class: 'small muted' }, averageKey(`Average ${fmtMoney(average)}`)),
+        lineChart({ points, average, format: fmtMoney, name: 'Price per gallon' }),
+      ],
+      table: enough && dataTable(['Date', 'Price'], points.map((p) => [p.label, fmtMoney(p.v)])),
+    };
+  };
+  return fold('Price per gallon', latest && `last paid ${fmtMoney(priceOf(latest))}`,
+    el('div', { class: 'card' }, timed({
+      which: 'price', items: priced, isIn: (f, range) => since(Date.parse(f.date), range), draw,
+    })));
 }
 
 // ---------- history ----------
@@ -217,16 +333,17 @@ function historySection(fillups, services) {
   const results = el('div', { class: 'history-results' });
   const show = () => {
     results.replaceChildren(...(isFiltering(filter)
-      ? foundCards(filterHistory({ fillups, services }, filter, new Date()), mpg)
+      ? foundCards(filterHistory({ fillups, services }, filter, new Date()), mpg, () => tools.showAll())
       : historyCards(fillups, services, mpg)));
   };
+  const tools = historyTools(show);
   show();
-  // With nothing logged yet there is nothing to search.
-  return [fillups.length + services.length > 0 && historyTools(show), results];
+  return [tools.node, results];
 }
 
 // The search box and the filter buttons. Both change the list underneath as
-// you type or tap; `show` draws it again.
+// you type or tap; `show` draws it again. Returns them as `node`, and
+// showAll(), which clears the lot.
 function historyTools(show) {
   const box = textInput('history-search', filter.text);
   box.placeholder = 'Search history';
@@ -234,11 +351,12 @@ function historyTools(show) {
   box.setAttribute('enterkeyhint', 'search');
   const clear = el('button', {
     type: 'button', class: 'icon-button', 'aria-label': 'Clear the search', hidden: !filter.text,
-    onclick: () => { box.value = ''; change({ text: '' }); box.focus(); },
+    onclick: () => { change({ text: '' }); box.focus(); },
   }, picture('cross'));
 
   function change(part) {
     filter = { ...filter, ...part };
+    if (box.value !== filter.text) box.value = filter.text;
     clear.hidden = !filter.text;
     for (const draw of redrawChips) draw();
     show();
@@ -271,14 +389,16 @@ function historyTools(show) {
       HISTORY_KINDS.map(([kind, words]) =>
         chip(words, () => filter.kind === kind, () => change({ kind: filter.kind === kind ? null : kind }))),
       chip('This year', () => filter.thisYear, () => change({ thisYear: !filter.thisYear }))));
-  return tools;
+  return { node: tools, showAll: () => change(NO_FILTER) };
 }
 
 // What a search or filter found: how many and what they cost, then the entries.
-function foundCards(found, mpg) {
+function foundCards(found, mpg, showAll) {
   const { fillups, services } = found;
   if (fillups.length + services.length === 0) {
-    return [el('p', { class: 'small muted lead', role: 'status' }, 'Nothing matches.')];
+    return [el('div', { class: 'card', role: 'status' },
+      emptyState('search', 'Nothing matches', 'Try fewer letters, or turn off one of the buttons above.',
+        el('button', { type: 'button', class: 'outline', onclick: showAll }, 'Show everything')))];
   }
   return [
     el('p', { class: 'small muted lead', role: 'status' }, historyTotal(found)),
@@ -292,20 +412,22 @@ function foundCards(found, mpg) {
 // The whole history, when nothing is being looked for.
 function historyCards(fillups, services, mpg) {
   return [
-    el('div', { class: 'card' },
-      el('h2', {}, 'Fill-up history'),
-      fillups.length === 0
-        ? el('p', { class: 'muted' }, 'Nothing logged yet. Your fill-ups will appear here.')
-        : [
-            el('p', { class: 'small muted' }, 'Tap an entry to edit or delete it.'),
-            el('ul', { class: 'history' },
-              sortByDate(fillups).reverse().map((f) => fillupRow(f, mpg.get(f.id)))),
-          ]),
-    el('div', { class: 'card' },
-      el('h2', {}, 'Service history'),
-      services.length === 0
-        ? el('p', { class: 'muted' }, 'No services or repairs logged yet.')
-        : el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
+    fillups.length === 0
+      ? el('div', { class: 'card' },
+          emptyState('car', 'No fill-ups yet', 'Log one each time you buy gas, and they will be listed here.',
+            el('a', { href: '#fillup', class: 'button-link outline' }, 'Log a fill-up')))
+      : el('div', { class: 'card' },
+          el('h2', {}, 'Fill-up history'),
+          el('p', { class: 'small muted' }, 'Tap an entry to edit or delete it.'),
+          el('ul', { class: 'history' },
+            sortByDate(fillups).reverse().map((f) => fillupRow(f, mpg.get(f.id))))),
+    services.length === 0
+      ? el('div', { class: 'card' },
+          emptyState('list', 'No services or repairs yet', 'Log what is done to the car, and what it cost, and it will be listed here.',
+            el('a', { href: '#service/new', class: 'button-link outline' }, 'Log a repair')))
+      : el('div', { class: 'card' },
+          el('h2', {}, 'Service history'),
+          el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
   ];
 }
 

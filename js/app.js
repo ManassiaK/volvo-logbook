@@ -9,7 +9,7 @@
 // from below, a screen opened from inside another slides on from the right,
 // and going back slides it away again.
 
-import { ensureVehicle, getSetting, onBlocked, onChange } from './db.js';
+import { ensureVehicle, getSetting, setSetting, onBlocked, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
@@ -18,6 +18,9 @@ import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
 import { startKeyboardBar } from './keyboard.js';
 import { onUndone } from './undo.js';
+import { startAddButton, showAddButton } from './addmenu.js';
+import { SEEN_KEY, BEFORE_NEWS } from './news.js';
+import { VERSION } from './version.js';
 import { seedSchedule, correctSchedule } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
@@ -29,11 +32,13 @@ import * as service from './screens/service.js';
 import * as problem from './screens/problem.js';
 import * as car from './screens/car.js';
 import * as inbox from './screens/inbox.js';
+import * as news from './screens/news.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
-// and export `tab` to say which tab should stay highlighted.
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox };
+// and export `tab` to say which tab should stay highlighted. One that wants
+// the floating + button exports `addButton`.
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox, news };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
@@ -136,6 +141,9 @@ async function showScreen({ keepScroll = false } = {}) {
   backEl.hidden = !hasBack;
   backEl.href = backTo;
 
+  // Before the screen goes on, because it decides how much room is below it.
+  if (!keepScroll) showAddButton(Boolean(screen.addButton) && !param);
+
   if (failed) {
     showError(`Something went wrong showing this screen: ${failed.message}`);
   } else if (style === 'forward' || style === 'back') {
@@ -234,6 +242,7 @@ async function start() {
     await seedSchedule();
     await correctSchedule();
     await loadSoundSetting();
+    await startNews();
   } catch (err) {
     console.error(err);
     showError(
@@ -251,12 +260,21 @@ async function start() {
   watchScroll();
   watchTaps();
   feelTaps();
+  startAddButton();
   await showScreen();
   startBadges();
   onUndone(() => redrawIfSafe({ afterUndo: true }));
   startKeyboardBar();
   goOffline();
   startCloudSync();
+}
+
+// The first time this device meets the "What's new" card it has no note of
+// which version it last told you about. On a logbook already in use, that was
+// the last one before the card existed. On a new one nothing is news.
+async function startNews() {
+  if (await getSetting(SEEN_KEY) != null) return;
+  await setSetting(SEEN_KEY, await getSetting('setupDone', false) ? BEFORE_NEWS : VERSION);
 }
 
 // Once a screen has been scrolled, the title gets a hairline under it, so it
@@ -311,7 +329,7 @@ function feelTaps() {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     // A tick you can feel, for buttons, tabs, switches and fold-open bars.
     const pressed = event.target.closest(
-      'button, .button-link, .tab-bar a, .back, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
+      'button, .button-link, .add-choice, .tab-bar a, .back, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
     if (pressed) tick();
     // Mark a folded section that was opened by hand, so styles.css can ease
     // it open. One that is simply drawn already open has no mark and stays still.
