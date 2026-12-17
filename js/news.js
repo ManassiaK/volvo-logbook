@@ -15,6 +15,11 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 24, date: '2026-12-16', items: [
+    ['A new look', 'The whole app now follows the style of Google\'s apps: pill-shaped buttons, big rounded cards with no shadows, and a rounder lettering.'],
+    ['Your colour goes further', 'The page, the cards and the boxes all take on a tint of the colour you picked in Settings.'],
+    ['Ripples', 'Press anything and a circle spreads from your finger.'],
+  ] },
   { version: 23, date: '2026-12-16', items: [
     ['Choose your colour', 'Six to pick from, under Appearance in Settings. The buttons, charts and big cards all change to match.'],
     ['Light, dark or automatic', 'Keep the app one way all the time, or let it follow your phone as before.'],

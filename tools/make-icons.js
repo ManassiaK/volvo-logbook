@@ -64,10 +64,12 @@ function drawIcon(size) {
   return png(size, size, Buffer.concat(rows));
 }
 
-// The page background, light and dark. These must match --bg in styles.css,
-// or the launch screen will be a visibly different shade from the app.
-const PAGE_LIGHT = [0xf1, 0xf2, 0xf6];
-const PAGE_DARK = [0x0a, 0x0c, 0x10];
+// The page background, light and dark. These must match --page-light and
+// --page-dark of Blue in styles.css, or the launch screen will be a visibly
+// different shade from the app. (With another colour chosen it is a touch off
+// anyway: a launch screen is a fixed picture and cannot know the choice.)
+const PAGE_LIGHT = [0xf1, 0xf4, 0xfb];
+const PAGE_DARK = [0x15, 0x19, 0x20];
 
 // The icon as it appears on a launch screen: the same drawing with its
 // corners rounded off, the way the phone rounds the one on the home screen.

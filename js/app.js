@@ -13,6 +13,7 @@ import { ensureVehicle, getSetting, setSetting, onBlocked, onChange } from './db
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
+import { startRipples } from './ripple.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
@@ -259,6 +260,7 @@ async function start() {
   window.addEventListener('hashchange', () => showScreen());
   watchScroll();
   watchTaps();
+  startRipples();
   feelTaps();
   startAddButton();
   await showScreen();
@@ -320,8 +322,9 @@ function watchTaps() {
 // Small things that make a press feel like a press. The app works the same
 // without any of them.
 function feelTaps() {
-  // An iPhone only shows a button's "pressed" look (the :active rules in
-  // styles.css) on a page that listens for touches. So listen, and do nothing.
+  // An iPhone only shows a "pressed" look (the :active rules in styles.css,
+  // such as a switch's knob swelling) on a page that listens for touches. So
+  // listen, and do nothing. The ripples are separate: see ripple.js.
   document.addEventListener('touchstart', () => {}, { passive: true });
 
   document.addEventListener('click', (event) => {

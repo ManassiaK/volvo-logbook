@@ -14,6 +14,7 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 - Installable phone web app: opens from a home-screen icon and works with no signal.
 - Data is stored on each device. There is no server and no account in the app itself.
 - Phone first, one thumb. Also works on a desktop browser for reviewing history and charts.
+- The look follows Google's own apps: pill-shaped buttons, large rounded cards, one colour that tints everything, and a ripple that spreads from your finger when you press something. The lettering, Google Sans Flex, is stored in the app, so it needs no signal.
 - On an iPhone 16 Pro Max it opens on a launch screen (the icon on the page's background) instead of a blank one.
 - Units: miles, US gallons, US dollars.
 
@@ -41,7 +42,7 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - "To fix" at the top: problems noticed and not fixed yet. Adding one asks what is wrong, how urgent it is (urgent, soon, can wait), when it was noticed, and optional notes. Most urgent first, then the oldest. Tap one to edit or delete it. With none, the list is a single line.
 - "Fixed" on a problem opens the repair form with its name and notes filled in. Saving that puts the repair in the history and takes the problem off the list. Deleting the repair later puts the problem back.
 - Maintenance items sorted by urgency. Overdue and coming up get a card each; the fine ones are slim rows sharing one card. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
-- Every job has its own picture on a coloured square (an oil drop, a brake disc), here and in the schedule, setup, Summary and the service history. Jobs you add are matched on the words in their name; anything unrecognised gets a spanner.
+- Every job has its own picture on a coloured circle (an oil drop, a brake disc), here and in the schedule, setup, Summary and the service history. Jobs you add are matched on the words in their name; anything unrecognised gets a spanner.
 - Each row shows what is left in miles and time, and a bar of how much of the interval is used up (whichever of miles and time is further along). Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
 - A calendar button per row (a tick once it is on your calendar, amber if that date has gone out of date). One-off repairs and costs are logged from the + button.
 
@@ -55,7 +56,7 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 
 **Settings**
-- Each section starts with a small coloured square and picture, so it can be found by colour.
+- Each section starts with a small coloured circle and picture, so it can be found by colour.
 - Update odometer without a fill-up.
 - Car details: tyre size and pressures, oil, wiper sizes, battery; and the papers (VIN, plate, insurance). Tap a paper to copy it, or the insurance phone to call. Only what has been filled in is shown.
 - Maintenance schedule: intervals, enable or disable, custom items.
@@ -63,7 +64,7 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - Photo inbox.
 - Reminders: monthly odometer nudge for the calendar.
 - Automatic sync, Sync by hand, Backup (see below).
-- Appearance (per device): Automatic, Light or Dark, where Automatic follows the phone; and a colour for the app, from Blue, Teal, Green, Purple, Berry and Graphite. The buttons, links, charts and the two big cards follow it. Red, amber and green still mean overdue, due soon and fine, whatever the colour. The icon and launch screen stay as they are.
+- Appearance (per device): Automatic, Light or Dark, where Automatic follows the phone; and a colour for the app, from Blue, Teal, Green, Purple, Berry and Graphite. The whole app is tinted with it, from the page to the main button. Red, amber and green still mean overdue, due soon and fine, whatever the colour. The icon and launch screen stay as they are.
 - Sounds on or off (per device).
 - The version number.
 

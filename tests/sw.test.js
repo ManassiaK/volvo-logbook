@@ -20,6 +20,7 @@ test('every app file is in the offline list', () => {
   const needed = [
     'index.html', 'styles.css', 'manifest.webmanifest',
     ...list('icons/'), ...list('js/'), ...list('js/screens/'),
+    ...list('fonts/').filter((file) => file.endsWith('.woff2')),
   ];
   const missing = needed.filter((file) => !listed.includes(file));
   assert.deepEqual(missing, [], 'add these to FILES in sw.js');

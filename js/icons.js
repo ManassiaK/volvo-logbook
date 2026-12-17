@@ -1,4 +1,4 @@
-// icons.js: the small pictures on coloured squares, in front of the rows in
+// icons.js: the small pictures on coloured circles, in front of the rows in
 // Settings, every maintenance job and the insights on Summary.
 //
 // Each picture is a few lines on a 24 by 24 grid, written in SVG's "path"
@@ -6,7 +6,7 @@
 // circle, z closes the shape. (Capital letters are positions on the grid,
 // small letters are distances from where the pen is.) They are drawn as
 // white outlines, in the same style as the tab bar's icons; styles.css gives
-// each square its colour.
+// each circle its colour.
 
 import { el, svg } from './ui.js';
 import { jobLook } from './jobs.js';
@@ -139,11 +139,11 @@ export function picture(name) {
 }
 
 /**
- * A coloured square with one of the pictures above on it.
+ * A coloured circle with one of the pictures above on it.
  *
  *   tile('bell', 'red')
  *
- * The colours are the --tile-... ones at the top of styles.css. The square is
+ * The colours are the --tile-... ones at the top of styles.css. The circle is
  * decoration (the row's words say what it is), so screen readers skip it.
  */
 export function tile(name, colour) {
@@ -151,7 +151,7 @@ export function tile(name, colour) {
 }
 
 /**
- * The square for a maintenance job: a schedule item, or a service you logged.
+ * The circle for a maintenance job: a schedule item, or a service you logged.
  *
  *   jobTile(item.id, item.name)
  *   jobTile(service.scheduleItemId, service.title)

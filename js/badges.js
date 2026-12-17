@@ -1,8 +1,8 @@
 // badges.js: the small counts on the tab bar.
 //
 //   Due        how many items are overdue, plus any urgent problems (red)
-//   Settings   how many photos are waiting in the inbox (blue)
-//   Summary    a plain blue dot after an update, until you have seen what is new
+//   Settings   how many photos are waiting in the inbox (the app's colour)
+//   Summary    a plain dot after an update, until you have seen what is new
 //
 // They are there so that something wanting attention can be seen without
 // opening the tab. A count of nothing shows no badge at all.

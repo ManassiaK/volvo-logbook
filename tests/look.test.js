@@ -61,17 +61,32 @@ test('a saved choice that makes no sense, or a browser that refuses, is no troub
 
 // ---------- the colours themselves ----------
 
-// The values set between the brackets of one rule in styles.css.
+// The custom properties set by one rule in styles.css, as they are written.
 function valuesIn(selector) {
   const start = css.indexOf(`${selector} {`);
   assert.ok(start >= 0, `styles.css has no rule for ${selector}`);
   const body = css.slice(start, css.indexOf('\n}', start));
-  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\b/g)].map((m) => [m[1], m[2]]));
+  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]));
 }
+
+// Works a value out the way a browser does, down to red, green and blue
+// between 0 and 1. It knows the three forms styles.css uses for colours:
+//   #1a56b0      var(--name)      color-mix(in srgb, A 10%, B)
+function colour(value, all) {
+  const name = value.match(/^var\(--([\w-]+)\)$/);
+  if (name) {
+    assert.ok(all[name[1]], `nothing sets --${name[1]}`);
+    return colour(all[name[1]], all);
+  }
+  const mix = value.match(/^color-mix\(in srgb, (\S+) ([\d.]+)%, (\S+)\)$/);
+  if (mix) return blend(colour(mix[1], all), mix[2] / 100, colour(mix[3], all));
+  assert.match(value, /^#[0-9a-f]{6}$/, `cannot work out ${value}`);
+  return [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+}
+const blend = (a, share, b) => a.map((c, i) => c * share + b[i] * (1 - share));
 
 // How far apart two colours are in brightness, from 1 (the same) to 21 (black
 // on white). 4.5 is the accepted least for ordinary text.
-const parts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 const brightness = (rgb) => {
   const [r, g, b] = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -80,36 +95,51 @@ function contrast(a, b) {
   const [low, high] = [brightness(a), brightness(b)].sort((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 }
-// What you see when `top` is laid over `under` at part strength.
-const wash = (top, strength, under) => parts(top).map((c, i) => c * strength + parts(under)[i] * (1 - strength));
 
-const light = valuesIn('/* Light. */\n:root');
-const dark = valuesIn(':root[data-theme="dark"]');
+const LIGHT = valuesIn('"white with a tenth of blue in it". */\n:root');
+const DARK = { ...LIGHT, ...valuesIn(':root[data-theme="dark"]') };
 
-test('the page colour in look.js is the one in styles.css', () => {
-  for (const [theme, saved] of [[light, 'light'], [dark, 'dark']]) {
-    const { meta } = open({ saved: { 'volvo-logbook:theme': saved } });
-    assert.equal(meta.content, theme.bg);
+// Runs `check` for each of the six colours, in light and in dark. It is given
+// a function that looks a colour up by name, as it would be on that page.
+function everyLook(check) {
+  for (const [key, , light, dark] of open().look.colours) {
+    const own = valuesIn(`[data-colour="${key}"]`);
+    for (const [theme, set, page] of [['light', LIGHT, light], ['dark', DARK, dark]]) {
+      check(`${key}, ${theme}`, (name) => colour(`var(--${name})`, { ...set, ...own }), page);
+    }
   }
+}
+
+test('the page tints in look.js are the ones in styles.css', () => {
+  everyLook((look, get, page) => assert.deepEqual(get('bg'), colour(page, {}), look));
+  const teal = open({ saved: { 'volvo-logbook:theme': 'dark', 'volvo-logbook:colour': 'teal' } });
+  assert.equal(teal.meta.content, '#141a1d');
 });
 
 test('words are readable in every colour, light and dark', () => {
-  const readable = (what, a, b) => {
-    const ratio = contrast(a, b);
-    assert.ok(ratio >= 4.5, `${what}: contrast is only ${ratio.toFixed(2)}`);
-  };
-  const white = parts('#ffffff');
-  for (const [key] of open().look.colours) {
-    const c = valuesIn(`[data-colour="${key}"]`);
-    assert.equal(Object.keys(c).length, 8, `${key} has all its shades`);
-    readable(`${key}: white on a light-mode button`, white, parts(c['accent-light']));
-    readable(`${key}: white on a dark-mode button`, white, parts(c['accent-dark']));
-    readable(`${key}: link on its wash, light`, parts(c['accent-light']), wash(c['accent-light'], 0.1, light.bg));
-    readable(`${key}: link on its wash, dark`, parts(c['link-dark']), wash(c['link-dark'], 0.16, dark.surface));
-    readable(`${key}: Undo, light`, parts(c['link-dark']), parts(light.undo));
-    readable(`${key}: Undo, dark`, parts(c['link-dark']), parts(dark.undo));
-    readable(`${key}: small words on the big card`, wash('#ffffff', 0.7, c['hero-1']), parts(c['hero-1']));
-  }
+  everyLook((look, get) => {
+    const readable = (words, behind, what, least = 4.5) => {
+      const ratio = contrast(words, behind);
+      assert.ok(ratio >= least, `${look}: ${what} has a contrast of only ${ratio.toFixed(2)}`);
+    };
+    // Ordinary, quiet and tappable words, on the page, a card and a box.
+    for (const words of ['text', 'muted', 'link']) {
+      for (const behind of ['bg', 'surface', 'field']) readable(get(words), get(behind), `${words} on ${behind}`);
+    }
+    readable(get('accent-text'), get('accent'), 'words on the main button');
+    readable(get('on-container'), get('container'), 'words on a big card or quiet button');
+    readable(get('undo-text'), get('undo'), 'the Undo bar');
+    readable(get('undo-link'), get('undo'), 'the word Undo');
+    // Status colours, as words and as a small label on a wash of themselves.
+    for (const status of ['overdue', 'soon', 'fine', 'unknown']) {
+      readable(get(status), get('surface'), `${status} on a card`);
+      readable(get(status), get('bg'), `${status} on the page`);
+      readable(get(status), blend(get(status), 0.12, get('surface')), `the ${status} label`);
+    }
+    readable(get('overdue'), get('danger'), 'red on a red card');
+    readable(get('muted'), get('danger'), 'quiet words on a red card');
+    readable(get('surface'), get('overdue'), 'the solid red label');
+  });
 });
 
 test('the page reads look.js before it reads its styles or anything else is drawn', () => {

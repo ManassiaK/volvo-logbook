@@ -3,7 +3,7 @@
 // light or dark and the app's colour, the monthly calendar nudge, sync with
 // the other device, and backup.
 //
-// Each section starts with a small coloured square (tile(), from icons.js),
+// Each section starts with a small coloured circle (tile(), from icons.js),
 // the way a phone's own Settings does, so a section can be found by colour.
 
 import { el, numberInput, field, checkRow, confirmButton, segmented, once, redraw } from '../ui.js';
@@ -38,7 +38,7 @@ function fold(name, icon, ...children) {
   return box;
 }
 
-// A card's heading with its coloured square in front.
+// A card's heading with its coloured circle in front.
 const heading = (icon, colour, text) => el('h2', { class: 'titled' }, tile(icon, colour), text);
 
 // ----- appearance -----
@@ -266,7 +266,7 @@ export async function render(root, ctx) {
     el('li', {}, el('button', { type: 'button', class: 'row-button', onclick }, label,
       el('div', { class: 'small muted' }, detail)));
 
-  // A row that leads to another screen: its coloured square, the words, and
+  // A row that leads to another screen: its coloured circle, the words, and
   // a count if there is one. The small arrow is added by styles.css.
   const goTo = (href, icon, label, detail, count = 0) =>
     el('li', {}, el('a', { href, class: 'nav-row' },

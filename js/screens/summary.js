@@ -224,10 +224,10 @@ function dueTile(rows) {
   const others = rows.slice(1).filter((r) => r.due.status === 'overdue' || r.due.status === 'unknown').length;
   // Items with no record sort below anything overdue or coming up. So if the
   // first row has no record, every other one counted here has none either.
-  const square = jobTile(item.id, item.name);
+  const badge = jobTile(item.id, item.name);
   return due.status === 'unknown'
-    ? box(due.status, square, item.name, 'No record, so assume due.', others > 0 && `${others} more like it`)
-    : box(due.status, square, item.name, `${STATUS_LABEL[due.status]}: ${fmtDue(due)}`,
+    ? box(due.status, badge, item.name, 'No record, so assume due.', others > 0 && `${others} more like it`)
+    : box(due.status, badge, item.name, `${STATUS_LABEL[due.status]}: ${fmtDue(due)}`,
         others > 0 && `and ${others} more overdue or with no record`);
 }
 

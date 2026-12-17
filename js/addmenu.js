@@ -1,4 +1,4 @@
-// addmenu.js: the round + button in the corner of Due and Summary. A tap
+// addmenu.js: the + button in the corner of Due and Summary. A tap
 // opens it into the three things there are to add: a repair, a problem or a
 // fill-up.
 //
@@ -7,13 +7,13 @@
 // itself, so it stays put while the page scrolls or redraws underneath it.
 
 import { el } from './ui.js';
-import { picture, tile } from './icons.js';
+import { picture } from './icons.js';
 
 // From the top down. The one used most is last, nearest the thumb.
 const CHOICES = [
-  { href: '#problem/new', words: 'Problem', icon: 'warning', colour: 'red' },
-  { href: '#service/new', words: 'Repair', icon: 'spanner', colour: 'orange' },
-  { href: '#fillup', words: 'Fill-up', icon: 'pump', colour: 'blue' },
+  { href: '#problem/new', words: 'Problem', icon: 'warning' },
+  { href: '#service/new', words: 'Repair', icon: 'spanner' },
+  { href: '#fillup', words: 'Fill-up', icon: 'pump' },
 ];
 
 const button = el('button', {
@@ -21,8 +21,8 @@ const button = el('button', {
   onclick: () => setOpen(!isOpen()),
 }, picture('plus'));
 // The choices are ordinary links, so app.js moves between screens as usual.
-const menu = el('div', { class: 'add-menu', id: 'add-menu' }, CHOICES.map(({ href, words, icon, colour }) =>
-  el('a', { href, class: 'add-choice', onclick: () => setOpen(false) }, words, tile(icon, colour))));
+const menu = el('div', { class: 'add-menu', id: 'add-menu' }, CHOICES.map(({ href, words, icon }) =>
+  el('a', { href, class: 'add-choice', onclick: () => setOpen(false) }, picture(icon), words)));
 // While it is open the page behind is dimmed, and a tap on it closes the menu.
 const dim = el('div', { class: 'add-dim', onclick: () => setOpen(false) });
 const corner = el('div', { class: 'add' }, menu, button);
