@@ -38,6 +38,12 @@ const SHAPES = {
   ],
   // A bell: reminders.
   bell: ['M6.5 16.5v-5a5.5 5.5 0 0 1 11 0v5l1.5 2h-14z', 'M10.2 20.5a2 2 0 0 0 3.6 0'],
+  // A painter's palette: appearance. And a plain tick, for the colour in use.
+  palette: [
+    'M12 4a8 8 0 0 0 0 16c1.3 0 1.9-.9 1.7-2-.3-1.5.5-2.5 2-2.5h1.8c1.5 0 2.5-1.1 2.5-2.8C20 7.6 16.4 4 12 4z',
+    'M8 11.5h.01', 'M10.5 7.9h.01', 'M14.8 8.3h.01',
+  ],
+  tick: ['M6 12.5l4 4 8-9'],
   // A loudspeaker: sounds.
   speaker: ['M4 10v4h3.2l4.3 3.8V6.2L7.2 10z', 'M15 9.6a3.4 3.4 0 0 1 0 4.8', 'M17.6 7a7 7 0 0 1 0 10'],
   // Two arrows chasing each other round: automatic sync.

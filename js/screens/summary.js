@@ -11,7 +11,7 @@
 // an update a card at the very top says what is new (news.js). Before anything
 // has been logged there is one card that says how to start, and no charts.
 
-import { el, figure, textInput, redraw } from '../ui.js';
+import { el, figure, textInput, segmented, redraw } from '../ui.js';
 import { getAll, getSetting, setSetting } from '../db.js';
 import { LAST_BACKUP_KEY } from '../backup.js';
 import { cloudStatus } from '../cloud.js';
@@ -20,7 +20,7 @@ import {
   costPerMile, monthlySpending, yearlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
 } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
-import { lineChart, columnChart, averageKey, dataTable, timeButtons } from '../charts.js';
+import { lineChart, columnChart, averageKey, dataTable } from '../charts.js';
 import { startOf, firstMonthOf, rangesToOffer, pickRange } from '../ranges.js';
 import { emptyState } from '../drawings.js';
 import { SEEN_KEY, newsSince } from '../news.js';
@@ -147,7 +147,7 @@ function timed({ which, items, isIn, draw }) {
   show(current);
   return [
     above,
-    offered.length > 0 && timeButtons(offered, current, (range) => {
+    offered.length > 0 && segmented('How far back', offered, current.key, (range) => {
       chosen[which] = range.key;
       above.classList.add('picked'); // the new line draws itself (styles.css)
       show(range);

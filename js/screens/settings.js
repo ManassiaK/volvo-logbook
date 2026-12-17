@@ -1,11 +1,12 @@
 // Settings screen: update the odometer without a fill-up ("lazy mode"),
-// links to the car details, the schedule editor, setup and the photo inbox, the monthly
-// calendar nudge, sync with the other device, and backup.
+// links to the car details, the schedule editor, setup and the photo inbox,
+// light or dark and the app's colour, the monthly calendar nudge, sync with
+// the other device, and backup.
 //
 // Each section starts with a small coloured square (tile(), from icons.js),
 // the way a phone's own Settings does, so a section can be found by colour.
 
-import { el, numberInput, field, checkRow, confirmButton, once, redraw } from '../ui.js';
+import { el, numberInput, field, checkRow, confirmButton, segmented, once, redraw } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
 import { estimateOdometer, odometerDoubt } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
@@ -20,7 +21,7 @@ import { VERSION, RELEASED } from '../version.js';
 import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
 import { play, soundsOn, setSoundsOn } from '../sound.js';
 import { withUndo } from '../undo.js';
-import { tile } from '../icons.js';
+import { tile, picture } from '../icons.js';
 
 export const title = 'Settings';
 
@@ -39,6 +40,29 @@ function fold(name, icon, ...children) {
 
 // A card's heading with its coloured square in front.
 const heading = (icon, colour, text) => el('h2', { class: 'titled' }, tile(icon, colour), text);
+
+// ----- appearance -----
+// look.js does the changing, and the page follows at once, so nothing here
+// has to be redrawn but the row of samples itself.
+function colourPicker() {
+  const { colours, colour, setColour } = window.look;
+  const buttons = colours.map(([key, name]) => el('button', {
+    type: 'button', class: 'swatch-button', 'data-colour': key,
+    onclick: () => { setColour(key); light(); },
+  }, el('span', { class: 'blob' }, picture('tick')), name));
+  const light = () => colours.forEach(([key], i) => buttons[i].setAttribute('aria-pressed', String(key === colour())));
+  light();
+  return el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, buttons);
+}
+
+function appearanceCard() {
+  const { themes, theme, setTheme } = window.look;
+  return el('div', { class: 'card' },
+    heading('palette', 'teal', 'Appearance'),
+    segmented('Light or dark', themes.map(([key, label]) => ({ key, label })), theme(), ({ key }) => setTheme(key)),
+    colourPicker(),
+    el('p', { class: 'small muted' }, 'On this device only. Automatic follows your phone.'));
+}
 
 export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
@@ -284,6 +308,8 @@ export async function render(root, ctx) {
           waiting === 0 ? 'Nothing waiting'
             : `${waiting} ${waiting === 1 ? 'photo' : 'photos'} waiting to be entered`,
           waiting))),
+
+    appearanceCard(),
 
     el('div', { class: 'card' },
       heading('bell', 'red', 'Reminders'),

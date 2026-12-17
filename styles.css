@@ -5,7 +5,7 @@
    instead of tick boxes, and a rounded tab bar that floats over the page.
 
    The file runs in this order:
-     1. Colours and sizes (light, then dark)
+     1. Colours and sizes (the six to choose from, then light, then dark)
      2. The page frame: title and back arrow, scrolling area, tab bar and
         its counts, the Save bar above the keyboard, the Undo bar, the +
      3. Building blocks: cards, buttons, text boxes, switches, lists,
@@ -18,7 +18,53 @@
 
 /* ---------- 1. Colours and sizes used everywhere ----------
    Defined once here as "custom properties" so a colour can be changed in
-   one place. The second block swaps them when the device is in dark mode. */
+   one place. There are three parts:
+     - the six colours to choose from in Settings, a block of shades each
+     - everything in its light version
+     - the same again for dark
+   look.js labels the page with data-theme and data-colour, and that decides
+   which of them are used. */
+
+/* The colours to choose from. All six have the same steps from light to dark,
+   so words are as easy to read in any of them (tests/look.test.js measures).
+     accent  fills the main buttons             (light mode, dark mode)
+     link    the same as text, on a dark page   (light mode uses the accent)
+     bar     lines and columns in charts: picked to stand apart from the orange
+             beside them, for colour-blind eyes too
+     hero    the slope of colour on the two big cards, from its lit corner down */
+:root, [data-colour="blue"] {
+  --accent-light: #1a56b0;  --accent-dark: #2a74d8;  --link-dark: #78b2ff;
+  --bar-light: #257de0;     --bar-dark: #338ced;
+  --hero-1: #1f4f96;  --hero-2: #14365c;  --hero-3: #0d2540;   /* as on the app's icon */
+}
+[data-colour="teal"] {
+  --accent-light: #03686c;  --accent-dark: #088187;  --link-dark: #5bc2c7;
+  --bar-light: #028f95;     --bar-dark: #039ea5;
+  --hero-1: #015d61;  --hero-2: #003e41;  --hero-3: #002b2d;
+}
+[data-colour="green"] {
+  --accent-light: #026d36;  --accent-dark: #048543;  --link-dark: #79c38e;
+  --bar-light: #03703d;     --bar-dark: #4db57a;
+  --hero-1: #0d6231;  --hero-2: #163f24;  --hero-3: #0f2b18;
+}
+[data-colour="purple"] {
+  --accent-light: #643fab;  --accent-dark: #815ad2;  --link-dark: #baa3fd;
+  --bar-light: #8861db;     --bar-dark: #9570e9;
+  --hero-1: #583d92;  --hero-2: #392b5a;  --hero-3: #271d3f;
+}
+[data-colour="berry"] {
+  --accent-light: #9c1e65;  --accent-dark: #c23982;  --link-dark: #f78dbe;
+  --bar-light: #a4277a;     --bar-dark: #bc378d;
+  --hero-1: #872659;  --hero-2: #551f3a;  --hero-3: #3b1528;
+}
+/* The bars are a slate blue here: plain grey ones look switched off. */
+[data-colour="graphite"] {
+  --accent-light: #4e5c6e;  --accent-dark: #66768b;  --link-dark: #a4b1c2;
+  --bar-light: #4976b1;     --bar-dark: #5b88c5;
+  --hero-1: #475261;  --hero-2: #2f363e;  --hero-3: #20252b;
+}
+
+/* Light. */
 :root {
   /* The page, the cards on it, and the text boxes inside the cards. */
   --bg: #f1f2f6;
@@ -30,14 +76,16 @@
   --card-line: transparent;     /* cards are lifted by a shadow in light mode */
   --shadow: 0 1px 2px rgb(15 23 34 / 0.05), 0 6px 20px rgb(15 23 34 / 0.05);
 
-  /* The one accent colour. --accent fills the main buttons, --link is the
-     same blue used as text (links, the lit tab), and --tint is a faint wash
-     of it for the quieter buttons. */
-  --accent: #1a56b0;
+  /* The one accent colour, taken from the block above that was chosen.
+     --accent fills the main buttons, --link is the same colour used as text
+     (links, the lit tab), and --tint is a faint wash of it for the quieter
+     buttons. color-mix(... 10%, transparent) is "this colour, at a tenth of
+     its strength". */
+  --accent: var(--accent-light);
   --accent-text: #ffffff;
-  --link: #1a56b0;
-  --tint: rgb(26 86 176 / 0.1);
-  --accent-glow: rgb(26 86 176 / 0.32);  /* the shadow under a filled button */
+  --link: var(--accent-light);
+  --tint: color-mix(in srgb, var(--link) 10%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 32%, transparent);  /* the shadow under a filled button */
   --tint-danger: rgb(192 39 29 / 0.09);
   --press: rgb(15 23 34 / 0.06); /* laid over a row while a finger is on it */
   --switch-off: #d3d7de;
@@ -72,7 +120,7 @@
 
   /* The Undo bar, and the word Undo on it. */
   --undo: #2a303a;
-  --undo-link: #8fc0ff;
+  --undo-link: var(--link-dark);
 
   /* Two "springs": ways of moving that run a little past the target and
      settle back, like something with weight. Used wherever a thing is let
@@ -91,42 +139,41 @@
   /* How far the tab bar floats above the bottom edge. On an iPhone it sits
      just above the home bar; env(...) is the phone telling us how tall that is. */
   --tab-bottom: max(12px, calc(env(safe-area-inset-bottom) - 8px));
-  color-scheme: light dark;
+  color-scheme: light;   /* the browser's own parts too: date pickers, scrollbars */
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0c10;
-    --surface: #16191f;
-    --field: #20242c;
-    --text: #f0f3f7;
-    --muted: #98a2af;
-    --line: #292e37;
-    --card-line: rgb(255 255 255 / 0.06); /* a faint edge instead of a shadow */
-    --shadow: none;
+/* Dark. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0c10;
+  --surface: #16191f;
+  --field: #20242c;
+  --text: #f0f3f7;
+  --muted: #98a2af;
+  --line: #292e37;
+  --card-line: rgb(255 255 255 / 0.06); /* a faint edge instead of a shadow */
+  --shadow: none;
 
-    --accent: #2a74d8;
-    --accent-text: #ffffff;
-    --link: #78b2ff;
-    --tint: rgb(90 160 255 / 0.16);
-    --accent-glow: rgb(42 116 216 / 0.38);
-    --tint-danger: rgb(255 138 128 / 0.13);
-    --press: rgb(255 255 255 / 0.07);
-    --switch-off: #3a404a;
+  --accent: var(--accent-dark);
+  --link: var(--link-dark);
+  --tint: color-mix(in srgb, var(--link) 16%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 38%, transparent);
+  --tint-danger: rgb(255 138 128 / 0.13);
+  --press: rgb(255 255 255 / 0.07);
+  --switch-off: #3a404a;
 
-    --overdue: #ff8a80;
-    --soon: #f0b660;
-    --fine: #6fd49b;
-    --unknown: #b7a8f0;
+  --overdue: #ff8a80;
+  --soon: #f0b660;
+  --fine: #6fd49b;
+  --unknown: #b7a8f0;
 
-    --segment: #3c444f;
-    --raised: #2a303a;
-    --undo: #3a424f;
+  --segment: #3c444f;
+  --raised: #2a303a;
+  --undo: #3a424f;
 
-    --glass: rgb(32 36 44 / 0.72);
-    --glass-line: rgb(255 255 255 / 0.1);
-    --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
-  }
+  --glass: rgb(32 36 44 / 0.72);
+  --glass-line: rgb(255 255 255 / 0.1);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
 }
 
 * { box-sizing: border-box; }
@@ -303,7 +350,7 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* The tab you are on: blue, with a faint blue patch behind it. */
+/* The tab you are on: the app's colour, with a faint patch of it behind. */
 .tab-bar a[aria-current="page"] {
   color: var(--link);
   background: var(--tint);
@@ -314,7 +361,7 @@ body {
 /* The icon of the tab you just chose pops up to size. */
 .tab-bar a[aria-current="page"] svg { animation: tab-pop 0.45s var(--spring-soft); }
 
-/* The blue patch is one shape that slides from tab to tab, rather than four
+/* The patch is one shape that slides from tab to tab, rather than four
    that switch on and off. :has() asks "which tab is lit?" and sets --tab to
    its position (0 to 3); the patch moves that many tab-widths along. A
    browser too old for :has() skips this block and keeps the plain patches. */
@@ -339,7 +386,7 @@ body {
 .tab-bar a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
 
 /* A small count at the corner of a tab's icon: overdue items on Due (red),
-   photos waiting on Settings (blue). badges.js fills it in, and hides it
+   photos waiting on Settings (the app's colour). badges.js fills it in, and hides it
    when there is nothing to count. */
 .tab-bar .badge {
   position: absolute;
@@ -574,8 +621,9 @@ a { color: var(--link); text-decoration: none; font-weight: 500; }
 }
 
 /* ----- buttons -----
-   Three strengths: filled blue for the main action on a screen, a faint
-   blue wash (.outline) for secondary ones, and plain blue text (.plain). */
+   Three strengths: filled with the app's colour for the main action on a
+   screen, a faint wash of it (.outline) for secondary ones, and plain words
+   in it (.plain). */
 button {
   font: inherit;
   font-weight: 600;
@@ -589,7 +637,7 @@ button {
   touch-action: manipulation;  /* no double-tap zoom, so taps register at once */
   -webkit-user-select: none;
   user-select: none;
-  /* A thin highlight along the top edge and a soft blue shadow underneath
+  /* A thin highlight along the top edge and a soft glow underneath
      make the main button look raised off the card. */
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 5px 14px var(--accent-glow);
   /* This is how it comes back UP after a press: unhurried, and springing a
@@ -615,7 +663,7 @@ button:focus-visible { border-radius: var(--radius); }
 button.wide { width: 100%; margin-top: 10px; }
 /* The quieter kinds lie flat on the card, so they have no shadow. */
 button.outline, .button-link.outline { background: var(--tint); color: var(--link); box-shadow: none; }
-/* A link that is the main thing to do on its screen: the same filled blue. */
+/* A link that is the main thing to do on its screen: filled the same way. */
 .button-link.filled {
   justify-content: center;
   padding: 0 24px;
@@ -663,7 +711,7 @@ button.danger.armed { background: var(--overdue); color: var(--surface); animati
 /* ----- text boxes -----
    Filled boxes with no outline. The box is really the row around the input
    (.field-row), so the unit ("mi", "$") can sit inside it at the right. A
-   blue ring appears while it is being typed in. */
+   ring appears while it is being typed in. */
 .field { margin-bottom: 10px; }
 .field label, .field .label, .minor-field label {
   display: block;
@@ -992,9 +1040,9 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
 
 /* ----- Fill-up ----- */
 
-/* The dial card at the top of the blank form. It wears the colours of the
-   app's icon (navy, white arc, amber needle) in light and dark mode alike,
-   so its colours are written out here rather than taken from the top. */
+/* The dial card at the top of the blank form. It looks like the app's icon
+   (a deep slope of colour, white arc, amber needle), the same in light and
+   dark mode. The slope is --hero-1 to --hero-3 of the colour chosen. */
 .hero {
   display: flex;
   align-items: center;
@@ -1007,11 +1055,12 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
 /* The MPG card on Summary (.panel) wears the same colours. */
 .hero, .panel {
   border-radius: var(--radius-card);
-  /* Two layers: a soft glow from the top left corner, over a navy slope. */
+  /* Two layers: a soft glow from the top left corner, over a slope from the
+     chosen colour down to a very dark version of it. The same in light and dark. */
   background:
     radial-gradient(130% 150% at 0% 0%, rgb(255 255 255 / 0.16), transparent 55%),
-    linear-gradient(135deg, #1f4f96, #14365c 55%, #0d2540);
-  box-shadow: 0 8px 22px rgb(20 54 92 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    linear-gradient(135deg, var(--hero-1), var(--hero-2) 55%, var(--hero-3));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--hero-2) 30%, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.08);
   color: #fff;
   font-weight: 400;
 }
@@ -1061,7 +1110,7 @@ a.hero::after {
   margin-right: 6px;
   border-radius: 50%;
   background: #58d69a;
-  color: #0d2540;
+  color: var(--hero-3);
   font-size: 10px;
   letter-spacing: 0;
   vertical-align: 1px;
@@ -1091,7 +1140,7 @@ a.hero::after {
 .dial-track { stroke: rgb(255 255 255 / 0.2); stroke-width: 6; }
 /* --fill is how much of the arc is lit, out of 100. */
 .dial-value { stroke: #fff; stroke-width: 6; stroke-dasharray: var(--fill) 100; }
-.dial-mark { stroke: #14365c; stroke-width: 1.6; stroke-linecap: butt; }
+.dial-mark { stroke: var(--hero-2); stroke-width: 1.6; stroke-linecap: butt; }
 /* --to is the angle the needle ends up at. It turns about the dial's centre. */
 .dial-needle {
   stroke: #f6a821;
@@ -1099,7 +1148,7 @@ a.hero::after {
   transform: rotate(var(--to));
   transform-origin: 32px 32px;
 }
-.dial-hub { fill: #f6a821; stroke: #14365c; stroke-width: 1.5; }
+.dial-hub { fill: #f6a821; stroke: var(--hero-2); stroke-width: 1.5; }
 
 /* Gallons and total paid share a row. */
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1323,8 +1372,10 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .more > summary::after { right: 20px; }
 .more[open] > summary { margin-bottom: 12px; }
 
-/* The time buttons under a chart: a track, and a patch that slides along it
-   to the one that is on. --count is how many there are and --at which is on. */
+/* A row of choices with one on (segmented() in ui.js): the time buttons under
+   a chart, and Light or Dark in Settings. It is a track, and a patch that
+   slides along it to the one that is on. --count is how many there are and
+   --at which is on. */
 .segments {
   position: relative;
   display: grid;
@@ -1361,7 +1412,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .segments button::after { content: ""; position: absolute; inset: -6px 0; }  /* more room for the thumb */
 .segments button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .segments button:focus-visible { border-radius: 9px; }
-/* On the navy card everything is a shade of white. */
+/* On the coloured card everything is a shade of white. */
 .panel .segments { background: rgb(255 255 255 / 0.12); margin-bottom: 6px; }
 .panel .segments::before { background: rgb(255 255 255 / 0.22); box-shadow: none; }
 .panel .segments button { color: rgb(255 255 255 / 0.8); }
@@ -1401,10 +1452,8 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 /* ----- Charts -----
    Chart colours are separate from the status colours above, so "orange"
    on a chart is never mistaken for "coming up". */
-:root { --series-1: #257de0; --series-2: #f47230; }
-@media (prefers-color-scheme: dark) {
-  :root { --series-1: #338ced; --series-2: #e76624; }
-}
+:root { --series-1: var(--bar-light); --series-2: #f47230; }
+:root[data-theme="dark"] { --series-1: var(--bar-dark); --series-2: #e76624; }
 
 /* The colours a line chart is drawn in, named here so that a card with a
    different background can swap the whole set (as .panel does below). */
@@ -1418,11 +1467,11 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   position: relative;
   max-width: 560px;
 }
-/* On the navy card: a white line, and an amber dot like the dial's needle. */
+/* On the coloured card: a white line, and an amber dot like the dial's needle. */
 .panel .chart {
   --chart-line: #fff;
   --chart-dot: #f6a821;
-  --chart-ring: #14365c;
+  --chart-ring: var(--hero-2);
   --chart-grid: rgb(255 255 255 / 0.13);
   --chart-text: rgb(255 255 255 / 0.75);
   --chart-fade: 0.3;
@@ -1529,6 +1578,37 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .drawing .lens { fill: var(--surface); fill-opacity: 0.75; stroke: var(--link); stroke-width: 3.5; }
 
 /* ----- Settings odds and ends ----- */
+/* The colours to choose from: round samples with their names underneath. Each
+   carries its own data-colour, so it is painted from its own block of shades. */
+.swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; max-width: 560px; margin: 16px -6px 8px; }
+.swatch-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 6px 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.swatch-button:active { box-shadow: none; }
+.swatch-button .blob {
+  display: grid;
+  place-items: center;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-dark), var(--hero-1));
+  color: #fff;
+  transition: box-shadow 0.25s;
+}
+.swatch-button .picture { stroke-width: 2.6; opacity: 0; scale: 0.4; transition: opacity 0.15s, scale 0.35s var(--spring); }
+/* The one that is on: a tick in it and a ring round it. */
+.swatch-button[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.swatch-button[aria-pressed="true"] .blob { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5.5px var(--accent-dark); }
+.swatch-button[aria-pressed="true"] .picture { opacity: 1; scale: 1; }
 .import-area:empty { display: none; }
 .import-area { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 12px; }
 /* The "New version ready" bar that app.js puts above the screen. */
@@ -1735,6 +1815,13 @@ details.opened-by-tap[open] > :not(summary) { animation: fold-in 0.3s cubic-bezi
 @keyframes dial-fill { from { stroke-dasharray: 0 100; } }
 .dial-needle { animation: dial-swing 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s backwards; }
 .dial-value { animation: dial-fill 0.9s cubic-bezier(0.3, 1, 0.5, 1) 0.1s backwards; }
+
+/* ----- changing colour -----
+   Backgrounds and edges fade from the old colour to the new one. Words change
+   at once: their colour is handed down from box to box, and each would start
+   its fade only after the one around it had finished. Buttons are left out, or
+   the one just tapped would lose its spring. */
+.recolouring, .recolouring :not(button, button *) { transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s !important; }
 
 /* Some people set their phone to "reduce motion". Then nothing slides or fades. */
 @media (prefers-reduced-motion: reduce) {

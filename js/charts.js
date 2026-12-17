@@ -7,7 +7,6 @@
 //   lineChart(...)    one line over time (MPG, price per gallon)
 //   columnChart(...)  stacked columns per month (spending)
 //   dataTable(...)    the same numbers as a plain table
-//   timeButtons(...)  "3 months, 6 months, 1 year, All" under a chart
 //   dial(...)         the arc and needle on the Fill-up screen
 //
 // Each chart shows exact values when you hover, tap, or use the arrow keys.
@@ -269,29 +268,6 @@ export function columnChart({ months, format, name }) {
       el('span', {}, el('span', { class: 'swatch fuel' }), 'Fuel'),
       el('span', {}, el('span', { class: 'swatch other' }), 'Services, repairs and other')),
     chart, tip.node);
-}
-
-/**
- * The row of buttons under a chart that says how far back it goes.
- *   offered  the ranges to choose from (rangesToOffer() in ranges.js)
- *   current  the one that is on
- *   onPick   called with the range that was tapped
- *
- * It is one track with a lighter patch behind the choice that is on. The
- * patch slides: styles.css works out where it goes from --at and --count.
- */
-export function timeButtons(offered, current, onPick) {
-  const bar = el('div', { class: 'segments', role: 'group', 'aria-label': 'How far back', style: `--count: ${offered.length}` });
-  const buttons = offered.map((range) => el('button', {
-    type: 'button', onclick: () => { light(range); onPick(range); },
-  }, range.label));
-  function light(range) {
-    bar.style.setProperty('--at', offered.indexOf(range));
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(offered[i] === range)));
-  }
-  light(current);
-  bar.append(...buttons);
-  return bar;
 }
 
 /**

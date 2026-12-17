@@ -15,6 +15,10 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 23, date: '2026-12-16', items: [
+    ['Choose your colour', 'Six to pick from, under Appearance in Settings. The buttons, charts and big cards all change to match.'],
+    ['Light, dark or automatic', 'Keep the app one way all the time, or let it follow your phone as before.'],
+  ] },
   { version: 22, date: '2026-12-16', items: [
     ['Time buttons on the charts', 'See the last 3 months, 6 months, a year, or everything. They appear once you have logged enough to choose from.'],
     ['A + button', 'On Due and Summary. It opens into Fill-up, Repair and Problem, so you can add anything from one place.'],

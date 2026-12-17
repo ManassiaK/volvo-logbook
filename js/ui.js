@@ -70,6 +70,30 @@ export function checkRow(checkbox, labelText) {
   return el('label', { class: 'check' }, checkbox, labelText);
 }
 
+/**
+ * A row of choices where exactly one is on, like "3 months, 6 months, All".
+ *   name     what is being chosen, for screen readers
+ *   options  [{ key, label }]
+ *   current  the key of the one that is on
+ *   onPick   called with the option that was tapped
+ *
+ * It is one track with a lighter patch behind the choice that is on. The
+ * patch slides: styles.css works out where it goes from --at and --count.
+ */
+export function segmented(name, options, current, onPick) {
+  const bar = el('div', { class: 'segments', role: 'group', 'aria-label': name, style: `--count: ${options.length}` });
+  const buttons = options.map((option) => el('button', {
+    type: 'button', onclick: () => { light(option.key); onPick(option); },
+  }, option.label));
+  function light(key) {
+    bar.style.setProperty('--at', options.findIndex((option) => option.key === key));
+    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(options[i].key === key)));
+  }
+  light(current);
+  bar.append(...buttons);
+  return bar;
+}
+
 // Wraps a form's submit handler so a double tap cannot save the same thing
 // twice: further submits are ignored until the first one has finished.
 export function once(handler) {

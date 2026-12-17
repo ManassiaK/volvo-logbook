@@ -19,13 +19,13 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 
 ## Screens
 
-Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a blue count of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
+Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a count, in the app's colour, of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
 
 Due and Summary have a round + button in the corner. It opens into Problem, Repair and Fill-up; saving or cancelling returns to the tab it was opened from.
 
 A screen or list with nothing in it yet shows a small drawing, a sentence and one button to get started. Before anything is logged, that is nearly all of Summary.
 
-After an update, Summary opens with a "What's new" card and its tab has a blue dot, until "Got it" is tapped. The whole list is behind the version number at the bottom of Settings.
+After an update, Summary opens with a "What's new" card and its tab has a dot, until "Got it" is tapped. The whole list is behind the version number at the bottom of Settings.
 
 Delete takes one tap. After a delete, or a change to an entry, a dark bar above the tabs offers Undo for eight seconds. Undo brings back everything that went with it: the photo, and the "last done" of a maintenance item.
 
@@ -63,6 +63,7 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - Photo inbox.
 - Reminders: monthly odometer nudge for the calendar.
 - Automatic sync, Sync by hand, Backup (see below).
+- Appearance (per device): Automatic, Light or Dark, where Automatic follows the phone; and a colour for the app, from Blue, Teal, Green, Purple, Berry and Graphite. The buttons, links, charts and the two big cards follow it. Red, amber and green still mean overdue, due soon and fine, whatever the colour. The icon and launch screen stay as they are.
 - Sounds on or off (per device).
 - The version number.
 

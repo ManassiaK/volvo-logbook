@@ -5,10 +5,12 @@
   <!-- viewport-fit=cover lets the app use the whole screen on phones with a notch;
        styles.css then pads around the notch and home bar. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- The colour a browser paints its own bars around the page. Matching the
-       page background (--bg in styles.css, light and dark) makes them blend in. -->
-  <meta name="theme-color" content="#f1f2f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0a0c10" media="(prefers-color-scheme: dark)">
+  <!-- The colour a browser paints its own bars around the page. look.js, just
+       below, changes it to match the page in light or dark. -->
+  <meta name="theme-color" content="#f1f2f6">
+  <!-- Light or dark, and the colour chosen in Settings. This runs before the
+       page is drawn, so the app never opens in the wrong colours first. -->
+  <script src="js/look.js"></script>
   <title>Volvo Logbook</title>
   <!-- These lines let a phone install the app to its home screen. -->
   <link rel="manifest" href="manifest.webmanifest">
