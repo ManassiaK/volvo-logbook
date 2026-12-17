@@ -1,4 +1,5 @@
-// insights.js: what the figures mean, in plain words, for the card on Summary.
+// insights.js: what the figures mean, in plain words, for Summary and the
+// chart screens.
 // Pure: records in, sentences out, tested in tests/insights.test.js.
 //
 // The rule for every one of them: say it only when it is both true and worth
@@ -24,6 +25,22 @@ export function insights(fillups, now, most = 2) {
   if (!newest || +now - Date.parse(newest.date) > 60 * DAY) return [];
   return [bestTank(sorted), economy(sorted), fuelMonth(sorted, now), price(sorted)]
     .filter(Boolean).slice(0, most);
+}
+
+/**
+ * How the last tank compares with the ones before it, as a short sentence for
+ * under the big MPG figure. Null until there are three before it to go by.
+ */
+export function versusUsual(segments) {
+  const tanks = segments.filter((s) => s.valid);
+  const last = tanks.pop();
+  if (tanks.length < 3) return null;
+  const change = last.mpg / averageMpg(tanks) - 1;
+  const size = Math.abs(change);
+  if (size < 0.02) return 'About the same as usual';
+  const word = change > 0 ? 'better' : 'worse';
+  if (size < 0.06) return `A little ${word} than usual`;
+  return size < 0.15 ? `${change > 0 ? 'Better' : 'Worse'} than usual` : `Much ${word} than usual`;
 }
 
 /** The last tank beat every one before it. Needs five before it to beat. */

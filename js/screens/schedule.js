@@ -13,6 +13,7 @@ import { jobTile } from '../icons.js';
 import { emptyState } from '../drawings.js';
 
 export const title = 'Maintenance schedule';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 export const tab = 'settings';
 
 export async function render(root, ctx) {

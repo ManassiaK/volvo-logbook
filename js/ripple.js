@@ -12,7 +12,7 @@
 // Everything that can be pressed. A sheet is pinned inside the thing itself,
 // so each of these has "position: relative" (or similar) in styles.css.
 const PRESSABLE = [
-  'button', '.button-link', '.hero-edit', 'a.hero', 'a.headline-row', '.tab-bar a', '.back', '.add-choice',
+  'button', '.button-link', '.hero-edit', 'a.hero', 'a.headline-row', 'a.panel', '.tab-bar a', '.back', '.add-choice',
   '.history a', 'a.due-main', '.check', 'summary',
 ].join(', ');
 
@@ -90,10 +90,17 @@ export function startRipples() {
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
     const target = event.target.closest(PRESSABLE);
     if (!target) return;
-    press = { begin() { this.letGo ??= start(target, event.clientX, event.clientY); } };
+    press = { x: event.clientX, y: event.clientY, begin() { this.letGo ??= start(target, event.clientX, event.clientY); } };
     const mine = press;
     if (event.pointerType === 'touch') press.timer = setTimeout(() => mine.begin(), WAIT);
     else press.begin();
+  }, { passive: true });
+
+  // A finger sliding along is not pressing: it is swiping a row (swipe.js) or
+  // dragging something. The wave fades, or never starts.
+  document.addEventListener('pointermove', (event) => {
+    if (press && event.isPrimary && event.pointerType === 'touch' &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) end();
   }, { passive: true });
 
   document.addEventListener('pointerup', () => {

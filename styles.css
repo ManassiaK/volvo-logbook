@@ -146,6 +146,8 @@
   --radius-pill: 999px;  /* as round as it will go: buttons */
   /* The big title: as large as fits, between 28 and 34 pixels. */
   --title-size: clamp(28px, 7.6vw, 34px);
+  /* The slim bar at the top, under the phone's clock. */
+  --bar-height: calc(60px + env(safe-area-inset-top));
   --tab-height: 68px;
   /* Extra room under the tabs. On an iPhone this is where the home bar is;
      env(...) is the phone telling us how tall that is. */
@@ -215,19 +217,38 @@ strong { font-weight: 500; }
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  /* The title bar lies over the top of this box. The padding keeps the screen
+     clear of it: a slim bar's worth, and --extra more under a large title. */
+  padding-top: calc(var(--bar-height) + var(--extra, 0px));
+  scroll-padding-top: var(--bar-height);
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
 
-/* The title. Once the screen below has been scrolled (app.js adds the
-   "scrolled" class) the strip behind it takes on the colour of a card, so it
-   is clear that things are sliding underneath. */
+/* The title bar, over the top of the scrolling box. Once the screen has been
+   scrolled (title.js adds the "scrolled" class) it takes on the colour of a
+   card, so it is clear that things are sliding underneath. */
 .app-header {
-  flex: none;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 9;
+  height: var(--bar-height);
   padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+  background: var(--bg);
   transition: background-color 0.2s;
+  pointer-events: none;     /* a finger on the title can still scroll the page */
 }
+.app-header a { pointer-events: auto; }
 .app-header.scrolled { background: var(--surface); }
+/* A large title hangs below the bar, so the bar's colour reaches down behind
+   it, and draws up again as the title shrinks. */
+.app-header::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 calc(var(--extra, 0px) * (var(--shrunk, 1) - 1));
+  background: inherit;
+}
 /* The row the title sits in. It is always as tall as the big title, so the
    screen below does not shift when the title changes size. */
 .title-row {
@@ -248,11 +269,25 @@ strong { font-weight: 500; }
 /* A screen opened from inside another one ("deep", set by app.js) has a back
    arrow, and a smaller title beside it that is cut short with "…" rather
    than wrapping onto a second line. */
-.app-header.deep h1 {
+.app-header.deep h1, .big-title h1 {
   font-size: 22px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* The large title that shrinks (title.js). It is the same slim title, drawn
+   larger and lower down: --shrunk goes from 0 to 1 as the page scrolls, so
+   "1 - shrunk" is how much of that is left. --extra is the room it gets, and
+   --indent moves it back to the left edge, from beside the arrow. */
+.big-title { --extra: 36px; --indent: 0px; --larger: 0.6; }
+.big-title.deep-title { --extra: 56px; --indent: 40px; }
+@media (max-width: 400px) { .big-title { --larger: 0.45; } }
+@media (max-width: 350px) { .big-title { --larger: 0.3; } }
+.big-title h1 {
+  --left: calc(1 - var(--shrunk, 0));
+  transform: translate(calc(var(--indent) * -1 * var(--left)), calc(var(--extra) * var(--left)))
+    scale(calc(1 + var(--larger) * var(--left)));
+  transform-origin: 0 50%;
 }
 /* The back arrow. */
 .back {
@@ -286,10 +321,9 @@ strong { font-weight: 500; }
   margin: 0 auto;
   outline: none;
 }
-/* While one screen slides off and the next slides on (app.js adds "sliding"),
-   whatever pokes out past the edges is cut off rather than making the page
-   scroll sideways. */
-#screen.sliding { overflow: hidden; overflow: clip; }
+/* While one screen takes over from another (app.js adds "moving"), whatever
+   pokes out past the edges is cut off rather than making the page scroll. */
+#screen.moving { overflow: hidden; overflow: clip; }
 /* The screen on its way out. app.js sets where it is pinned. */
 .leaving { position: absolute; pointer-events: none; }
 
@@ -334,7 +368,13 @@ strong { font-weight: 500; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* The tab you are on has a pill behind its icon, which widens into place. */
+/* Each tab has two icons, an outline and a solid one, and shows one of them.
+   "evenodd" leaves the pump's window as a hole in the solid shape. */
+.tab-bar .fill { fill: currentColor; fill-rule: evenodd; }
+.tab-bar .solid { stroke-width: 2; }
+.tab-bar a:not([aria-current="page"]) .solid,
+.tab-bar a[aria-current="page"] svg:not(.solid) { display: none; }
+/* The tab you are on also has a pill behind its icon, which widens into place. */
 .tab-bar a[aria-current="page"] { color: var(--on-container); }
 .tab-bar a::before {
   content: "";
@@ -510,8 +550,9 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
   transition: transform 0.4s var(--spring), opacity 0.2s, visibility 0s;
 }
 /* They come up one after another, starting with the one nearest the button. */
-.add.open .add-choice:nth-child(2) { transition-delay: 0.04s; }
-.add.open .add-choice:nth-child(1) { transition-delay: 0.08s; }
+.add.open .add-choice:nth-child(3) { transition-delay: 0.04s; }
+.add.open .add-choice:nth-child(2) { transition-delay: 0.08s; }
+.add.open .add-choice:nth-child(1) { transition-delay: 0.12s; }
 /* The page behind goes dim. It covers the tabs too: the first tap closes the menu. */
 .add-dim {
   position: fixed;
@@ -523,6 +564,36 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
   transition: opacity 0.2s, visibility 0.2s;
 }
 .add-dim.open { visibility: visible; opacity: 1; }
+
+/* A panel that slides up from the bottom (sheet.js). --lifted is how tall the
+   phone's keyboard is while it is up, so the panel sits on top of it. */
+.sheet {
+  top: auto; bottom: var(--lifted, 0px);
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100% - var(--lifted, 0px) - env(safe-area-inset-top) - 12px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: sheet-up 0.4s var(--glide);
+  transition: transform 0.3s var(--glide);
+}
+.sheet::backdrop { background: rgb(0 0 0 / 0.45); animation: fade-in 0.25s; }
+.sheet.closing { animation: sheet-down 0.25s ease-in forwards; }
+.sheet.closing::backdrop { animation: fade-out 0.25s forwards; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+/* Its top, which can be dragged. The short bar says so. */
+.sheet-grip { padding: 12px 20px 8px; touch-action: none; }
+.sheet-handle { width: 36px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--muted); opacity: 0.5; }
+.sheet h2 { margin: 0; font-size: 1.375rem; font-weight: 400; }
+.sheet-body { padding: 0 20px max(14px, env(safe-area-inset-bottom)); }
+.sheet-body p { margin: 0 0 12px; }
 
 
 /* ---------- 3. Building blocks ---------- */
@@ -589,6 +660,11 @@ button.outline, .button-link.outline { background: var(--container); color: var(
 .button-link.filled { justify-content: center; padding: 0 24px; background: var(--accent); color: var(--accent-text); }
 button.danger { background: var(--danger); color: var(--overdue); }
 button.plain { background: transparent; color: var(--link); padding: 0 12px; }
+.button-row > button.plain:first-child { margin-left: -12px; }
+/* A button among words, looking like a link ("Update", beside the odometer).
+   The invisible edge round it gives a thumb something to hit. */
+button.text-link { min-height: 0; padding: 0; border-radius: 6px; background: none; color: var(--link); }
+button.text-link::after { content: ""; position: absolute; inset: -12px -8px; }
 /* Delete after its first tap ("Tap again to delete"): solid red, so there is
    no missing that the next tap counts. ui.js adds the "armed" class. */
 button.danger.armed { background: var(--overdue); color: var(--surface); }
@@ -779,6 +855,36 @@ form .check { padding-left: 4px; }   /* in line with the labels over the boxes *
   text-decoration: none;
 }
 .history a:focus-visible, .row-button:focus-visible { outline-offset: -3px; border-radius: 10px; }
+/* ----- rows that can be swiped (swipe.js) -----
+   The row's contents are on a layer (.swipe-front) that follows the finger.
+   Behind it is a layer of colour with a picture, pale until the row has gone
+   far enough to act ("ready"), then strong. */
+.swipe-front {
+  position: relative;
+  background: var(--surface);
+  touch-action: pan-y;       /* up and down scrolls the page; sideways is ours */
+  transition: transform 0.28s var(--glide);
+}
+.swipe-front.held { transition: none; }
+.swipe-behind {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 22px;
+  background: color-mix(in srgb, var(--swipe) 16%, var(--surface));
+  color: var(--swipe);
+  font-weight: 500;
+  transition: background-color 0.15s, color 0.15s;
+}
+.swipe-behind.from-right { flex-direction: row-reverse; }
+.swipe-behind.bad { --swipe: var(--overdue); }
+.swipe-behind.good { --swipe: var(--fine); }
+.swipe-behind .picture { transition: scale 0.3s var(--spring); }
+.swipe-behind.ready { background: var(--swipe); color: var(--surface); }
+.swipe-behind.ready .picture { scale: 1.25; }
+
 /* Trim the gap where a list is the last (or only) thing in its card. */
 .card > .history:last-child { margin-bottom: -12px; }
 .card > .history:only-child { margin-top: -12px; margin-bottom: -12px; }
@@ -1166,10 +1272,17 @@ a.hero::after {
 .summary > .card { margin-bottom: 0; }
 .summary-notes > p { margin: 0 4px; }
 
-/* The MPG card. Its colours come from .hero, under Fill-up above. */
-.panel { padding: 16px 18px 12px; }
+/* The MPG card. Its colours come from .hero, under Fill-up above. The figure
+   on Summary is the largest thing in the app; on a chart's own screen, where
+   the chart matters more, it is smaller. */
+.panel { position: relative; display: block; margin-bottom: 12px; padding: 16px 18px 12px; }
+.summary > .panel { margin: 0; padding: 20px 22px 18px; }
 .panel-value { font-size: 46px; line-height: 1.1; }
-.panel .chart { margin-top: 8px; }
+.summary .panel-value { margin: 2px 0 4px; font-size: 76px; line-height: 1; letter-spacing: -0.02em; }
+.summary .panel-value .hero-unit { margin-left: 8px; font-size: 20px; letter-spacing: 0; }
+.panel-words { font-size: 1.125rem; }
+.panel .chart, .chart-card .chart { margin-top: 8px; }
+.panel .chart.sketch { max-width: none; margin-top: 16px; }
 
 /* The insights: rows like any other list, only not for tapping. */
 .insights li { padding: 12px 16px; }
@@ -1188,8 +1301,13 @@ a.hero::after {
   color: inherit;
   font-weight: 400;
 }
-a.headline-row { padding-right: 40px; }
+.next-due { padding-right: 40px; }
 a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -5px; }
+/* One with a sketch of its chart along the bottom: the arrow goes up beside
+   the label. */
+a.headline-row.preview::after { top: 24px; }
+.headline .headline-row { display: flex; flex-direction: column; }
+.preview .sketch { width: 100%; margin-top: auto; padding-top: 12px; }
 .headline-label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
 /* A dot in the status colour in front of "Due next". */
 .headline-row[class*="status-"] .headline-label::before {
@@ -1202,7 +1320,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 }
 .headline-value {
   margin: 2px 0;
-  font-size: 2rem;
+  font-size: 1.75rem;
   font-weight: 500;
   line-height: 1.2;
 }
@@ -1212,11 +1330,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .next-due-text { flex: 1; min-width: 0; }
 .next-due .headline-value { margin: 1px 0; font-size: 1.1875rem; }
 
-/* The line above a chart: its name, and the latest figure on the right. */
-.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.chart-head strong { font-size: 1.0625rem; color: var(--text); }
-
-/* The bars that open the price chart and the history. */
+/* The bar that opens the history. */
 .more { margin-bottom: 12px; }
 .more > summary {
   background: var(--surface);
@@ -1336,6 +1450,7 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   border-top: 1.5px dashed currentColor;
   vertical-align: 0.28em;
 }
+.chart.sketch svg { overflow: visible; }
 .chart .line {
   fill: none;
   stroke: var(--chart-line);
@@ -1374,12 +1489,10 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .chart > svg:first-child + .chart-tip { top: auto; bottom: calc(100% - 6px); }
 .tip-key { display: inline-block; width: 10px; height: 2px; margin-right: 6px; vertical-align: middle; }
 
-.table-view { margin-top: 8px; }
-.table-view > summary { padding-top: 10px; padding-bottom: 10px; }
-.table-view table { border-collapse: collapse; width: 100%; margin-top: 2px; }
+.table-view { border-collapse: collapse; width: 100%; }
 .table-view th, .table-view td {
   text-align: right;
-  padding: 5px 6px;
+  padding: 8px 4px;
   border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums;
 }
@@ -1471,7 +1584,8 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 @media (min-width: 800px) {
   body { padding-left: 220px; }
   #screen { max-width: 760px; padding-bottom: 24px; }
-  .app-header { padding-top: 24px; }
+  :root { --bar-height: 74px; }
+  .app-header { left: 220px; padding-top: 24px; }
   .title-row { max-width: 720px; }
 
   .tab-bar {
@@ -1508,15 +1622,14 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
   /* With the tabs in a column, a badge sits at the far end of its row. */
   .tab-bar .badge, .tab-bar .badge.dot { position: static; margin-left: auto; }
 
-  /* Summary, two across: the two charts side by side, the tiles beneath. */
+  /* Summary, two across: the MPG card beside the four small ones. */
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "mpg spending" "due cost";
+    grid-template-areas: "mpg numbers" "due due";
   }
   .summary > .panel { grid-area: mpg; }
-  .summary > .spending { grid-area: spending; }
   .summary > .next-due { grid-area: due; }
-  .summary > .headline { grid-area: cost; }
+  .summary > .headline { grid-area: numbers; }
   .summary > :is(.insights, .summary-notes, .start) { grid-column: 1 / -1; }  /* a line of its own */
 }
 
@@ -1558,24 +1671,30 @@ a.headline-row::after { position: absolute; right: 16px; top: 50%; margin-top: -
 .arriving .drives { animation: drive-in 0.7s var(--glide) 0.15s backwards; }
 
 /* ----- going in and coming back -----
-   A screen opened from inside another one slides on from the right while the
-   old one drops back and fades. Going back is the same in reverse: the screen
-   slides away to the right and the one behind it comes forward. app.js puts
-   these classes on the two screens for as long as the slide lasts.
-   ("110%" is the screen's own width and a bit: just off the edge.) */
-@keyframes slide-on { from { transform: translateX(110%); } }
-@keyframes slide-off { to { transform: translateX(110%); } }
-@keyframes drop-back { to { transform: translateX(-28%); opacity: 0; } }
-@keyframes come-forward { from { transform: translateX(-28%); opacity: 0; } }
-.entering-forward { animation: slide-on 0.44s var(--glide) backwards; }
-.leaving-forward { animation: drop-back 0.44s var(--glide) forwards; }
-.entering-back { animation: come-forward 0.44s var(--glide) backwards; }
-.leaving-back { animation: slide-off 0.44s var(--glide) forwards; z-index: 1; }
-/* The title and back arrow follow the screen, a short way. */
-@keyframes title-from-right { from { opacity: 0; transform: translateX(18px); } }
-@keyframes title-from-left { from { opacity: 0; transform: translateX(-18px); } }
-.title-row.from-right { animation: title-from-right 0.4s var(--glide); }
-.title-row.from-left { animation: title-from-left 0.4s var(--glide); }
+   A card that is tapped grows until it is the next screen, and that screen
+   shrinks back into its card on the way back. grow.js works out two cuts
+   ("inset" trims a box on each side) and sets them on the screen: --card-cut
+   leaves only what is inside the card's outline, --whole-cut leaves
+   everything. app.js puts these classes on the two screens for as long as it
+   lasts. With no card to be seen, one screen fades into the other. */
+@keyframes grow {
+  from { clip-path: var(--card-cut); background-color: var(--card-colour); }
+  to { clip-path: var(--whole-cut); background-color: var(--bg); }
+}
+@keyframes shrink {
+  from { clip-path: var(--whole-cut); background-color: var(--bg); opacity: 1; }
+  70% { opacity: 1; }
+  to { clip-path: var(--card-cut); background-color: var(--card-colour); opacity: 0; }
+}
+@keyframes fade-out { to { opacity: 0; } }
+.entering-grow { position: relative; z-index: 1; animation: grow 0.42s var(--glide) both; }
+.entering-grow > * { animation: fade-in 0.25s 0.1s backwards; }
+.leaving-grow { animation: fade-out 0.3s 0.1s both; }
+.leaving-shrink { z-index: 1; animation: shrink 0.42s var(--glide) both; }
+.leaving-shrink > * { animation: fade-out 0.18s both; }
+.entering-shrink, .entering-fade { animation: fade-in 0.28s backwards; }
+.leaving-fade { animation: fade-out 0.16s both; }
+.title-row.new-title { animation: fade-in 0.3s backwards; }
 
 /* ----- good news and bad news -----
    A confirmation ("Saved") pops in rather than just appearing, and the tick

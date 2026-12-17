@@ -77,6 +77,7 @@ export function startKeyboardBar() {
   function typingIn() {
     const field = document.activeElement;
     if (!field || !field.matches('input, textarea') || NOT_TYPED.includes(field.type)) return null;
+    if (field.closest('.sheet')) return null; // a panel rises above the keyboard by itself (sheet.js)
     const save = field.form && field.form.querySelector('button[type="submit"]');
     return save ? { field, save } : null;
   }

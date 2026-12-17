@@ -6,6 +6,9 @@
 // not when you know the cause. The cost and the rest are asked for on the day
 // it is fixed: the "Fixed" button on the Due screen opens the repair form
 // (service.js) with what was written here already filled in.
+//
+// Adding one from Due, or from the + button, uses the same form in a panel
+// that slides up over the screen (openProblemSheet, at the end).
 
 import { el, textInput, dateInput, selectInput, field, deleteButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
@@ -14,6 +17,8 @@ import { URGENCY_LABEL, toDateField, fromDateField } from '../format.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
 import { go, backToTab } from '../nav.js';
+import { openSheet } from '../sheet.js';
+import { refreshScreen } from '../refresh.js';
 
 export const title = 'Problem';
 export const tab = 'due';
@@ -28,7 +33,11 @@ export async function render(root, ctx) {
     if (repair) return gone(root, 'That problem has been fixed.', `#service/${repair.id}`, 'See the repair');
   }
   ctx.setTitle(editing ? 'Edit problem' : 'Add a problem');
+  root.append(problemForm(editing, () => go(backTo), { class: 'card' }));
+}
 
+// The form. `done` is called once it is finished with: saved, deleted or cancelled.
+function problemForm(editing, done, attrs = {}) {
   const what = textInput('what', editing?.title ?? '');
   const urgency = selectInput('urgency', URGENCIES.map((u) => [u, URGENCY_LABEL[u]]), editing?.urgency ?? 'soon');
   const noticed = dateInput('noticed', toDateField(editing ? editing.date : new Date()));
@@ -60,26 +69,30 @@ export async function render(root, ctx) {
       notes: notes.value.trim(),
     }));
     play('save');
-    go(backTo);
+    done();
   }
 
-  root.append(
-    el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
-      field('What is wrong', what),
-      whatProblem,
+  return el('form', { ...attrs, onsubmit: once(onSubmit), novalidate: true },
+    field('What is wrong', what),
+    whatProblem,
+    el('div', { class: 'field-pair' },
       field('How urgent', urgency),
-      field('Noticed', noticed),
-      dateProblem,
-      field('Notes (optional)', notes),
-      el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
-      el('div', { class: 'button-row' },
-        el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
-        editing && deleteButton(async () => {
-          await withUndo('Problem deleted', () => remove('problems', editing.id));
-          play('delete');
-          go(backTo);
-        })))
-  );
+      field('Noticed', noticed)),
+    dateProblem,
+    field('Notes (optional)', notes),
+    el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
+    el('div', { class: 'button-row' },
+      el('button', { type: 'button', class: 'plain', onclick: done }, 'Cancel'),
+      editing && deleteButton(async () => {
+        await withUndo('Problem deleted', () => remove('problems', editing.id));
+        play('delete');
+        done();
+      })));
+}
+
+/** The form for a new problem, in a panel over the screen you are on. */
+export function openProblemSheet() {
+  openSheet('Add a problem', (close) => problemForm(null, () => { close(); refreshScreen(); }));
 }
 
 /** Shown instead of the form when there is nothing left to edit. */

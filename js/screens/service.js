@@ -177,15 +177,20 @@ export async function render(root, ctx) {
       el('div', { class: 'button-row' },
         el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
         editing && deleteButton(async () => {
-          await withUndo('Entry deleted', async () => {
-            await deleteService(editing);
-            await deletePhoto(editing.photoId);
-          });
-          play('delete');
+          await deleteEntry(editing);
           go(backTo);
         }))
     )
   );
+}
+
+/** Deletes a service or repair and its photo, with Undo. Summary uses it too, for a row swiped away. */
+export async function deleteEntry(service) {
+  await withUndo('Entry deleted', async () => {
+    await deleteService(service);
+    await deletePhoto(service.photoId);
+  });
+  play('delete');
 }
 
 function notFound(root, backTo, message = 'That record is no longer here.') {

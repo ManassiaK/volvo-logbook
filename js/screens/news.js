@@ -9,6 +9,7 @@ import { VERSION } from '../version.js';
 import { fmtDate } from '../format.js';
 
 export const title = 'What\'s new';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 export const tab = 'settings';
 
 export async function render(root) {

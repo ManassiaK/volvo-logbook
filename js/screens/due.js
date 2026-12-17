@@ -7,7 +7,8 @@
 // Tapping a row opens the "Done today" form for that item. Rows with a due
 // date also have a calendar button, and a thin bar showing how far through
 // its interval the item is. Tapping a problem opens it for editing, and its
-// "Fixed" button opens the repair form, already filled in.
+// "Fixed" button opens the repair form, already filled in. So does swiping it
+// sideways (swipe.js).
 
 import { el, redraw } from '../ui.js';
 import { emptyState } from '../drawings.js';
@@ -18,9 +19,13 @@ import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
 import { jobTile, picture } from '../icons.js';
 import { go } from '../nav.js';
+import { swipeable } from '../swipe.js';
+import { openOdometerSheet } from '../odometer.js';
+import { openProblemSheet } from './problem.js';
 import { fmtDate, fmtDue, fmtInterval, fmtMiles, STATUS_LABEL, URGENCY_LABEL } from '../format.js';
 
 export const title = 'Due';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 export const addButton = true; // the floating + (addmenu.js), for repairs and problems
 
 // Remembers whether the "no record" group was opened.
@@ -97,7 +102,13 @@ export async function render(root) {
   // A problem: what is wrong, how urgent, since when, and a button for the day
   // it is fixed.
   function problemRow(p) {
-    return el('li', { class: `fix-row urgency-${p.urgency}` },
+    const fixed = el('button', {
+      type: 'button', class: 'outline', 'aria-label': `Fixed: ${p.title}`,
+      'data-to': `#service/fix/${p.id}`, onclick: () => go(`#service/fix/${p.id}`),
+    }, 'Fixed');
+    return el('li', {}, swipeable({
+      icon: 'tick', words: 'Fixed', kind: 'good', act: () => fixed.click(), front: `fix-row urgency-${p.urgency}`,
+    },
       el('a', { href: `#problem/${p.id}`, class: 'due-main' },
         jobTile(null, p.title),
         el('div', { class: 'due-text' },
@@ -105,20 +116,17 @@ export async function render(root) {
           el('div', { class: 'small muted' },
             el('span', { class: 'fix-urgency' }, URGENCY_LABEL[p.urgency]), ` · noticed ${fmtDate(p.date)}`),
           p.notes && el('div', { class: 'small muted fix-notes' }, p.notes))),
-      el('button', {
-        type: 'button', class: 'outline', 'aria-label': `Fixed: ${p.title}`,
-        onclick: () => go(`#service/fix/${p.id}`),
-      }, 'Fixed'));
+      fixed));
   }
 
   // With nothing to fix, the list is one quiet line, so the maintenance below
   // stays near the top. With something, it gets a heading and a card.
   const toFix = problems.length === 0
-    ? [el('p', { class: 'small muted lead' }, 'No problems noted. ', el('a', { href: '#problem/new' }, 'Add one'))]
+    ? [el('p', { class: 'small muted lead' }, 'No problems noted. ', el('button', { type: 'button', class: 'text-link', onclick: openProblemSheet }, 'Add one'))]
     : [
         el('div', { class: 'list-head' },
           el('h2', { class: 'list-title' }, 'To fix'),
-          el('a', { href: '#problem/new', class: 'small' }, 'Add a problem')),
+          el('button', { type: 'button', class: 'text-link small', onclick: openProblemSheet }, 'Add a problem')),
         el('div', { class: 'card' }, el('ul', { class: 'history tiled' }, problems.map(problemRow))),
         el('h2', { class: 'list-title' }, 'Maintenance'),
       ];
@@ -149,10 +157,10 @@ export async function render(root) {
             ? `Odometer: ${fmtMiles(estimate.last.odometer)} mi, read ${fmtDate(estimate.last.date)}. `
             : `Odometer is about ${fmtMiles(estimate.odometer)} mi ` +
               `(last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}). `,
-          el('a', { href: '#settings' }, 'Update'))
+          el('button', { type: 'button', class: 'text-link', onclick: openOdometerSheet }, 'Update'))
       : el('div', { class: 'card' },
           emptyState('car', 'Where is the odometer?', 'Jobs that go by mileage can only be worked out from a reading.',
-            el('a', { href: '#settings', class: 'button-link filled' }, 'Enter the odometer'))),
+            el('button', { type: 'button', onclick: openOdometerSheet }, 'Enter the odometer'))),
     rows.length === 0 && el('div', { class: 'card' },
       emptyState('list', 'Nothing on the schedule', 'Switch on the jobs you want to keep track of, or add your own.',
         el('a', { href: '#schedule', class: 'button-link outline' }, 'Open the schedule'))),

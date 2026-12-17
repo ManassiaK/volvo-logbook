@@ -9,6 +9,7 @@ import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
 
 export const title = 'Photo inbox';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 export const tab = 'settings';
 
 const timeOf = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

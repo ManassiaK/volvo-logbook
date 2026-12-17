@@ -1,6 +1,7 @@
 // addmenu.js: the + button in the corner of Due and Summary. A tap
-// opens it into the three things there are to add: a repair, a problem or a
-// fill-up.
+// opens it into the things there are to add: a fill-up, a repair, a problem
+// or an odometer reading. The last two are quick, so they open in a panel over
+// the screen (sheet.js) instead of on a screen of their own.
 //
 // A screen asks for it by exporting `addButton = true`; app.js then calls
 // showAddButton() each time a screen arrives. It is not part of the screen
@@ -8,10 +9,13 @@
 
 import { el } from './ui.js';
 import { picture } from './icons.js';
+import { openOdometerSheet } from './odometer.js';
+import { openProblemSheet } from './screens/problem.js';
 
 // From the top down. The one used most is last, nearest the thumb.
 const CHOICES = [
-  { href: '#problem/new', words: 'Problem', icon: 'warning' },
+  { open: openOdometerSheet, words: 'Odometer', icon: 'gauge' },
+  { open: openProblemSheet, words: 'Problem', icon: 'warning' },
   { href: '#service/new', words: 'Repair', icon: 'spanner' },
   { href: '#fillup', words: 'Fill-up', icon: 'pump' },
 ];
@@ -20,9 +24,12 @@ const button = el('button', {
   type: 'button', class: 'add-button', 'aria-label': 'Add', 'aria-expanded': 'false', 'aria-controls': 'add-menu',
   onclick: () => setOpen(!isOpen()),
 }, picture('plus'));
-// The choices are ordinary links, so app.js moves between screens as usual.
-const menu = el('div', { class: 'add-menu', id: 'add-menu' }, CHOICES.map(({ href, words, icon }) =>
-  el('a', { href, class: 'add-choice', onclick: () => setOpen(false) }, picture(icon), words)));
+// A choice with a screen is an ordinary link, so app.js moves there as usual.
+const menu = el('div', { class: 'add-menu', id: 'add-menu' }, CHOICES.map(({ href, open, words, icon }) =>
+  el(href ? 'a' : 'button', {
+    href, type: href ? null : 'button', class: 'add-choice',
+    onclick: () => { setOpen(false); if (open) open(); },
+  }, picture(icon), words)));
 // While it is open the page behind is dimmed, and a tap on it closes the menu.
 const dim = el('div', { class: 'add-dim', onclick: () => setOpen(false) });
 const corner = el('div', { class: 'add' }, menu, button);

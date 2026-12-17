@@ -44,6 +44,8 @@ const SHAPES = {
     'M8 11.5h.01', 'M10.5 7.9h.01', 'M14.8 8.3h.01',
   ],
   tick: ['M6 12.5l4 4 8-9'],
+  // A bin: behind a row being swiped away.
+  bin: ['M5 7h14', 'M9.5 7V4.5h5V7', 'M6.7 7l.8 12.5h9l.8-12.5', 'M10.3 11v5', 'M13.7 11v5'],
   // A loudspeaker: sounds.
   speaker: ['M4 10v4h3.2l4.3 3.8V6.2L7.2 10z', 'M15 9.6a3.4 3.4 0 0 1 0 4.8', 'M17.6 7a7 7 0 0 1 0 10'],
   // Two arrows chasing each other round: automatic sync.

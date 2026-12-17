@@ -1,7 +1,8 @@
 // Draws the app icon and the launch screens, and saves them as picture files.
 // Run with:  node tools/make-icons.js
 //
-// The icon is a simple gauge: a white dial on dark blue with an amber needle.
+// The icon is the dial from the app's Fill-up screen: flat, one dark shade on
+// a pale one, with the arc lit up as far as the needle.
 // It is drawn by maths, one pixel at a time, so no image editor or extra
 // software is needed. You only need to run this again if you change the design.
 //
@@ -14,16 +15,19 @@
 import { deflateSync, crc32 } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const BLUE = [0x14, 0x36, 0x5c];
-const WHITE = [0xff, 0xff, 0xff];
-const AMBER = [0xf2, 0xa6, 0x00];
+// The dial card's own colours in Blue, light mode: --container behind,
+// --on-container for the dial, and a fifth of the one over the other for the
+// part of the arc that is not lit.
+const PALE = [0xc3, 0xd3, 0xea];
+const DARK = [0x0d, 0x2b, 0x58];
+const TRACK = PALE.map((p, i) => Math.round(p + (DARK[i] - p) * 0.2));
 
 // The design, on a square that runs from 0 to 1 in each direction.
 // Everything important sits inside the middle 80%, because Android may crop
 // the icon to a circle.
 const CX = 0.5, CY = 0.54;          // centre of the dial
 const DIAL_R = 0.27, DIAL_W = 0.055;
-const NEEDLE_LEN = 0.21, NEEDLE_W = 0.045, HUB_R = 0.05;
+const NEEDLE_LEN = 0.17, NEEDLE_W = 0.045, HUB_R = 0.05;
 const NEEDLE_ANGLE = (-50 * Math.PI) / 180; // pointing up and to the right
 
 function colourAt(x, y) {
@@ -34,14 +38,22 @@ function colourAt(x, y) {
   const nx = Math.cos(NEEDLE_ANGLE), ny = Math.sin(NEEDLE_ANGLE);
   const along = Math.min(NEEDLE_LEN, Math.max(0, dx * nx + dy * ny));
   const fromNeedle = Math.hypot(dx - along * nx, dy - along * ny);
-  if (dist <= HUB_R || fromNeedle <= NEEDLE_W / 2) return AMBER;
+  if (dist <= HUB_R || fromNeedle <= NEEDLE_W / 2) return DARK;
 
-  // Dial: a ring with a gap at the bottom.
-  const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // 90 is straight down
-  const inGap = angle > 50 && angle < 130;
-  if (!inGap && Math.abs(dist - DIAL_R) <= DIAL_W / 2) return WHITE;
+  // Dial: part of a ring, 240 degrees of it, with round ends. "turn" is how
+  // far round this point is, from the lower left (0) over the top to the
+  // lower right (240). Below that is the gap.
+  const turn = ((Math.atan2(dy, dx) * 180) / Math.PI - 150 + 720) % 360;
+  const lit = (NEEDLE_ANGLE * 180) / Math.PI + 360 - 150;
+  const atEnd = (degrees) => {
+    const a = ((150 + degrees) * Math.PI) / 180;
+    return Math.hypot(dx - DIAL_R * Math.cos(a), dy - DIAL_R * Math.sin(a)) <= DIAL_W / 2;
+  };
+  const onRing = Math.abs(dist - DIAL_R) <= DIAL_W / 2;
+  if ((onRing && turn <= lit) || atEnd(0) || atEnd(lit)) return DARK;
+  if ((onRing && turn <= 240) || atEnd(240)) return TRACK;
 
-  return BLUE;
+  return PALE;
 }
 
 function drawIcon(size) {

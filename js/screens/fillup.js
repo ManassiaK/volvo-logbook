@@ -249,11 +249,7 @@ export async function render(root, ctx) {
       editing && el('div', { class: 'button-row' },
         el('a', { href: '#summary', class: 'button-link' }, 'Cancel'),
         deleteButton(async () => {
-          await withUndo('Fill-up deleted', async () => {
-            await remove('fillups', editing.id);
-            await deletePhoto(editing.photoId);
-          });
-          play('delete');
+          await deleteFillup(editing);
           go('#summary');
         }))
     )
@@ -280,6 +276,15 @@ export async function render(root, ctx) {
       odometer.setSelectionRange(odometer.value.length, odometer.value.length);
     });
   }
+}
+
+/** Deletes a fill-up and its photo, with Undo. Summary uses it too, for a row swiped away. */
+export async function deleteFillup(fillup) {
+  await withUndo('Fill-up deleted', async () => {
+    await remove('fillups', fillup.id);
+    await deletePhoto(fillup.photoId);
+  });
+  play('delete');
 }
 
 // ----- the dial card -----

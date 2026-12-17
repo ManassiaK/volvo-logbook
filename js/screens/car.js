@@ -17,6 +17,7 @@ import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 
 export const title = 'Car details';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 export const tab = 'settings';
 
 const PRIVATE_NOTE = 'Never sent by automatic sync. "Sync by hand" and backup files do include these.';

@@ -1,5 +1,5 @@
-// charts.js: the three small charts on the Summary screen, and the dial at
-// the top of the Fill-up screen.
+// charts.js: the charts, the small sketches of them on the Summary screen,
+// and the dial at the top of the Fill-up screen.
 //
 // They are drawn as SVG (the browser's built-in drawing format) by plain
 // code, so there is no chart library to download or keep up to date.
@@ -7,15 +7,16 @@
 //   lineChart(...)    one line over time (MPG, price per gallon)
 //   columnChart(...)  stacked columns per month (spending)
 //   dataTable(...)    the same numbers as a plain table
+//   lineSketch(...), columnSketch(...)  only the shape of a chart, no figures
 //   dial(...)         the arc and needle on the Fill-up screen
 //
 // Each chart shows exact values when you hover, tap, or use the arrow keys.
 
 import { el, svg } from './ui.js';
 
-// The drawing is laid out on a fixed 340 x 170 grid and scaled to fit.
+// The drawing is laid out on a fixed 340 x 230 grid and scaled to fit.
 const W = 340;
-const H = 170;
+const H = 230;
 const RIGHT = 8;   // just enough that the last dot is not cut in half
 const TOP = 12;
 const BOTTOM = 24;
@@ -303,11 +304,45 @@ export function dial(position) {
     svg('circle', { class: 'dial-hub', cx: 32, cy: 32, r: 4.5 }));
 }
 
-/** The numbers behind a chart as a plain table, tucked behind a tap. */
+/** The numbers behind a chart as a plain table. */
 export function dataTable(headers, rows) {
-  return el('details', { class: 'table-view small' },
-    el('summary', { class: 'muted' }, 'Show as a table'),
-    el('table', {},
-      el('thead', {}, el('tr', {}, headers.map((h) => el('th', { scope: 'col' }, h)))),
-      el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell)))))));
+  return el('table', { class: 'table-view small' },
+    el('thead', {}, el('tr', {}, headers.map((h) => el('th', { scope: 'col' }, h)))),
+    el('tbody', {}, rows.map((row) => el('tr', {}, row.map((cell) => el('td', {}, cell))))));
+}
+
+// ----- sketches -----
+// Only the shape of a chart, for the cards on Summary that open the real
+// one. No scale and no figures, so a screen reader is told to skip them: the
+// card says the latest value in words.
+
+const sketch = (width, height, ...shapes) => el('div', { class: 'chart sketch' },
+  svg('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, shapes));
+
+/** A line through points ({ t, v }) with a dot on the latest. */
+export function lineSketch(points, width, height) {
+  const EDGE = 5; // room for the dot
+  const t0 = points[0].t;
+  const t1 = points[points.length - 1].t;
+  const low = Math.min(...points.map((p) => p.v));
+  const high = Math.max(...points.map((p) => p.v));
+  const at = ({ t, v }) => [
+    EDGE + (t1 === t0 ? 1 : (t - t0) / (t1 - t0)) * (width - 2 * EDGE),
+    EDGE + (high === low ? 0.5 : (high - v) / (high - low)) * (height - 2 * EDGE),
+  ];
+  const path = points.map((p, i) => `${i ? 'L' : 'M'}${at(p).map((n) => n.toFixed(1)).join(',')}`).join('');
+  const [cx, cy] = at(points[points.length - 1]);
+  return sketch(width, height,
+    svg('path', { class: 'line', d: path, pathLength: 1 }),
+    svg('circle', { class: 'dot', cx, cy, r: 4 }));
+}
+
+/** A column for each value, standing on the bottom edge. */
+export function columnSketch(values, width, height) {
+  const band = width / Math.max(6, values.length); // a few columns should not become slabs
+  const high = Math.max(...values, 1);
+  return sketch(width, height, values.map((v, i) => {
+    const tall = Math.max(2, (v / high) * height);
+    return svg('rect', { class: 'bar fuel', x: i * band, y: height - tall, width: band * 0.6, height: tall, rx: 2.5 });
+  }));
 }

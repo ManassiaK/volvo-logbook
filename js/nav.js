@@ -3,9 +3,9 @@
 //
 // The four tabs sit side by side. Other screens are opened from inside one of
 // them (Settings, then Maintenance schedule, then one item), each a step
-// further in. A step in slides the new screen on from the right, and a step
-// back slides it away again, the way a phone's own apps do. app.js does the
-// sliding. This file answers the questions it has to ask first: how far in
+// further in. On a step in, the new screen grows out of whatever was tapped, and
+// a step back shrinks it into its place again. app.js and grow.js do the
+// moving. This file answers the questions it has to ask first: how far in
 // is this screen, and are we going on or coming back?
 //
 // The first three functions are pure (they only look at what they are given)
@@ -42,8 +42,8 @@ export function stepTrail(trail, address) {
 /**
  * How the next screen should arrive:
  *   'rise'     fade up from below (the first screen, and any tap on a tab)
- *   'forward'  slide on from the right (a step further in)
- *   'back'     slide away to the right (a step back out)
+ *   'forward'  grow out of the card that was tapped (a step further in)
+ *   'back'     shrink back into it (a step back out)
  *   'still'    no movement (the same screen drawn again)
  *
  * `from` and `to` are depths (`from` is null before any screen has been

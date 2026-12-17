@@ -6,19 +6,22 @@
 // address change, the phone's back button works for free.
 //
 // How a screen arrives depends on where it sits (see nav.js): a tab fades up
-// from below, a screen opened from inside another slides on from the right,
-// and going back slides it away again.
+// from below, a screen opened from inside another grows out of the card that
+// was tapped, and going back shrinks it into that card again (grow.js).
 
 import { ensureVehicle, getSetting, setSetting, onBlocked, onChange } from './db.js';
 import { syncNow } from './cloud.js';
 import { loadSoundSetting } from './sound.js';
 import { tick } from './haptics.js';
 import { startRipples } from './ripple.js';
+import { startTitle, setTitleKind, placeTitle } from './title.js';
+import { cardOf, cardLeadingTo, lookOf, setCuts } from './grow.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
 import { startKeyboardBar } from './keyboard.js';
 import { onUndone } from './undo.js';
+import { onRefresh } from './refresh.js';
 import { startAddButton, showAddButton } from './addmenu.js';
 import { SEEN_KEY, BEFORE_NEWS } from './news.js';
 import { VERSION } from './version.js';
@@ -34,18 +37,19 @@ import * as problem from './screens/problem.js';
 import * as car from './screens/car.js';
 import * as inbox from './screens/inbox.js';
 import * as news from './screens/news.js';
+import * as chart from './screens/chart.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
 // and export `tab` to say which tab should stay highlighted. One that wants
-// the floating + button exports `addButton`.
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox, news };
+// the floating + button exports `addButton`, and one whose title starts large
+// and shrinks as you scroll exports `bigTitle` (title.js).
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox, news, chart };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
 const titleEl = document.getElementById('screen-title');
 const scroller = document.getElementById('scroller');
-const header = document.querySelector('.app-header');
 const backEl = document.getElementById('back');
 
 // Splits an address like "#fillup/abc123" into the screen name ("fillup")
@@ -73,6 +77,8 @@ const scrolledTo = new Map();
 let firstRun = false;
 // Set by a tap on the tab bar, and used up by the screen that tap opens.
 let tabTapped = false;
+// The last link or button tapped, and when: the next screen grows out of it.
+let lastTap = null;
 // When a touch last began at the very edge of the screen (see watchTaps).
 let edgeTouchAt = 0;
 
@@ -91,7 +97,7 @@ async function showScreen({ keepScroll = false } = {}) {
   let style = arrivalStyle({ from: shown && shown.depth, to: depth, went, byTab: tabTapped });
   tabTapped = false;
   // An iPhone slides the screens itself when you swipe in from the edge to
-  // go back. Sliding them a second time would look like a stutter.
+  // go back. Moving them a second time would look like a stutter.
   if (style !== 'rise' && Date.now() - edgeTouchAt < 800) style = 'still';
 
   // Highlight the active tab (and tell screen readers which one it is).
@@ -128,17 +134,27 @@ async function showScreen({ keepScroll = false } = {}) {
   }
   if (thisShow !== latestShow) return;
   landed = true;
+  endSwap(); // in case the last move is still going
 
   // Remember how far down the screen being left was, then work out where the
   // new one starts: where you left it if this is a step back, else the top.
   if (shown && !keepScroll) scrolledTo.set(shown.address, scroller.scrollTop);
   const top = keepScroll ? scroller.scrollTop : went === 'back' ? scrolledTo.get(address) ?? 0 : 0;
+  // Measure the old screen, and the card tapped on it, before anything moves.
+  const old = screenEl.lastElementChild;
+  const before = {
+    rect: old && old.getBoundingClientRect(),
+    card: style === 'forward' && lastTap && Date.now() - lastTap.at < 3000 && lastTap.node.isConnected
+      ? lookOf(cardOf(lastTap.node)) : null,
+    address: shown && shown.address,
+  };
 
   setTitle(title);
   // A screen that is a step in gets a back arrow and a smaller title beside
   // it. (All but the first-run setup screen, which has nothing behind it.)
   const hasBack = depth > 0 && !(firstRun && cameFrom() == null);
-  header.classList.toggle('deep', hasBack);
+  // A list's title starts large. An entry's own form keeps the slim one.
+  setTitleKind({ big: Boolean(screen.bigTitle) && !param, deep: hasBack });
   backEl.hidden = !hasBack;
   backEl.href = backTo;
 
@@ -148,21 +164,21 @@ async function showScreen({ keepScroll = false } = {}) {
   if (failed) {
     showError(`Something went wrong showing this screen: ${failed.message}`);
   } else if (style === 'forward' || style === 'back') {
-    slideIn(box, style, top);
-    // The title follows the screen in from the same side. (Taking the class
-    // off and putting it back is what makes the movement play again.)
+    swapScreens(box, style, top, before);
+    // The new title fades in with its screen. (Taking the class off and
+    // putting it back is what makes the movement play again.)
     const row = titleEl.parentElement;
-    row.classList.remove('from-right', 'from-left');
+    row.classList.remove('new-title');
     void row.offsetWidth;
-    row.classList.add(style === 'forward' ? 'from-right' : 'from-left');
+    row.classList.add('new-title');
   } else {
     // A screen opened from a tab builds itself from the top, block by block
     // (see "screen-in" in styles.css). One only being redrawn does not.
     if (style === 'rise') box.classList.add('screen-in');
-    endSlide();
     screenEl.replaceChildren(box);
     scroller.scrollTop = top;
   }
+  placeTitle(); // large at the top, slim if this screen starts part-way down
   // The headline numbers on a screen that has just been opened count up.
   if (!keepScroll && !failed) box.querySelectorAll('.count-up').forEach((node) => countUp(node));
   // The arrival is over well within a second. Taking the classes off then
@@ -171,25 +187,28 @@ async function showScreen({ keepScroll = false } = {}) {
   shown = { address, depth };
 }
 
-// ----- sliding one screen away and the next one in -----
+// ----- one screen growing out of another, or shrinking back into it -----
 
-let slideTimer = null;
-let afterSlide = null;
+let swapTimer = null;
+let afterSwap = null;
 
-// Finishes a slide at once: the old screen is thrown away and everything
-// goes back to normal. Called when a slide runs out, and before starting
+// Finishes the movement at once: the old screen is thrown away and everything
+// goes back to normal. Called when a movement runs out, and before starting
 // anything new in case one is still going.
-function endSlide() {
-  clearTimeout(slideTimer);
-  if (afterSlide) afterSlide();
-  afterSlide = null;
+function endSwap() {
+  clearTimeout(swapTimer);
+  if (afterSwap) afterSwap();
+  afterSwap = null;
 }
 
-// Puts `box` on the page while the screen already there slides off.
-// `way` is 'forward' or 'back'. styles.css has the movements themselves,
-// under the class names used here.
-function slideIn(box, way, top) {
-  endSlide();
+// Puts `box` on the page while the screen already there leaves.
+// `way` is 'forward' or 'back', and `before` is how things stood just before
+// the move (see showScreen). styles.css has the movements themselves, under
+// the class names used here:
+//   grow     the new screen grows out of the card that was tapped
+//   shrink   the old screen shrinks into the card it came from
+//   fade     no card to be seen, so one simply fades into the other
+function swapScreens(box, way, top, before) {
   const old = screenEl.lastElementChild;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!old || calm) {
@@ -200,35 +219,51 @@ function slideIn(box, way, top) {
 
   // For under half a second both screens are on the page. The old one is
   // lifted out of the page's flow and pinned exactly where it is now, so the
-  // new one can take its place in the flow while the old one slides off.
-  const was = old.getBoundingClientRect();
-  screenEl.style.minHeight = `${scroller.clientHeight}px`; // room for the old one, however short the new
-  screenEl.classList.add('sliding');
+  // new one can take its place in the flow. Both are made at least as tall
+  // as the window, so that neither leaves a gap however short it is.
+  const pane = scroller.getBoundingClientRect();
+  const padding = parseFloat(getComputedStyle(scroller).paddingTop);
+  const view = { top: pane.top + padding, bottom: pane.bottom };
+  const height = `${view.bottom - view.top}px`;
+  screenEl.style.minHeight = height;
+  screenEl.classList.add('moving');
   old.inert = true; // it can still be seen, but not tapped or typed into
   old.classList.remove('screen-in');
-  old.classList.add('leaving', `leaving-${way}`);
-  box.classList.add(`entering-${way}`);
+  old.classList.add('leaving');
   screenEl.append(box);
   scroller.scrollTop = top;
   const frame = screenEl.getBoundingClientRect();
-  old.style.top = `${was.top - frame.top}px`;
-  old.style.left = `${was.left - frame.left}px`;
-  old.style.width = `${was.width}px`;
+  old.style.top = `${before.rect.top - frame.top}px`;
+  old.style.left = `${before.rect.left - frame.left}px`;
+  old.style.width = `${before.rect.width}px`;
 
-  afterSlide = () => {
+  let move = 'fade';
+  if (way === 'forward') {
+    box.style.minHeight = height;
+    if (setCuts(box, before.card, view)) move = 'grow';
+  } else {
+    old.style.minHeight = height;
+    const card = cardLeadingTo(box, before.address);
+    if (card && setCuts(old, lookOf(card), view)) move = 'shrink';
+  }
+  box.classList.add(`entering-${move}`);
+  old.classList.add(`leaving-${move}`);
+
+  afterSwap = () => {
     old.remove();
-    box.classList.remove(`entering-${way}`);
-    screenEl.classList.remove('sliding');
+    box.classList.remove(`entering-${move}`);
+    box.removeAttribute('style');
+    screenEl.classList.remove('moving');
     screenEl.style.minHeight = '';
   };
-  slideTimer = setTimeout(endSlide, 480); // a little longer than the slide in styles.css
+  swapTimer = setTimeout(endSwap, 460); // a little longer than the movement in styles.css
 }
 
 function showError(message) {
   const box = document.createElement('div');
   box.className = 'card error';
   box.textContent = message;
-  endSlide();
+  endSwap();
   screenEl.replaceChildren(box);
 }
 
@@ -258,7 +293,7 @@ async function start() {
     firstRun = true;
   }
   window.addEventListener('hashchange', () => showScreen());
-  watchScroll();
+  startTitle();
   watchTaps();
   startRipples();
   feelTaps();
@@ -266,6 +301,7 @@ async function start() {
   await showScreen();
   startBadges();
   onUndone(() => redrawIfSafe({ afterUndo: true }));
+  onRefresh(() => showScreen({ keepScroll: true }));
   startKeyboardBar();
   goOffline();
   startCloudSync();
@@ -279,17 +315,13 @@ async function startNews() {
   await setSetting(SEEN_KEY, await getSetting('setupDone', false) ? BEFORE_NEWS : VERSION);
 }
 
-// Once a screen has been scrolled, the title gets a hairline under it, so it
-// is clear the screen is sliding underneath. styles.css draws the line for
-// the "scrolled" class; all this does is switch that class on and off.
-function watchScroll() {
-  scroller.addEventListener('scroll', () => {
-    header.classList.toggle('scrolled', scroller.scrollTop > 2);
-  }, { passive: true });
-}
-
 // What showScreen needs to know about the tap that led to it.
 function watchTaps() {
+  // "true" at the end: hear of the tap before the link or button itself does.
+  document.addEventListener('click', (event) => {
+    const node = event.target instanceof Element && event.target.closest('a, button');
+    if (node) lastTap = { node, at: Date.now() };
+  }, true);
   document.addEventListener('click', (event) => {
     // Leave alone anything that is not a plain tap on one of the app's own links.
     const link = event.target instanceof Element && event.target.closest('a[href^="#"]');
@@ -309,7 +341,7 @@ function watchTaps() {
 
   // Note when a touch starts at the very edge of the screen, and again when
   // it ends: that is how an iPhone's "swipe to go back" begins. showScreen
-  // uses it to leave the sliding to the phone.
+  // uses it to leave the moving to the phone.
   let fromEdge = false;
   document.addEventListener('touchstart', (event) => {
     const x = event.touches[0].clientX;
@@ -332,7 +364,7 @@ function feelTaps() {
     if (!event.isTrusted || !(event.target instanceof Element)) return;
     // A tick you can feel, for buttons, tabs, switches and fold-open bars.
     const pressed = event.target.closest(
-      'button, .button-link, .add-choice, .tab-bar a, .back, a.hero, .hero-edit, a.headline-row, input[type="checkbox"], summary');
+      'button, .button-link, .add-choice, .tab-bar a, .back, a.hero, .hero-edit, a.headline-row, a.panel, input[type="checkbox"], summary');
     if (pressed) tick();
     // Mark a folded section that was opened by hand, so styles.css can ease
     // it open. One that is simply drawn already open has no mark and stays still.
@@ -347,14 +379,14 @@ function feelTaps() {
 // something typed into it is left alone, so that nothing is lost.
 function redrawIfSafe({ afterUndo = false } = {}) {
   const { name, param } = currentRoute();
-  if (param) return;
+  if (param && name !== 'chart') return; // a form being filled in is left alone
   const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
     input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
   const blankForm = untouched && !screenEl.querySelector('.hero.saved') &&
     (name === 'fillup' || (afterUndo && name === 'settings'));
   // News from the other device can wait until you have finished searching.
   const searching = !afterUndo && document.activeElement && document.activeElement.id === 'history-search';
-  const list = ['due', 'summary', 'inbox', 'schedule', 'car'].includes(name) && !searching;
+  const list = ['due', 'summary', 'chart', 'inbox', 'schedule', 'car'].includes(name) && !searching;
   if (list || blankForm) showScreen({ keepScroll: true });
 }
 

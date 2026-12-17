@@ -20,9 +20,13 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 
 ## Screens
 
-Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a count, in the app's colour, of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, the schedule, the inbox) slides in from the right, shows a back arrow beside its title, and slides away again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
+Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a count, in the app's colour, of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, a chart, the schedule, the inbox) grows out of the row or card that was tapped, shows a back arrow beside its title, and shrinks into its place again on the way back, returning to where the list had been scrolled to. While the keyboard is up, a copy of the form's Save button sits on top of it.
 
-Due and Summary have a round + button in the corner. It opens into Problem, Repair and Fill-up; saving or cancelling returns to the tab it was opened from.
+Lists and overviews open with a large title that shrinks into a slim bar as they scroll. Fill-up and the other forms keep the slim one, so that Save stays within reach.
+
+Due and Summary have a + button in the corner. It opens into Odometer, Problem, Repair and Fill-up; saving or cancelling returns to the tab it was opened from. The first two are quick, so they open in a panel that slides up over the screen. It closes with Cancel, by dragging it down, or by tapping outside it (unless something has been typed).
+
+Rows in the history can be swiped sideways to delete them, and a problem on Due to mark it fixed. Both can also be done by tapping.
 
 A screen or list with nothing in it yet shows a small drawing, a sentence and one button to get started. Before anything is logged, that is nearly all of Summary.
 
@@ -47,11 +51,11 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - A calendar button per row (a tick once it is on your calendar, amber if that date has gone out of date). One-off repairs and costs are logged from the + button.
 
 **Summary**
-- The main card is last MPG, large, over a chart of every tank with a dashed line at your average. Below it: what is due next, cost per mile (all-in, and fuel alone), and spending by month. The big numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial, and the charts draw themselves.
-- Touching a chart shows the exact figure and date at that point.
+- The main card is the last tank's MPG in very large figures, with a sentence comparing it with the tanks before ("A little better than usual", once there are three to go by) and a sketch of every tank. Below it: what is due next, then four small cards: spending this month, price per gallon, and cost per mile (all-in, and fuel alone). The big numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial, and the charts draw themselves.
+- Tapping the MPG, spending or price card opens its chart on a screen of its own, with the same figures as a table underneath. Touching a chart shows the exact figure and date at that point.
 - Buttons under each chart choose how far back it goes: 3 months, 6 months, 1 year or all. Only the ones that make a difference are there, so a new logbook has none. The average shown is for the stretch chosen. Spending over more than two years is shown by year.
-- Up to two insights in plain words, such as "MPG is down 8%" or "$39 less on fuel", with the figures behind them. They compare the last three tanks with those before, last month's fuel with the month before (never this month, which is not over), the best tank so far, and the lowest or highest price lately. Each stays quiet unless there is enough logged to be sure and the difference is worth mentioning, so often there is no card at all.
-- Folded away below: price per gallon over time, and the full history with edit and delete.
+- One insight in plain words, the most useful one (the rest are with the chart they are about), such as "MPG is down 8%" or "$39 less on fuel", with the figures behind them. They compare the last three tanks with those before, last month's fuel with the month before (never this month, which is not over), the best tank so far, and the lowest or highest price lately. Each stays quiet unless there is enough logged to be sure and the difference is worth mentioning, so often there is no card at all.
+- Folded away below: the full history with edit and delete.
 - The history has a search box and filter buttons (Fuel, Repairs, Maintenance, This year). Search looks at names, notes, dates, odometers and costs, and treats "tire" and "tyre" as the same word. The line above the results says how many there are and what they cost in all, and says so if some have no cost.
 - One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
 

@@ -6,24 +6,23 @@
 // Each section starts with a small coloured circle (tile(), from icons.js),
 // the way a phone's own Settings does, so a section can be found by colour.
 
-import { el, numberInput, field, checkRow, confirmButton, segmented, once, redraw } from '../ui.js';
-import { DEFAULT_VEHICLE_ID, get, save, getSetting } from '../db.js';
-import { estimateOdometer, odometerDoubt } from '../calc.js';
-import { loadReadings } from '../maintenance.js';
+import { el, field, checkRow, confirmButton, segmented, once, redraw } from '../ui.js';
+import { DEFAULT_VEHICLE_ID, get, getSetting } from '../db.js';
+import { odometerForm } from '../odometer.js';
 import { monthlyNudge } from '../ics.js';
 import {
   LAST_BACKUP_KEY, downloadFile, exportEverything, exportFillupsCsv, exportServicesCsv,
   checkBackupFile, restoreBackup, sendSync, receiveSync,
 } from '../backup.js';
-import { fmtDate, fmtMiles, parseNumber } from '../format.js';
+import { fmtDate } from '../format.js';
 import { inboxPhotos } from '../photos.js';
 import { VERSION, RELEASED } from '../version.js';
 import { cloudStatus, turnOn, turnOff, syncNow } from '../cloud.js';
 import { play, soundsOn, setSoundsOn } from '../sound.js';
-import { withUndo } from '../undo.js';
 import { tile, picture } from '../icons.js';
 
 export const title = 'Settings';
+export const bigTitle = true; // large, and shrinks as you scroll (title.js)
 
 // A one-off message to show after the screen is redrawn ("Backup restored").
 let notice = null;
@@ -66,7 +65,6 @@ function appearanceCard() {
 
 export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
-  const estimate = estimateOdometer(await loadReadings(), new Date());
   const lastBackup = await getSetting(LAST_BACKUP_KEY);
   const waiting = (await inboxPhotos()).length;
   const cloud = await cloudStatus();
@@ -77,39 +75,6 @@ export async function render(root, ctx) {
     await redraw(root, (box) => render(box, ctx));
     // The message is at the top of the screen, so go there to see it.
     if (message) document.getElementById('scroller').scrollTop = 0;
-  }
-
-  // ----- odometer update -----
-  const odometer = numberInput('odo-update', 'numeric', estimate ? estimate.last.odometer : '', { big: true });
-  const odoProblem = el('div', { class: 'small problem', role: 'alert' });
-  // The same gentle warning the Fill-up form gives for a reading that went
-  // down or jumped a long way. (The same reading again is fine here: a car
-  // that has not moved is worth knowing about.)
-  const odoHint = el('div', { class: 'small hint', role: 'status' });
-  odometer.addEventListener('input', () => {
-    const value = parseNumber(odometer.value);
-    const doubt = odometerDoubt(value, estimate && estimate.last);
-    const last = estimate && `the last reading (${fmtMiles(estimate.last.odometer)})`;
-    odoHint.textContent =
-      doubt === 'lower' ? `That is lower than ${last}. Save anyway if it is right.` :
-      doubt === 'far' ? `That is ${fmtMiles(value - estimate.last.odometer)} mi more than ${last}. Save anyway if it is right.` :
-      '';
-    odoProblem.textContent = '';
-  });
-
-  async function saveReading(event) {
-    event.preventDefault();
-    const value = parseNumber(odometer.value);
-    if (!(value > 0)) {
-      odoProblem.textContent = 'Enter the odometer reading.';
-      odometer.focus();
-      return;
-    }
-    // A reading has no screen of its own to delete it from, so Undo is the way back.
-    await withUndo(`Saved ${fmtMiles(value)} mi`,
-      () => save('odometerReadings', { date: new Date().toISOString(), odometer: value }));
-    play('save');
-    await reload();
   }
 
   // ----- import -----
@@ -274,26 +239,14 @@ export async function render(root, ctx) {
       el('div', {}, label, el('div', { class: 'small muted' }, detail)),
       count > 0 && el('span', { class: 'count-pill' }, String(count))));
 
-  // Straight after a reading the estimate is that reading, so it is only said once.
-  const estimateDiffers = estimate && fmtMiles(estimate.odometer) !== fmtMiles(estimate.last.odometer);
-
   if (notice) root.append(el('div', { class: 'card flash', role: 'status' }, el('strong', {}, notice)));
   notice = null;
 
   root.append(
 
-    el('form', { class: 'card', onsubmit: once(saveReading), novalidate: true },
-      heading('gauge', 'blue', 'Update odometer'),
-      el('p', { class: 'small muted' },
-        estimate
-          ? `Last reading ${fmtMiles(estimate.last.odometer)} on ${fmtDate(estimate.last.date)}.` +
-            (estimateDiffers ? ` Estimated now: about ${fmtMiles(estimate.odometer)}.` : '')
-          : 'No reading yet.',
-        ' Even one update a month keeps the due dates sensible.'),
-      field('Odometer', odometer, 'mi'),
-      odoHint,
-      odoProblem,
-      el('button', { type: 'submit', class: 'wide' }, 'Save reading')),
+    odometerForm({
+      class: 'card', heading: heading('gauge', 'blue', 'Update odometer'), onSaved: () => reload(),
+    }),
 
     // The other screens that have no tab of their own.
     el('div', { class: 'card' },

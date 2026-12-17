@@ -15,6 +15,14 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 25, date: '2026-12-17', items: [
+    ['A calmer Summary', 'Your last MPG in very large figures, with a sentence saying how it compares. The charts are small previews: tap one to open it full screen.'],
+    ['Cards that open up', 'Tap an entry or a job and its card grows into the next screen. Go back and it shrinks into its place again.'],
+    ['Swipe a row', 'Swipe a fill-up or a service sideways to delete it, or a problem to mark it fixed. Undo works as always.'],
+    ['Quick panels', 'Updating the odometer and adding a problem now slide up from the bottom, so you keep your place. The odometer is in the + menu too.'],
+    ['Large titles', 'Each list opens with a big title that shrinks out of the way as you scroll.'],
+    ['Solid icons and a new app icon', 'The tab you are on fills in, and the app has a new icon to match the dial on Fill-up.'],
+  ] },
   { version: 24, date: '2026-12-16', items: [
     ['A new look', 'The whole app now follows the style of Google\'s apps: pill-shaped buttons, big rounded cards with no shadows, and a rounder lettering.'],
     ['Your colour goes further', 'The page, the cards and the boxes all take on a tint of the colour you picked in Settings.'],

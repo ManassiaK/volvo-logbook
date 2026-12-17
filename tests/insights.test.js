@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { insights, bestTank, economy, fuelMonth, price } from '../js/insights.js';
+import { insights, bestTank, economy, fuelMonth, price, versusUsual } from '../js/insights.js';
 
 const NOW = new Date(2026, 11, 16, 12);
 const at = (month, day) => new Date(2026, month - 1, day, 12).toISOString();
@@ -105,4 +105,26 @@ test('the last price is mentioned only if it is the lowest or highest of several
 test('two at most, and the most useful come first', () => {
   const list = tanks([25, 25, 25, 25, 25, 28, 28, 30], (i) => ({ totalCost: i === 8 ? 25 : 30 }));
   assert.deepEqual(insights(list, NOW).map((i) => i.key), ['best', 'economy']);
+});
+
+// ----- the sentence under the big MPG figure -----
+
+const tank = (mpg, valid = true) => ({ mpg, valid, miles: 300, gallons: 300 / mpg });
+
+test('versusUsual compares the last tank with the ones before it', () => {
+  const before = [tank(25), tank(25), tank(25)];
+  const says = (mpg) => versusUsual([...before, tank(mpg)]);
+  assert.equal(says(25.2), 'About the same as usual');
+  assert.equal(says(26), 'A little better than usual');
+  assert.equal(says(24), 'A little worse than usual');
+  assert.equal(says(27.5), 'Better than usual');
+  assert.equal(says(22.5), 'Worse than usual');
+  assert.equal(says(30), 'Much better than usual');
+  assert.equal(says(20), 'Much worse than usual');
+});
+
+test('versusUsual says nothing until there are three honest tanks before the last', () => {
+  assert.equal(versusUsual([]), null);
+  assert.equal(versusUsual([tank(25), tank(25), tank(30)]), null);
+  assert.equal(versusUsual([tank(25), tank(25), tank(99, false), tank(30)]), null);
 });
