@@ -24,7 +24,7 @@ Still learning HTML, CSS and JS. Explain what you built and why in plain terms. 
 
 ```
 npm start          dev server at http://localhost:8000 (in Claude Code: the volvo-logbook entry in .claude/launch.json)
-npm test           every test, about 15 seconds; must pass before every commit
+npm test           every test, about 20 seconds; must pass before every commit
 npm run pictures   takes the approved pictures of every screen again (tests/pictures)
 ```
 

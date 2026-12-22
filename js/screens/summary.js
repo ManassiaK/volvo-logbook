@@ -211,13 +211,14 @@ const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 // A small card with one figure on it. Each figure is wrapped in figure(), so it
 // counts up when the screen opens. A missing one is a dash, with the reason
 // underneath. One with a chart behind it is a link, with a sketch of the chart.
-// `topic` gives the card a colour of its own (.topic-... in styles.css).
-function numberCard({ label, value, detail, href, sketch, topic }) {
+// `topic` gives the card a colour of its own (.topic-... in styles.css), and
+// `gap` is what the figure leaves out, on a line of its own.
+function numberCard({ label, value, detail, gap, href, sketch, topic }) {
   const classes = ['headline-row', href && 'preview', topic && `topic-${topic}`].filter(Boolean).join(' ');
   return el(href ? 'a' : 'div', { class: classes, href },
     el('div', { class: 'headline-label' }, label),
     el('div', { class: 'headline-value' }, figure(value)),
-    el('div', { class: 'small muted' }, detail),
+    el('div', { class: 'small muted' }, detail, gap && el('div', {}, gap)),
     sketch);
 }
 
@@ -240,7 +241,7 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
     numberCard({
       label: 'Spending', topic: 'spending', href: month && '#chart/spending',
       value: month ? fmtDollars(total(month)) : '—',
-      detail: month ? [`in ${monthName}`, gapThisMonth].filter(Boolean).join(' · ') : 'Nothing yet.',
+      detail: month ? `in ${monthName}` : 'Nothing yet.', gap: gapThisMonth,
       sketch: months.length > 1 && columnSketch(months.slice(-8).map(total), 140, 44),
     }),
     numberCard({
@@ -251,7 +252,8 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
     }),
     numberCard({
       label: 'Cost per mile, all-in', value: perMile(allIn),
-      detail: allIn != null ? ['Fuel, service, repairs', gapInAll].filter(Boolean).join(' · ')
+      gap: allIn != null && gapInAll,
+      detail: allIn != null ? 'Fuel, service, repairs'
         : fuelOnly == null ? waiting
         : `Appears after ${fmtMiles(MIN_MILES_FOR_ALL_IN)} tracked miles (${fmtMiles(totalMiles)} so far).`,
     }),

@@ -391,7 +391,7 @@ function watchTaps() {
     // the note would be left over for the next move.)
     if (link.closest('.tab-bar') && href !== location.hash) tabTapped = true;
 
-    // A link to the screen you just came from (Cancel, "Back to Settings",
+    // A link to the screen you just came from (Cancel, "Back to history",
     // the back arrow) steps back to it rather than opening a second copy on
     // top. The back arrow also steps back to any screen further out than this
     // one (nav.js has the rule); its own address is for when there is none,

@@ -118,6 +118,7 @@ function nameMonth(m, withYear) {
     ...m,
     label: d.toLocaleDateString('en-US', withYear ? { month: 'short', year: '2-digit' } : { month: 'short' }),
     longLabel: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+    rowLabel: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }), // in the table, short enough for one line
   };
 }
 
@@ -156,7 +157,7 @@ const CHARTS = {
         // they are added up into one for each year.
         const unit = months.length > 24 ? 'year' : 'month';
         const columns = unit === 'year'
-          ? yearlySpending(months).map((y) => ({ ...y, label: y.year, longLabel: y.year }))
+          ? yearlySpending(months).map((y) => ({ ...y, label: y.year, longLabel: y.year, rowLabel: y.year }))
           : months.map((m) => nameMonth(m, months.length > 12));
         const latest = columns[columns.length - 1];
         const cells = spendingCells(columns);
@@ -166,7 +167,7 @@ const CHARTS = {
             columnChart({ months: columns, format: fmtDollars, name: `Spending by ${unit}` }),
           ],
           table: dataTable([unit === 'year' ? 'Year' : 'Month', 'Fuel', 'Other', 'Total'],
-            columns.map((m, i) => [m.longLabel, ...cells[i]]).reverse()),
+            columns.map((m, i) => [m.rowLabel, ...cells[i]]).reverse()),
         };
       },
     };

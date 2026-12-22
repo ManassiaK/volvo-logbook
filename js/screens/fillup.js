@@ -111,7 +111,11 @@ export async function render(root, ctx) {
     el('span', { class: 'muted' }, 'Price per gallon'), priceValue);
   const hint = el('div', { class: 'hint small', role: 'status' });
   const priceHint = el('div', { class: 'hint small', role: 'status' });
-  const problem = el('div', { class: 'problem small', role: 'alert' });
+  // Each message sits right under the box it is about, as on the other forms.
+  const problemLine = () => el('div', { class: 'problem small', role: 'alert' });
+  const odometerProblem = problemLine();
+  const paidProblem = problemLine(); // gallons and total, which are side by side
+  const whenProblem = problemLine();
 
   // Recalculate the price and the "lower than last time" hint on every keystroke.
   function refresh() {
@@ -132,7 +136,7 @@ export async function render(root, ctx) {
       which: editing || whenTouched || fromPhoto ? 'the reading before it' : 'the last reading',
       sameToo: gallons.value.trim() !== '',
     });
-    problem.textContent = '';
+    for (const line of [odometerProblem, paidProblem, whenProblem]) line.textContent = '';
   }
   for (const input of [odometer, gallons, total]) input.addEventListener('input', refresh);
   when.addEventListener('input', () => { whenTouched = true; refresh(); });
@@ -159,13 +163,14 @@ export async function render(root, ctx) {
 
     // Say what is wrong and put the cursor there, rather than saving bad data.
     const bad =
-      !(values.odometer > 0) ? [odometer, 'Enter the odometer reading.'] :
-      !(values.gallons > 0) ? [gallons, 'Enter the gallons.'] :
-      !(values.totalCost >= 0) ? [total, 'Enter the total paid.'] :
-      Number.isNaN(date.getTime()) ? [when, 'Enter the date.'] : null;
+      !(values.odometer > 0) ? [odometer, odometerProblem, 'Enter the odometer reading.'] :
+      !(values.gallons > 0) ? [gallons, paidProblem, 'Enter the gallons.'] :
+      !(values.totalCost >= 0) ? [total, paidProblem, 'Enter the total paid.'] :
+      Number.isNaN(date.getTime()) ? [when, whenProblem, 'Enter the date.'] : null;
     if (bad) {
-      problem.textContent = bad[1];
-      bad[0].focus();
+      const [box, line, message] = bad;
+      line.textContent = message;
+      box.focus();
       return;
     }
 
@@ -252,15 +257,18 @@ export async function render(root, ctx) {
   root.append(
     el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       field('Odometer', odometer, 'mi'),
+      odometerProblem,
       // Side by side, the way the pump shows them.
       el('div', { class: 'field-pair' },
         field('Gallons', gallons, 'gal'),
         field('Total paid', total, '$')),
+      paidProblem,
       priceLine,
       priceHint,
       hint,
       el('div', { class: 'minor-field' },
         el('label', { for: 'when' }, 'When'), when),
+      whenProblem,
       checkRow(partial, 'Didn\'t fill to full'),
       checkRow(missed, 'Missed a fill-up before this one'),
       askVouch && el('p', { class: 'small muted' },
@@ -268,7 +276,6 @@ export async function render(root, ctx) {
       askVouch && checkRow(vouch, 'Nothing was missed, so count its MPG'),
       attached && el('div', { class: 'photo-row' }, thumbnail(attached, 'Fill-up photo'),
         el('span', { class: 'small muted' }, 'Photo taken at this fill-up')),
-      problem,
       el('button', { type: 'submit', class: 'wide' }, editing ? 'Save changes' : 'Save'),
       fromPhoto && el('div', { class: 'button-row' },
         el('a', { href: '#inbox', class: 'button-link' }, 'Cancel')),

@@ -7,8 +7,8 @@
 
 import { mpgByFillup, pricePerGallon, sortByDate } from './calc.js';
 
-export const BACKUP_APP = 'volvo-logbook';
-export const BACKUP_VERSION = 1;
+const BACKUP_APP = 'volvo-logbook';
+const BACKUP_VERSION = 1;
 
 /**
  * Wraps the contents of every store into one object ready to be saved as JSON.

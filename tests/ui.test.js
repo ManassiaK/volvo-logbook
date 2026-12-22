@@ -98,6 +98,16 @@ test('Delete acts once however often it is tapped, and owns up if it fails', asy
   assert.equal(line.textContent, 'That could not be deleted. No room.');
 });
 
+test('a failure is told at the bottom of the form, by the buttons, and not in a part that is folded away', async () => {
+  const line = (id) => el('div', { class: 'problem', id });
+  const lines = [line('top'), line('low'), line('folded')];
+  const form = el('form', { onsubmit: once(async () => { throw new Error('No room.'); }) },
+    lines[0], lines[1], el('div', { hidden: true }, lines[2]));
+  document.body.append(form);
+  await fire(form, 'submit');
+  assert.deepEqual(lines.map((l) => l.textContent), ['', 'That could not be saved. No room.', '']);
+});
+
 test('a button for what cannot be undone needs a second tap, within four seconds', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   let done = 0;

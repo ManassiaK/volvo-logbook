@@ -71,7 +71,7 @@ export function onBlocked(listener) {
 }
 
 /** Opens the database, creating any stores it does not have yet. */
-export function openDb() {
+function openDb() {
   if (!dbPromise) {
     dbPromise = new Promise((resolve, reject) => {
       const request = indexedDB.open(DB_NAME, DB_VERSION);

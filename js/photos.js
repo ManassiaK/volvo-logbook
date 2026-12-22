@@ -16,7 +16,7 @@ import { el } from './ui.js';
  * as a JPEG. A phone photo is several megabytes; this makes it roughly a
  * tenth of that, and a pump display or a receipt is still easy to read.
  */
-export async function shrinkImage(file) {
+async function shrinkImage(file) {
   const image = await loadImage(file);
   const size = fitWithin(image.width, image.height);
   const canvas = document.createElement('canvas');

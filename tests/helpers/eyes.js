@@ -248,6 +248,34 @@ export async function hardToRead(file, scale) {
 }
 
 /**
+ * A hair of the page's colour showing where a list ends inside its card: the
+ * card's own colour above it and below it, and something else in between.
+ *   file   a picture of the whole screen, however long    scale  its dots to a pixel
+ */
+export async function linesAtListEnds(file, scale) {
+  const { data, width, height } = await dotsOf(file);
+  const wrong = [];
+  for (const list of document.querySelectorAll('#screen .history')) {
+    if (!isShown(list)) continue;
+    const box = list.getBoundingClientRect();
+    const x = Math.round((box.right - 40) * scale); // right of the words, left of the arrows
+    for (const end of ['top', 'bottom']) {
+      const middle = Math.round((box[end] + scroller().scrollTop) * scale);
+      const dots = [];
+      for (let y = Math.max(0, middle - 5); y < Math.min(height, middle + 6); y++) {
+        const i = (y * width + x) * 4;
+        dots.push(data.slice(i, i + 3).join());
+      }
+      // One dot thick, or two.
+      if (dots.some((dot, i) => i > 0 && dot !== dots[i - 1] && [dots[i + 1], dots[i + 2]].includes(dots[i - 1]))) {
+        wrong.push(`a line at the ${end} of the list with "${wordsOf(list.firstElementChild ?? list)}"`);
+      }
+    }
+  }
+  return wrong;
+}
+
+/**
  * How two pictures differ. Compared in squares of 4 by 4 dots, because no two
  * computers draw the edges of letters quite alike.
  * `changed` is how many squares look different. If any do, `sheet` is a picture

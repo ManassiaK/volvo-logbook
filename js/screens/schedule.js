@@ -49,8 +49,7 @@ async function renderList(root) {
             jobTile(item.id, item.name),
             el('div', {}, item.name, el('div', { class: 'small muted' }, fmtInterval(item))),
             !item.enabled && el('span', { class: 'tag small' }, 'off')))))),
-    el('a', { href: '#schedule/new', class: 'button-link outline wide' }, 'Add an item'),
-    el('div', { class: 'button-row' }, el('a', { href: '#settings', class: 'button-link' }, 'Back to Settings'))
+    el('a', { href: '#schedule/new', class: 'button-link outline wide' }, 'Add an item')
   );
 }
 
@@ -140,7 +139,7 @@ function renderForm(root, item) {
       checkRow(enabled, 'Show on the Due screen'),
       checkRow(known, 'I know when this was last done'),
       details,
-      el('button', { type: 'submit', class: 'wide' }, 'Save'),
+      el('button', { type: 'submit', class: 'wide' }, item ? 'Save changes' : 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: '#schedule', class: 'button-link' }, 'Cancel'),
         item && deleteButton(async () => {

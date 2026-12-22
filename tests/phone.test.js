@@ -80,6 +80,21 @@ look('all text can be read, in every colour, light and dark', async () => {
   assert.deepEqual(found, []);
 });
 
+look('a list ends without a stray line across its card', async () => {
+  const found = [];
+  await Promise.all([false, true].map(async (dark) => {
+    const phone = await phoneWith('fillLogbook', { dark });
+    for (const address of ['due', 'summary', 'settings', 'car', 'schedule']) {
+      await phone.go(address);
+      await phone.run(() => { for (const fold of document.querySelectorAll('#screen details')) fold.open = true; });
+      const picture = (await phone.picture({ whole: true, scale: 3 })).toString('base64');
+      for (const fault of await phone.eyes('linesAtListEnds', picture, 3)) found.push(`${address}${dark ? ' dark' : ''}: ${fault}`);
+    }
+    await phone.close();
+  }));
+  assert.deepEqual(found, []);
+});
+
 look('the blank Fill-up screen fits without scrolling, notch and all', async () => {
   const phone = await phoneWith('fillLogbook');
   await phone.go('fillup');
@@ -104,11 +119,6 @@ look('the app\'s own lettering is what is on the screen', async () => {
 look('a fill-up by thumb: nothing that matters stays behind the keyboard', async () => {
   const phone = await phoneWith('fillLogbook');
   const KEYS = 400; // a tall one, with a strip on top for its checkmark
-  const top = IPHONE.height - KEYS; // where the keyboard begins
-  const where = (what) => phone.run((selector) => {
-    const { top: from, bottom: to } = document.querySelector(selector).getBoundingClientRect();
-    return { from, to };
-  }, what);
   await phone.go('fillup');
   await phone.tap('#odometer');
   await phone.keyboard(KEYS);
@@ -118,15 +128,11 @@ look('a fill-up by thumb: nothing that matters stays behind the keyboard', async
   await phone.type('36.5');
   await phone.keyboard(0); // the checkmark
 
-  // Gallons were forgotten. The message is low on the form, where the keyboard
-  // comes up again, so the form moves until both it and the box can be seen.
+  // Gallons were forgotten. The cursor goes there, and says why.
   await phone.tap('form button[type="submit"]');
   assert.equal(await phone.run(() => document.activeElement.id), 'gallons');
-  assert.ok((await where('form .problem')).to > top, 'the message would have been in sight anyway');
   await phone.keyboard(KEYS);
-  assert.match(await phone.run(() => document.querySelector('form .problem').innerText), /Enter the gallons/);
-  assert.ok((await where('form .problem')).to <= top, 'the message is behind the keyboard');
-  assert.ok((await where('#gallons')).from >= (await where('.app-header')).to, 'the box is behind the title');
+  await phone.sees(/Enter the gallons/);
 
   // Save can be reached without putting the keyboard away. (A tap fails if
   // the keyboard is over it.) After it, the cursor is not in a box again.
@@ -136,6 +142,31 @@ look('a fill-up by thumb: nothing that matters stays behind the keyboard', async
   assert.equal(await phone.run(() => document.activeElement.matches('input')), false);
   await phone.keyboard(0);
   assert.equal(await phone.run(() => document.getElementById('scroller').scrollTop), 0);
+  await phone.close();
+});
+
+look('a box low on a form comes up above the keyboard, and so does its message', async () => {
+  const phone = await phoneWith('fillLogbook');
+  const KEYS = 400;
+  const covered = (what) => phone.run((selector, edge) =>
+    document.querySelector(selector).getBoundingClientRect().bottom > edge, what, IPHONE.height - KEYS);
+  await phone.go('service/new');
+  await phone.tap('#title');
+  await phone.type('Tires');
+  await phone.tap('#cost');
+  assert.equal(await covered('#cost'), true, 'this box would have been in sight anyway');
+  await phone.keyboard(KEYS);
+  assert.equal(await covered('#cost'), false);
+
+  // Saved with the keyboard's own Go key, so nothing else moves the page.
+  await phone.type('x');
+  await phone.run(() => {
+    document.querySelector('#cost').closest('.field').nextElementSibling.id = 'message';
+    document.querySelector('#screen form').requestSubmit();
+  });
+  await phone.sees(/That cost does not look right/);
+  await phone.run(() => new Promise((done) => { setTimeout(done, 150); })); // the app waits a moment too
+  assert.equal(await covered('#message'), false);
   await phone.close();
 });
 
@@ -152,7 +183,9 @@ look('a form that refuses says why where the keyboard does not hide it', async (
         if (!message) return 'no message';
         const box = document.activeElement.getBoundingClientRect();
         if (box.top < document.querySelector('.app-header').getBoundingClientRect().bottom) return 'the box is behind the title';
-        return message.getBoundingClientRect().bottom > edge ? 'the message is behind the keyboard' : null;
+        const { top, bottom } = message.getBoundingClientRect();
+        if (top < box.bottom || top > box.bottom + 24) return 'the message is not right under its box';
+        return bottom > edge ? 'the message is behind the keyboard' : null;
       }, size.height - keys);
       if (wrong) hidden.push(`${address}, ${size.width} wide: ${wrong}`);
       await phone.tap('#screen form button[type="submit"]'); // fails if it cannot be scrolled clear
@@ -252,6 +285,21 @@ look('a pressed button turns squarer and a pressed row rounder, and both change 
   await finger.slide(30); // it is scrolling the page, then, and not pressing
   await settles(4, row, '::after');
   await finger.lift();
+
+  // The first and the last row of a card are filled right to the card's edge.
+  await phone.go('settings');
+  for (const [end, link] of [['top', '#car'], ['bottom', '#inbox']]) {
+    finger = await phone.hold(`#screen a[href="${link}"]`);
+    const short = await phone.run(async (side) => {
+      while (!document.querySelector('.history .ripples')) await new Promise(requestAnimationFrame);
+      const fill = document.querySelector('.history .ripples');
+      return Math.abs(fill.getBoundingClientRect()[side] - fill.closest('.card').getBoundingClientRect()[side]);
+    }, end);
+    assert.ok(short < 0.1, `${link}: ${short} pixels short of the ${end}`);
+    await finger.slide(30);
+    await finger.lift();
+    await phone.run(async () => { while (document.querySelector('.ripples')) await new Promise(requestAnimationFrame); });
+  }
   await phone.close();
 });
 

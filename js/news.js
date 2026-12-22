@@ -15,6 +15,10 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 35, date: '2026-12-22', items: [
+    ['Tidied up', 'A thin stray line at the ends of some lists is gone, and a pressed or swiped row fills its card right to the edge. The spending table keeps each month on one line.'],
+    ['Fill-up says it in place', 'If something is missing, the message is right under the box it is about.'],
+  ] },
   { version: 34, date: '2026-12-22', items: [
     ['One Save button', 'The second Save button that sat on top of the keyboard is gone. Put the keyboard away with its own checkmark and tap Save, or scroll up a little to reach Save while you type.'],
     ['After saving a fill-up', 'The keyboard stays away, so you can see the result.'],

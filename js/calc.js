@@ -106,9 +106,9 @@ export function odometerDoubt(value, previous) {
  * middle one of the other tanks (an average would be dragged up by the very
  * figures in question), and there must be MIN_TANKS_TO_JUDGE of them.
  */
-export const MAX_PLAUSIBLE_MPG = 100;
-export const SUSPECT_TIMES = 1.5;
-export const MIN_TANKS_TO_JUDGE = 3;
+const MAX_PLAUSIBLE_MPG = 100;
+const SUSPECT_TIMES = 1.5;
+const MIN_TANKS_TO_JUDGE = 3;
 
 // The middle value of a list: half are below it and half above.
 function middleOf(numbers) {
@@ -282,8 +282,8 @@ export function estimateOdometer(readings, now) {
 // Maintenance due status
 // =====================================================================
 
-export const SOON_MILES = 500;
-export const SOON_DAYS = 30;
+const SOON_MILES = 500;
+const SOON_DAYS = 30;
 
 /**
  * Whole days on the calendar from one date to another: 1 from any time

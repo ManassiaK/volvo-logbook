@@ -124,13 +124,18 @@ export function once(handler) {
       }
     } catch (err) {
       // The database refused (a full or broken storage).
-      sayFailed(form.querySelector('.problem'), err, 'That could not be saved.');
+      sayFailed(lowestLine(form), err, 'That could not be saved.');
     } finally {
       if (saved) setTimeout(() => { busy = false; }, 1000);
       else busy = false;
     }
   };
 }
+
+// A form's red line nearest its buttons, for trouble that is not about any one
+// box. One in a part of the form that is folded away would not be seen.
+const lowestLine = (form) =>
+  form && [...form.querySelectorAll('.problem')].filter((line) => !line.closest('[hidden]')).at(-1);
 
 /**
  * Says in a red "problem" line that something failed, rather than look as if
@@ -166,7 +171,7 @@ export function deleteButton(onDelete) {
     onclick: async (event) => {
       if (busy) return;
       busy = true;
-      const line = event.target.closest('form')?.querySelector('.problem');
+      const line = lowestLine(event.target.closest('form'));
       try {
         await onDelete();
       } catch (err) {
