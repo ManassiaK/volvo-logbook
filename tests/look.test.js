@@ -176,6 +176,13 @@ test('words are readable in every colour, light and dark', () => {
   });
 });
 
+test('what cannot be picked up shows no preview on an iPhone either', () => {
+  // The phone test can see the first of these but not the second: see eyes.js.
+  const rules = css.match(/[^{}]*\{[^{}]*-webkit-user-drag: none;[^{}]*\}/g) ?? [];
+  assert.equal(rules.length, 1);
+  assert.match(rules[0], /-webkit-touch-callout: none;/);
+});
+
 test('the page reads look.js before it reads its styles or anything else is drawn', () => {
   const page = read('index.html');
   const at = page.indexOf('<script src="js/look.js"></script>');

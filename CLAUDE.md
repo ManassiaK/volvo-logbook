@@ -127,7 +127,7 @@ When a screen is meant to look different:
 
 Pictures are compared only on the kind of computer that took them (`taken-on.txt`), so GitHub skips that one test. A big Chrome update can change them all slightly.
 
-**Only the owner's phone can show:** Safari itself, the real keyboard (the Save bar, panels), the launch screen, opening offline from the home screen, the camera, the share sheet, haptic ticks, sounds, how swipes and the swipe-back gesture feel, whether the clock and battery can be read when the app is set to the opposite of the phone, and sync with a real token. Apple's simulator on GitHub's Macs was tried and dropped as too slow (12 to 20 minutes, sometimes no Mac at all). Do not bring it back unless asked.
+**Only the owner's phone can show:** Safari itself, the real keyboard (the Save bar, panels), the launch screen, opening offline from the home screen, the camera, the share sheet, haptic ticks, sounds, what holding a finger on something brings up, how swipes and the swipe-back gesture feel, whether the clock and battery can be read when the app is set to the opposite of the phone, and sync with a real token. Apple's simulator on GitHub's Macs was tried and dropped as too slow (12 to 20 minutes, sometimes no Mac at all). Do not bring it back unless asked.
 
 **In the Browser pane** animations freeze while it is hidden: run `document.getAnimations().forEach((a) => a.finish())` before trusting a screenshot. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')`, then reload.
 

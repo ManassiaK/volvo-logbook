@@ -143,6 +143,17 @@ export function faults({ notch = 0, homeBar = 0 } = {}) {
     const fault = tapFault(el);
     if (fault) say(`${el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' ? 'the box' : 'the button'} "${wordsOf(el)}" ${fault}`);
   }
+
+  // Holding a finger on something that can be pressed must not bring up what a
+  // web page does then: a preview of the link, or its words selected. Chrome
+  // knows nothing of the property that stops an iPhone's preview, so this looks
+  // at the one beside it (tests/look.test.js checks that they stay together).
+  for (const el of layer.querySelectorAll('a[href^="#"], .thumb img')) {
+    if (isShown(el) && getComputedStyle(el).webkitUserDrag !== 'none') say(`"${wordsOf(el)}" shows a preview when it is held`);
+  }
+  for (const el of layer.querySelectorAll('a[href^="#"], button, summary, .check')) {
+    if (isShown(el) && getComputedStyle(el).userSelect !== 'none') say(`"${wordsOf(el)}" has its words selected when it is held`);
+  }
   scroller().scrollTop = at;
   return wrong;
 }

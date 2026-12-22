@@ -318,7 +318,6 @@ strong { font-weight: 500; }
   margin-left: -8px;
   border-radius: 50%;
   color: var(--text);
-  -webkit-touch-callout: none;
   transition: border-radius 0.35s var(--spring);
 }
 /* An invisible border round it, so a thumb does not have to be exact. */
@@ -371,10 +370,6 @@ strong { font-weight: 500; }
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  /* Stop the phone treating a long press on a tab as "preview this link". */
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
   position: relative;
   isolation: isolate;   /* keeps the pill below behind this tab's own icon */
   transition: color 0.2s;
@@ -553,7 +548,6 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
   color: var(--on-container);
   font-size: 1.0625rem;
   font-weight: 500;
-  -webkit-touch-callout: none;
   /* Closed: out of sight, a little lower, and not there to be tapped. */
   visibility: hidden;
   opacity: 0;
@@ -622,6 +616,18 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
 /* No grey flash when something is tapped; the ripple answers the tap instead. */
 a, button, summary, label, input, select { -webkit-tap-highlight-color: transparent; }
 
+/* Holding a finger on a link is how an iPhone shows a preview of a web page,
+   or picks the link up to be dragged somewhere. This is an app, so a link that
+   leads to another of its screens (they all start with #) does neither, and
+   nothing that can be pressed has its words selected.
+   Left as they are, because holding is useful there: the insurer's phone
+   number, and a photo shown large, which can be saved that way. */
+a[href^="#"], .thumb img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+a[href^="#"], button, summary, .check { -webkit-user-select: none; user-select: none; }
+
 a { color: var(--link); text-decoration: none; font-weight: 500; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }
@@ -665,8 +671,6 @@ button {
   color: var(--accent-text);
   cursor: pointer;
   touch-action: manipulation;  /* no double-tap zoom, so taps register at once */
-  -webkit-user-select: none;
-  user-select: none;
   transition: background-color 0.2s, border-radius 0.35s var(--spring);
 }
 /* The ring that shows where you are when moving about with a keyboard. */

@@ -15,6 +15,9 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 33, date: '2026-12-22', items: [
+    ['No more web page previews', 'Holding your finger on a card, a row or a link no longer brings up a preview of a web page, or selects the words on it.'],
+  ] },
   { version: 32, date: '2026-12-22', items: [
     ['Cleaner corners', 'A pressed row in a list no longer shows a faint line at its corners.'],
   ] },
