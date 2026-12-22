@@ -15,18 +15,14 @@
 
 (() => {
   const THEMES = [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']];
-  // Each of these has a block of shades in styles.css. The last two things in
-  // a line are what the page itself is tinted, light and dark (--page-light
-  // and --page-dark there), for the bars a browser draws around the page.
-  // tests/look.test.js checks that they match.
+  // Each of these has a block of shades in styles.css.
   const COLOURS = [
-    ['blue', 'Blue', '#f1f4fb', '#151920'],
-    ['teal', 'Teal', '#f0f5f8', '#141a1d'],
-    ['green', 'Green', '#f0f5f5', '#151a1a'],
-    ['purple', 'Purple', '#f4f3fb', '#181820'],
-    ['berry', 'Berry', '#f7f1f7', '#1c171c'],
-    ['graphite', 'Graphite', '#f3f4f8', '#17191d'],
+    ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'],
+    ['purple', 'Purple'], ['berry', 'Berry'], ['graphite', 'Graphite'],
   ];
+  // The colour of the page itself (--bg in styles.css), for the bars a browser
+  // draws around it. tests/look.test.js checks that they match.
+  const PAGE = { light: '#ffffff', dark: '#131314' };
 
   // Other pages on the same web address share the notebook, hence the prefix.
   const keyOf = (name) => `volvo-logbook:${name}`;
@@ -51,8 +47,7 @@
     const page = document.documentElement;
     page.dataset.theme = shown;
     page.dataset.colour = colour;
-    const [, , light, dark] = COLOURS.find(([key]) => key === colour);
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', shown === 'dark' ? dark : light);
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', PAGE[shown]);
   }
 
   // A change made in Settings fades across: for a moment the page has a class

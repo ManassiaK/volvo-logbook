@@ -102,18 +102,52 @@ const DARK = { ...LIGHT, ...valuesIn(':root[data-theme="dark"]') };
 // Runs `check` for each of the six colours, in light and in dark. It is given
 // a function that looks a colour up by name, as it would be on that page.
 function everyLook(check) {
-  for (const [key, , light, dark] of open().look.colours) {
+  for (const [key] of open().look.colours) {
     const own = valuesIn(`[data-colour="${key}"]`);
-    for (const [theme, set, page] of [['light', LIGHT, light], ['dark', DARK, dark]]) {
-      check(`${key}, ${theme}`, (name) => colour(`var(--${name})`, { ...set, ...own }), page);
+    for (const [theme, set] of [['light', LIGHT], ['dark', DARK]]) {
+      check(`${key}, ${theme}`, (name) => colour(`var(--${name})`, { ...set, ...own }), key);
     }
   }
 }
 
-test('the page tints in look.js are the ones in styles.css', () => {
-  everyLook((look, get, page) => assert.deepEqual(get('bg'), colour(page, {}), look));
-  const teal = open({ saved: { 'volvo-logbook:theme': 'dark', 'volvo-logbook:colour': 'teal' } });
-  assert.equal(teal.meta.content, '#141a1d');
+test('the page colours outside styles.css are the ones in it', () => {
+  assert.equal(open().meta.content, LIGHT.bg);
+  assert.equal(open({ phoneIsDark: true }).meta.content, DARK.bg);
+  assert.ok(read('index.html').includes(`name="theme-color" content="${LIGHT.bg}"`));
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.deepEqual([manifest.background_color, manifest.theme_color], [LIGHT.bg, LIGHT.bg]);
+  // The launch screens, which are drawn by a tool that has its own copy.
+  const icons = read('tools/make-icons.js');
+  const inTool = (name) => `#${icons.match(new RegExp(`const ${name} = \\[(.+)\\];`))[1].replace(/0x|, /g, '')}`;
+  assert.deepEqual([inTool('PAGE_LIGHT'), inTool('PAGE_DARK')], [LIGHT.bg, DARK.bg]);
+});
+
+// The topics on Summary have a colour each, and swap it when the app itself is
+// that colour. This reads from the rules which one a topic has.
+function topicColours(topic, key) {
+  const own = css.indexOf(`[data-colour="${key}"] .topic-${topic}`);
+  const rule = css.slice(own >= 0 ? own : css.indexOf(`.topic-${topic} {`));
+  const [, card] = rule.match(/--topic: var\(--([\w-]+)\)/);
+  const [, ink] = rule.match(/--series-1: var\(--([\w-]+)\)/);
+  return { card, ink };
+}
+
+test('the topic cards on Summary are readable, and stand apart from each other', () => {
+  everyLook((look, get, key) => {
+    const topics = ['spending', 'price'].map((topic) => topicColours(topic, key));
+    for (const { card, ink } of topics) {
+      for (const words of ['text', 'muted']) {
+        assert.ok(contrast(get(words), get(card)) >= 4.5, `${look}: ${words} on --${card}`);
+      }
+      assert.ok(contrast(get(ink), get(card)) >= 3, `${look}: the drawing on --${card}`);
+    }
+    // No two of the three coloured cards are nearly the same.
+    const cards = [get('container'), ...topics.map(({ card }) => get(card))];
+    for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+      const apart = Math.hypot(...cards[a].map((c, i) => (c - cards[b][i]) * 255));
+      assert.ok(apart > 20, `${look}: cards ${a} and ${b} are only ${apart.toFixed(0)} apart`);
+    }
+  });
 });
 
 test('words are readable in every colour, light and dark', () => {

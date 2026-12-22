@@ -211,8 +211,10 @@ const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 // A small card with one figure on it. Each figure is wrapped in figure(), so it
 // counts up when the screen opens. A missing one is a dash, with the reason
 // underneath. One with a chart behind it is a link, with a sketch of the chart.
-function numberCard({ label, value, detail, href, sketch }) {
-  return el(href ? 'a' : 'div', { class: href ? 'headline-row preview' : 'headline-row', href },
+// `topic` gives the card a colour of its own (.topic-... in styles.css).
+function numberCard({ label, value, detail, href, sketch, topic }) {
+  const classes = ['headline-row', href && 'preview', topic && `topic-${topic}`].filter(Boolean).join(' ');
+  return el(href ? 'a' : 'div', { class: classes, href },
     el('div', { class: 'headline-label' }, label),
     el('div', { class: 'headline-value' }, figure(value)),
     el('div', { class: 'small muted' }, detail),
@@ -236,13 +238,13 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
   const waiting = 'Appears with your first MPG figure.'; // the card above says when that is
   return el('div', { class: 'headline' },
     numberCard({
-      label: 'Spending', href: month && '#chart/spending',
+      label: 'Spending', topic: 'spending', href: month && '#chart/spending',
       value: month ? fmtDollars(total(month)) : '—',
       detail: month ? [`in ${monthName}`, gapThisMonth].filter(Boolean).join(' · ') : 'Nothing yet.',
       sketch: months.length > 1 && columnSketch(months.slice(-8).map(total), 140, 44),
     }),
     numberCard({
-      label: 'Price per gallon', href: priced.length > 1 && '#chart/price',
+      label: 'Price per gallon', topic: 'price', href: priced.length > 1 && '#chart/price',
       value: paid ? fmtMoney(paid.v) : '—',
       detail: paid ? `on ${new Date(paid.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Comes from your fill-ups.',
       sketch: priced.length > 1 && lineSketch(priced.slice(-12), 140, 44),

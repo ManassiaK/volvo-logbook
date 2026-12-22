@@ -14,7 +14,7 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 - Installable phone web app: opens from a home-screen icon and works with no signal.
 - Data is stored on each device. There is no server and no account in the app itself.
 - Phone first, one thumb. Also works on a desktop browser for reviewing history and charts.
-- The look follows Google's own apps: pill-shaped buttons, large rounded cards, one colour that tints everything, and a ripple that spreads from your finger when you press something. The lettering, Google Sans Flex, is stored in the app, so it needs no signal.
+- The look follows Google's own apps: pill-shaped buttons, large rounded cards on a white page (nearly black in dark mode), colour kept for what matters, and a ripple that spreads from your finger when you press something. The lettering, Google Sans Flex, is stored in the app, so it needs no signal.
 - On an iPhone 16 Pro Max it opens on a launch screen (the icon on the page's background) instead of a blank one.
 - Units: miles, US gallons, US dollars.
 
@@ -69,7 +69,7 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - Photo inbox.
 - Reminders: monthly odometer nudge for the calendar.
 - Automatic sync, Sync by hand, Backup (see below).
-- Appearance (per device): Automatic, Light or Dark, where Automatic follows the phone; and a colour for the app, from Blue, Teal, Green, Purple, Berry and Graphite. The whole app is tinted with it, from the page to the main button. Red, amber and green still mean overdue, due soon and fine, whatever the colour. The icon and launch screen stay as they are.
+- Appearance (per device): Automatic, Light or Dark, where Automatic follows the phone; and a colour for the app, from Blue, Teal, Green, Purple, Berry and Graphite. It colours the big cards, the buttons and anything that can be tapped, and gives the pale cards a hint of it; the page is white or nearly black whichever is chosen. Spending is always purple and the price per gallon teal, or blue if the app is close to that colour. Red, amber and green still mean overdue, due soon and fine, whatever the colour. The icon and launch screen stay as they are.
 - Sounds on or off (per device).
 - The version number.
 

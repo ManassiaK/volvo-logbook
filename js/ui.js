@@ -77,16 +77,15 @@ export function checkRow(checkbox, labelText) {
  *   current  the key of the one that is on
  *   onPick   called with the option that was tapped
  *
- * It is one track with a lighter patch behind the choice that is on. The
- * patch slides: styles.css works out where it goes from --at and --count.
+ * How the one that is on is told apart is up to styles.css (.segments), which
+ * goes by aria-pressed.
  */
 export function segmented(name, options, current, onPick) {
-  const bar = el('div', { class: 'segments', role: 'group', 'aria-label': name, style: `--count: ${options.length}` });
+  const bar = el('div', { class: 'segments', role: 'group', 'aria-label': name });
   const buttons = options.map((option) => el('button', {
     type: 'button', onclick: () => { light(option.key); onPick(option); },
   }, option.label));
   function light(key) {
-    bar.style.setProperty('--at', options.findIndex((option) => option.key === key));
     buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(options[i].key === key)));
   }
   light(current);

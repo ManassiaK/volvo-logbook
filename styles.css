@@ -1,10 +1,12 @@
 /* styles.css: every colour, size and layout rule in the app.
 
    The look follows Google's own apps ("Material" is Google's name for it):
-   buttons shaped like pills, large rounded cards with no shadows or outlines,
-   and one chosen colour that tints everything, from the page itself to the
-   main button. Pressing something sends a ripple out from your finger
-   (ripple.js); nothing shrinks or bounces.
+   a white page (nearly black in dark mode), pale grey cards with large round
+   corners and no shadows or outlines, and buttons shaped like pills. Colour
+   is kept for what matters: the chosen colour for the big cards, the buttons
+   and anything that can be tapped, and a colour each for a few topics.
+   Pressing something sends a ripple out from your finger (ripple.js);
+   nothing shrinks or bounces.
 
    The file runs in this order:
      1. The lettering, then colours and sizes (the six colours to choose
@@ -44,40 +46,40 @@
 
 /* The colours to choose from. All six have the same steps from light to dark,
    so words are as easy to read in any of them (tests/look.test.js measures).
-     page    the page itself, the faintest tint   (light mode, dark mode)
-     accent  the main colour, and a lighter one for dark mode
-     deep    behind the big cards in dark mode, and the samples in Settings
+     accent  the main colour, and a soft pastel of it for dark mode
+     pale    the big cards and quieter buttons in light mode: a clear pastel
+     deep    the same in dark mode (mixed with black), and the samples in Settings
      bar     lines and columns in charts: picked to stand apart from the orange
              beside them, for colour-blind eyes too */
 :root, [data-colour="blue"] {
-  --page-light: #f1f4fb;    --page-dark: #151920;
-  --accent-light: #1a56b0;  --accent-dark: #78b2ff;  --deep: #2a74d8;
+  --accent-light: #1a56b0;  --accent-dark: #a8c7fa;
+  --pale: #cfe4ff;          --deep: #2a74d8;
   --bar-light: #257de0;     --bar-dark: #338ced;
 }
 [data-colour="teal"] {
-  --page-light: #f0f5f8;    --page-dark: #141a1d;
-  --accent-light: #03686c;  --accent-dark: #5bc2c7;  --deep: #088187;
+  --accent-light: #03686c;  --accent-dark: #86d3d7;
+  --pale: #bdeef0;          --deep: #088187;
   --bar-light: #028f95;     --bar-dark: #039ea5;
 }
 [data-colour="green"] {
-  --page-light: #f0f5f5;    --page-dark: #151a1a;
-  --accent-light: #026d36;  --accent-dark: #79c38e;  --deep: #048543;
+  --accent-light: #026d36;  --accent-dark: #93d5a5;
+  --pale: #c4eed0;          --deep: #048543;
   --bar-light: #006736;     --bar-dark: #4db57a;
 }
 [data-colour="purple"] {
-  --page-light: #f4f3fb;    --page-dark: #181820;
-  --accent-light: #643fab;  --accent-dark: #baa3fd;  --deep: #815ad2;
+  --accent-light: #643fab;  --accent-dark: #d0bcff;
+  --pale: #eaddff;          --deep: #815ad2;
   --bar-light: #8861db;     --bar-dark: #9570e9;
 }
 [data-colour="berry"] {
-  --page-light: #f7f1f7;    --page-dark: #1c171c;
-  --accent-light: #9c1e65;  --accent-dark: #f78dbe;  --deep: #c23982;
+  --accent-light: #9c1e65;  --accent-dark: #ffb0d3;
+  --pale: #ffd9ea;          --deep: #c23982;
   --bar-light: #a4277a;     --bar-dark: #c64297;
 }
 /* The bars are a slate blue here: plain grey ones look switched off. */
 [data-colour="graphite"] {
-  --page-light: #f3f4f8;    --page-dark: #17191d;
-  --accent-light: #4e5c6e;  --accent-dark: #a4b1c2;  --deep: #66768b;
+  --accent-light: #4e5c6e;  --accent-dark: #bdc8d7;
+  --pale: #dbe4f0;          --deep: #66768b;
   --bar-light: #4976b1;     --bar-dark: #5b88c5;
 }
 
@@ -86,18 +88,20 @@
 :root {
   color-scheme: light;   /* the browser's own parts too: date pickers, scrollbars */
 
-  /* Four depths of the same tint, each a step stronger than the one it sits
-     on: the page, a card, a box inside a card, and a "container" for the
-     things that matter most (the big cards, quieter buttons, the lit tab). */
-  --bg: var(--page-light);
-  --surface: color-mix(in srgb, var(--accent-light) 10%, #ffffff);
-  --field: color-mix(in srgb, var(--accent-light) 18%, #ffffff);
-  --container: color-mix(in srgb, var(--accent-light) 26%, #ffffff);
+  /* Four depths, each a step stronger than the one it sits on: the page, a
+     card, a box inside a card, and a "container" for the things that matter
+     most (the big cards, quieter buttons, the lit tab). The first three have
+     hardly any colour in them, so that the fourth stands out. The page is
+     the same whatever the chosen colour (js/look.js has it too). */
+  --bg: #ffffff;
+  --surface: color-mix(in srgb, var(--accent-light) 6%, #ffffff);
+  --field: color-mix(in srgb, var(--accent-light) 13%, #ffffff);
+  --container: var(--pale);
   --on-container: color-mix(in srgb, var(--accent-light) 50%, #000000);  /* words on one */
 
   --text: #0f1722;
   --muted: #4c5563;
-  --line: color-mix(in srgb, var(--accent-light) 24%, #ffffff);
+  --line: color-mix(in srgb, var(--accent-light) 20%, #ffffff);
 
   /* The main button, and the words on it. --link is the colour of words that
      can be tapped. */
@@ -111,7 +115,14 @@
   --soon: #7d4a06;
   --fine: #17603a;
   --unknown: #54449a;
-  --danger: color-mix(in srgb, var(--overdue) 12%, var(--surface));
+  --danger: #fbdfdc;
+
+  /* A colour each for a few topics, whatever the chosen colour is: the card,
+     and what is drawn on it. Never red, amber or green, which say how urgent
+     something is. (.topic-... in section 4 says which topic has which.) */
+  --blue-card: #cfe4ff;    --blue-ink: #1f6fd0;
+  --teal-card: #c3f0ec;    --teal-ink: #0a7a75;
+  --purple-card: #eadeff;  --purple-ink: #6f45c4;
 
   /* The coloured circles in front of rows (.tile turns each into a pale
      circle with a dark picture on it, or the other way about in dark mode). */
@@ -157,15 +168,15 @@
 /* Dark. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--page-dark);
-  --surface: color-mix(in srgb, var(--accent-dark) 10%, #15171b);
-  --field: color-mix(in srgb, var(--accent-dark) 19%, #15171b);
-  --container: color-mix(in srgb, var(--deep) 48%, #15171b);
-  --on-container: color-mix(in srgb, var(--accent-dark) 35%, #ffffff);
+  --bg: #131314;
+  --surface: color-mix(in srgb, var(--accent-dark) 3%, #1b1c1e);
+  --field: color-mix(in srgb, var(--accent-dark) 5%, #282a2d);
+  --container: color-mix(in srgb, var(--deep) 45%, #15171b);
+  --on-container: color-mix(in srgb, var(--accent-dark) 50%, #ffffff);
 
-  --text: #f0f3f7;
-  --muted: #b3bbc7;
-  --line: color-mix(in srgb, var(--accent-dark) 24%, #15171b);
+  --text: #e6e8ec;
+  --muted: #b9bec7;
+  --line: color-mix(in srgb, var(--accent-dark) 14%, #1b1c1e);
 
   --accent: var(--accent-dark);
   --accent-text: color-mix(in srgb, var(--accent-light) 45%, #000000);
@@ -175,6 +186,13 @@
   --soon: #f0b660;
   --fine: #6fd49b;
   --unknown: #c4b7f5;
+  --danger: #54211e;
+
+  /* The topics go the other way about: the card is only a hint of the colour,
+     and what is drawn on it is bright. */
+  --blue-card: #1c2c44;    --blue-ink: #8ab8ff;
+  --teal-card: #14332f;    --teal-ink: #6fdccf;
+  --purple-card: #2f2542;  --purple-ink: #c9adff;
 
   --undo: #e2e5eb;
   --undo-text: #1b1e24;
@@ -498,25 +516,25 @@ strong { font-weight: 500; }
 .add-button {
   display: grid;
   place-items: center;
-  width: 60px; height: 60px;
+  width: 56px; height: 56px;
   padding: 0;
-  border-radius: 18px;
-  background: var(--container);
-  color: var(--on-container);
+  border-radius: 16px;
+  background: var(--accent);
+  color: var(--accent-text);
   box-shadow: var(--lift);
   pointer-events: auto;
   visibility: hidden;
   opacity: 0;
   scale: 0.4;
-  transition: scale 0.4s var(--spring), opacity 0.2s, visibility 0.2s, border-radius 0.3s, background-color 0.2s, color 0.2s;
+  transition: scale 0.4s var(--spring), opacity 0.2s, visibility 0.2s, border-radius 0.3s, background-color 0.2s;
 }
 .has-add .add-button { visibility: visible; opacity: 1; scale: 1; }
 .add-button .picture { width: 28px; height: 28px; stroke-width: 2; transition: rotate 0.4s var(--spring); }
 /* Open, the square rounds off into a circle and the plus leans over into a cross. */
-.add.open .add-button { border-radius: 30px; background: var(--accent); color: var(--accent-text); }
+.add.open .add-button { border-radius: 28px; }
 .add.open .add-button .picture { rotate: 45deg; }
 /* Room under the screen, so its last line can be scrolled clear of the button. */
-.has-add #screen { padding-bottom: calc(var(--tab-height) + var(--tab-bottom) + 92px); }
+.has-add #screen { padding-bottom: calc(var(--tab-height) + var(--tab-bottom) + 88px); }
 /* The Undo bar comes up where the button is, so the button moves out of its way. */
 body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
 
@@ -960,7 +978,7 @@ li.detail { padding: 10px 16px; }
   color: color-mix(in srgb, var(--tile) 50%, #000000);
 }
 :root[data-theme="dark"] .tile {
-  background: color-mix(in srgb, var(--tile) 42%, #15171b);
+  background: color-mix(in srgb, var(--tile) 42%, #1b1c1e);
   color: color-mix(in srgb, var(--tile) 35%, #ffffff);
 }
 .tile .picture { width: 21px; height: 21px; stroke-width: 1.9; }
@@ -997,8 +1015,9 @@ li.detail { padding: 10px 16px; }
 .icon-button.done { color: var(--fine); }
 .icon-button.stale { color: var(--soon); }
 
-/* The small heading over a list ("Fine for now"), in the app's colour. */
-.list-title { margin: 18px 8px 8px; font-size: 0.875rem; font-weight: 500; color: var(--link); }
+/* The heading over a list ("Fine for now"). Dark, like every heading: the
+   app's colour is for words that can be tapped. */
+.list-title { margin: 20px 8px 8px; font-size: 1.125rem; font-weight: 500; line-height: 1.35; }
 /* The same with a link at the other end of the line ("To fix ... Add a problem"). */
 .list-head { display: flex; justify-content: space-between; align-items: baseline; }
 .list-head a { padding: 10px 8px; margin: -10px 0; }
@@ -1317,6 +1336,19 @@ a.headline-row.preview::after { top: 24px; }
 .headline .headline-row { display: flex; flex-direction: column; }
 .preview .sketch { width: 100%; margin-top: auto; padding-top: 12px; }
 .headline-label { font-size: 0.8125rem; font-weight: 500; color: var(--muted); }
+/* Spending is purple and the price of fuel teal, here and on the price's own
+   chart. If the app itself is that colour (or green, which is close to teal)
+   the topic takes blue, or its card would look like the big one above. */
+.topic-spending { --topic: var(--purple-card); --series-1: var(--purple-ink); }
+.topic-price { --topic: var(--teal-card); --series-1: var(--teal-ink); }
+[data-colour="purple"] .topic-spending,
+[data-colour="teal"] .topic-price,
+[data-colour="green"] .topic-price {
+  --topic: var(--blue-card);
+  --series-1: var(--blue-ink);
+}
+.headline-row[class*="topic-"] { background: var(--topic); }
+.headline-row[class*="topic-"] .chart { --chart-ring: var(--topic); }
 /* A dot in the status colour in front of "Due next". */
 .headline-row[class*="status-"] .headline-label::before {
   content: "";
@@ -1352,41 +1384,32 @@ a.headline-row.preview::after { top: 24px; }
 .more[open] > summary { margin-bottom: 12px; }
 
 /* A row of choices with one on (segmented() in ui.js): the time buttons under
-   a chart, and Light or Dark in Settings. It is a pale track, and a pill in
-   the app's colour that slides along it to the one that is on. --count is how many there are and
-   --at which is on. */
+   a chart, and Light or Dark in Settings. They are separate buttons standing
+   close together, nearly square where they meet and round at the two ends of
+   the row. The one that is on is filled in and rounds off into a pill. */
 .segments {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--count), 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
   max-width: 560px;
   margin-top: 12px;
-  padding: 4px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, currentColor 9%, transparent);   /* suits any card it is on */
-}
-.segments::before {
-  content: "";
-  position: absolute;
-  top: 4px; bottom: 4px; left: 4px;
-  width: calc((100% - 8px) / var(--count));
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  transform: translateX(calc(100% * var(--at)));
-  transition: transform 0.4s var(--spring);
 }
 .segments button {
-  position: relative;      /* in front of the patch */
-  min-height: 36px;
+  position: relative;
+  min-height: 40px;
   padding: 0 4px;
-  background: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 9%, transparent);   /* suits any card it is on */
   color: inherit;
   font-size: 0.875rem;
   white-space: nowrap;
-  transition: color 0.2s;
+  transition: border-radius 0.35s var(--spring), background-color 0.2s, color 0.2s;
 }
-.segments button::after { content: ""; position: absolute; inset: -6px 0; }  /* more room for the thumb */
-.segments button[aria-pressed="true"] { color: var(--accent-text); }
+.segments button:first-of-type { border-top-left-radius: 20px; border-bottom-left-radius: 20px; }
+.segments button:last-of-type { border-top-right-radius: 20px; border-bottom-right-radius: 20px; }
+.segments button::after { content: ""; position: absolute; inset: -4px 0; }  /* more room for the thumb */
+.segments button[aria-pressed="true"] { border-radius: 20px; background: var(--accent); color: var(--accent-text); }
 .panel .segments { margin-bottom: 6px; }
 
 /* Searching the history: a pill on the page itself, with the filter buttons

@@ -26,6 +26,10 @@ export const tab = 'summary';
 // Which insights belong with which chart (their names in insights.js).
 const ABOUT = { mpg: ['best', 'economy'], spending: ['month'], price: ['price'] };
 
+// What the chart's card looks like. The price is drawn in the colour it has on
+// Summary. Spending is not: its columns are two things, each with a colour.
+const CARD = { mpg: 'panel', spending: 'card chart-card', price: 'card chart-card topic-price' };
+
 export async function render(root, ctx) {
   ctx.setBack('#summary');
   const [fillups, services] = await Promise.all([getAll('fillups'), getAll('services')]);
@@ -43,7 +47,7 @@ export async function render(root, ctx) {
   const { chart, table } = timed({ which, items, isIn, draw });
   const words = insights(fillups, new Date(), 4).filter(({ key }) => ABOUT[which].includes(key));
   root.append(
-    el('div', { class: which === 'mpg' ? 'panel' : 'card chart-card' }, chart),
+    el('div', { class: CARD[which] }, chart),
     ...(words.length > 0 ? [el('div', { class: 'card insights' }, insightRows(words))] : []),
     el('div', { class: 'card' }, table),
     ...(which === 'spending' ? costGap(services) : []));

@@ -18,7 +18,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 // The dial card's own colours in Blue, light mode: --container behind,
 // --on-container for the dial, and a fifth of the one over the other for the
 // part of the arc that is not lit.
-const PALE = [0xc3, 0xd3, 0xea];
+const PALE = [0xcf, 0xe4, 0xff];
 const DARK = [0x0d, 0x2b, 0x58];
 const TRACK = PALE.map((p, i) => Math.round(p + (DARK[i] - p) * 0.2));
 
@@ -76,12 +76,12 @@ function drawIcon(size) {
   return png(size, size, Buffer.concat(rows));
 }
 
-// The page background, light and dark. These must match --page-light and
-// --page-dark of Blue in styles.css, or the launch screen will be a visibly
-// different shade from the app. (With another colour chosen it is a touch off
-// anyway: a launch screen is a fixed picture and cannot know the choice.)
-const PAGE_LIGHT = [0xf1, 0xf4, 0xfb];
-const PAGE_DARK = [0x15, 0x19, 0x20];
+// The page background, light and dark. These must match --bg in styles.css,
+// or the launch screen will be a visibly different shade from the app. (The
+// icon on it stays blue whatever colour is chosen: a launch screen is a fixed
+// picture and cannot know the choice.)
+const PAGE_LIGHT = [0xff, 0xff, 0xff];
+const PAGE_DARK = [0x13, 0x13, 0x14];
 
 // The icon as it appears on a launch screen: the same drawing with its
 // corners rounded off, the way the phone rounds the one on the home screen.

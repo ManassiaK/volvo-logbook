@@ -15,6 +15,11 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 30, date: '2026-12-22', items: [
+    ['A fresher look', 'The page is white with pale cards, and nearly black in dark mode. Color is kept for what matters, so the big cards and buttons are brighter and an overdue job stands out more.'],
+    ['Spending and fuel price have their own colors', 'Purple for spending and teal for the price per gallon. They switch to blue if the app itself is close to that color.'],
+    ['Easier to scan', 'Headings on Due are larger and dark, so blue now means you can tap it. The + button is solid, and the time buttons under the charts stand apart from each other.'],
+  ] },
   { version: 29, date: '2026-12-22', items: [
     ['Small things put straight', 'The words sit in the middle of the "Enter fill-up" button in the photo inbox. The link to waiting photos on Fill-up, and "Back" where an entry is no longer here, are easier to tap. A very long word in the name of a job no longer pushes its label off the card.'],
     ['Large sums fit', 'Once a month or year reaches $10,000, the spending table shows whole dollars, so it fits a small phone.'],

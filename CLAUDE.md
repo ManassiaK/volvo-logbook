@@ -84,7 +84,10 @@ The rest of `js/`, by job:
 ## Look
 
 - The page never scrolls, only `#scroller` does. The title bar and tab bar lie over it, so leave room for `.app-header` when bringing something to the top.
-- What sets things apart is depth of tint, in four steps: `--bg`, `--surface`, `--field`, `--container` (words on it: `--on-container`). No outlines, and a shadow (`--lift`) only on what floats.
+- What sets things apart is depth, in four steps: `--bg`, `--surface`, `--field`, `--container` (words on it: `--on-container`). The first three are almost gray, so that the fourth, a clear pastel, stands out. No outlines, and a shadow (`--lift`) only on what floats.
+- The page is white, or `#131314` in dark, whatever the chosen color. That is repeated in `look.js`, `index.html`, the manifest and `make-icons.js`; a test compares them.
+- Dark mode is what Google's own apps do: neutral grays, buttons in a soft pastel with dark words, and cards that hold only a hint of their color while the drawing on them is bright.
+- `--link` is only for what can be tapped, so headings are dark. A topic keeps its own color wherever it appears (`.topic-spending`, `.topic-price`), and takes blue when the app itself is close to it. Topics never use red, amber or green, which mean urgency.
 - Never write a color into a rule: use the properties at the top of `styles.css` or `color-mix` from them, or it will not follow the chosen color. `--accent` fills, `--link` is for text. Charts use `--chart-*`.
 - Dark mode is `:root[data-theme="dark"]`, never `@media (prefers-color-scheme: dark)`, which ignores the owner's choice.
 - `tests/look.test.js` measures that words are readable, and understands only `#rrggbb`, `var(--x)` and `color-mix(in srgb, A 10%, B)`. No test checks that `--bar-*` stays apart from the chart's orange for color-blind eyes.
