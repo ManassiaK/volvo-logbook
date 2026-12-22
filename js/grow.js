@@ -72,7 +72,7 @@ export function lookOf(card) {
   return {
     rect: { left, top, right, bottom },
     colour: painted ? getComputedStyle(painted).backgroundColor : 'var(--surface)',
-    radius: card.matches('li:not(.due-row)') ? '12px' : style.borderTopLeftRadius,
+    radius: card.matches('li:not(.due-row)') ? '16px' : style.borderTopLeftRadius,
   };
 }
 

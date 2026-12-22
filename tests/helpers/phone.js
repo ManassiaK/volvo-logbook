@@ -238,6 +238,17 @@ export async function openPhone({ size = IPHONE, dark = false, moving = false } 
       await wait(30); // the browser turns a touch into a click a moment later
       await eyes('settled');
     },
+    /** Puts a finger on something and keeps it there. Gives back what the finger
+     *  can do next: `slide(down)` moves it that far, `lift()` takes it away. */
+    async hold(what) {
+      const { x, y } = await eyes('placeOf', what);
+      const touch = (type, points) => ask('Input.dispatchTouchEvent', { type, touchPoints: points });
+      await touch('touchStart', [{ x, y }]);
+      return {
+        slide: (down) => touch('touchMove', [{ x, y: y + down }]),
+        lift: () => touch('touchEnd', []),
+      };
+    },
     type: (words) => ask('Input.insertText', { text: words }),
     /** Puts a finger on something and slides it sideways. */
     async swipe(what, across) {

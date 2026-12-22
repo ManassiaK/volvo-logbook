@@ -66,7 +66,7 @@ The rest of `js/`, by job:
 - To draw a screen again after an action: `redraw(root, render)`, or `refreshScreen()` from a panel or a swipe. Never empty `root` and refill it.
 - `el()` skips `false` and `null`, so `condition && el(...)` is safe inside it. `root.append()` is the browser's own and would print "false".
 - During a move the old screen stays in `#screen` as a second child for under half a second, and a ripple adds a child to what is pressed. So never count children or use `:last-child` there.
-- A card that opens a screen goes in `CARDS` (`grow.js`), and a button that calls `go` says where in `data-to`; something new that can be pressed goes in `PRESSABLE` (`ripple.js`) and needs `position: relative`.
+- A card that opens a screen goes in `CARDS` (`grow.js`), and a button that calls `go` says where in `data-to`; something new that can be pressed goes in `PRESSABLE` (`ripple.js`) and needs `position: relative`. While it is pressed it has the class `pressed`. To make a corner change smoothly, start from a real number of pixels, never `999px`.
 - Show a photo through `pictureUrl`, not `URL.createObjectURL`, which would make a new address on every redraw.
 - A new insight in `insights.js` also goes in `ABOUT` in `chart.js`, which says which chart it belongs with.
 - An empty screen or list shows `emptyState(...)`: one drawing, one sentence, one button.

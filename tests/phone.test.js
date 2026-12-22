@@ -183,6 +183,39 @@ look('with movement on, screens end up exactly where they do without', async () 
   await Promise.all([phone.close(), still.close()]);
 });
 
+look('a pressed button turns squarer and a pressed row rounder, and both change back', async () => {
+  const phone = await phoneWith('fillLogbook', { moving: true });
+  const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
+  // How round the top left corner of something is, in pixels.
+  const corner = (what, part = null) => phone.run((selector, pseudo) =>
+    Math.round(parseFloat(getComputedStyle(document.querySelector(selector), pseudo).borderTopLeftRadius)), what, part);
+  const settles = async (at, ...what) => {
+    const until = Date.now() + 3000;
+    while (await corner(...what) !== at && Date.now() < until) await pause(30);
+    assert.equal(await corner(...what), at, what[0]);
+  };
+
+  await phone.go('fillup');
+  const snap = '.snap-area button.wide';
+  await settles(28, snap);
+  let finger = await phone.hold('No time? Snap a photo for later');
+  await settles(12, snap);
+  await finger.slide(30); // off it again, so that the camera does not open
+  await finger.lift();
+  await settles(28, snap);
+
+  await phone.go('schedule');
+  const row = '.history li:nth-child(3)';
+  await settles(4, row, '::after');
+  finger = await phone.hold(`${row} a`);
+  await settles(16, row, '::after');
+  await settles(4, '.history li:nth-child(5)', '::after'); // only the one that is pressed
+  await finger.slide(30); // it is scrolling the page, then, and not pressing
+  await settles(4, row, '::after');
+  await finger.lift();
+  await phone.close();
+});
+
 look('once opened, the app opens again with no signal', async () => {
   const phone = await phoneWith('fillLogbook');
   await phone.run(async () => { await navigator.serviceWorker.ready; }); // everything is saved

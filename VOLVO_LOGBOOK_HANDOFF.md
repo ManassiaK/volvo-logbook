@@ -14,7 +14,7 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 - Installable phone web app: opens from a home-screen icon and works with no signal.
 - Data is stored on each device. There is no server and no account in the app itself.
 - Phone first, one thumb. Also works on a desktop browser for reviewing history and charts.
-- The look follows Google's own apps: pill-shaped buttons, large rounded cards on a white page (nearly black in dark mode), colour kept for what matters, and a ripple that spreads from your finger when you press something. The lettering, Google Sans Flex, is stored in the app, so it needs no signal.
+- The look follows Google's own apps: pill-shaped buttons, large rounded cards on a white page (nearly black in dark mode), colour kept for what matters, and a ripple that spreads from your finger when you press something, while a button turns squarer and a list row rounder. The lettering, Google Sans Flex, is stored in the app, so it needs no signal.
 - On an iPhone 16 Pro Max it opens on a launch screen (the icon on the page's background) instead of a blank one.
 - Units: miles, US gallons, US dollars.
 

@@ -15,6 +15,9 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 31, date: '2026-12-22', items: [
+    ['Buttons react to your finger', 'A button turns squarer while you press it and springs back when you let go. A row in a list turns rounder. If your phone is set to reduce motion, they keep their shape.'],
+  ] },
   { version: 30, date: '2026-12-22', items: [
     ['A fresher look', 'The page is white with pale cards, and nearly black in dark mode. Color is kept for what matters, so the big cards and buttons are brighter and an overdue job stands out more.'],
     ['Spending and fuel price have their own colors', 'Purple for spending and teal for the price per gallon. They switch to blue if the app itself is close to that color.'],

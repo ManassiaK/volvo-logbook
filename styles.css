@@ -5,15 +5,15 @@
    corners and no shadows or outlines, and buttons shaped like pills. Colour
    is kept for what matters: the chosen colour for the big cards, the buttons
    and anything that can be tapped, and a colour each for a few topics.
-   Pressing something sends a ripple out from your finger (ripple.js);
-   nothing shrinks or bounces.
+   Pressing something sends a ripple out from your finger, and changes its
+   shape: a button turns squarer and a list row rounder (ripple.js).
 
    The file runs in this order:
      1. The lettering, then colours and sizes (the six colours to choose
         from, then light, then dark)
      2. The page frame: title and back arrow, scrolling area, tab bar and
         its counts, the Save bar above the keyboard, the Undo bar, the +
-     3. Building blocks: cards, buttons, ripples, text boxes, switches,
+     3. Building blocks: cards, buttons, presses, text boxes, switches,
         lists, coloured circles
      4. Things that belong to one screen (Fill-up, Due, Summary, charts, photos)
      5. Wide screens (desktop)
@@ -154,7 +154,8 @@
 
   --radius-card: 28px;
   --radius-box: 16px;    /* text boxes, photos */
-  --radius-pill: 999px;  /* as round as it will go: buttons */
+  --radius-pill: 28px;     /* buttons: half of the tallest, so all are pills */
+  --radius-pressed: 12px;  /* the same buttons while a finger is on them */
   /* The big title: as large as fits, between 28 and 34 pixels. */
   --title-size: clamp(28px, 7.6vw, 34px);
   /* The slim bar at the top, under the phone's clock. */
@@ -318,6 +319,7 @@ strong { font-weight: 500; }
   border-radius: 50%;
   color: var(--text);
   -webkit-touch-callout: none;
+  transition: border-radius 0.35s var(--spring);
 }
 /* An invisible border round it, so a thumb does not have to be exact. */
 .back::before { content: ""; position: absolute; inset: -6px; }
@@ -557,7 +559,7 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
   opacity: 0;
   transform: translateY(16px) scale(0.9);
   transform-origin: 100% 100%;
-  transition: transform 0.18s ease-in, opacity 0.15s, visibility 0.18s;
+  transition: transform 0.18s ease-in, opacity 0.15s, visibility 0.18s, border-radius 0.35s var(--spring);
 }
 .add-choice .picture { width: 24px; height: 24px; }
 .add.open .add-choice {
@@ -565,12 +567,13 @@ body:has(.undo-bar:not(.going)) .add { transform: translateY(-64px); }
   opacity: 1;
   transform: none;
   pointer-events: auto;
-  transition: transform 0.4s var(--spring), opacity 0.2s, visibility 0s;
+  transition: transform 0.4s var(--spring), opacity 0.2s, visibility 0s, border-radius 0.35s var(--spring);
 }
 /* They come up one after another, starting with the one nearest the button. */
 .add.open .add-choice:nth-child(3) { transition-delay: 0.04s; }
 .add.open .add-choice:nth-child(2) { transition-delay: 0.08s; }
 .add.open .add-choice:nth-child(1) { transition-delay: 0.12s; }
+.add.open .add-choice.pressed { transition-delay: 0s; }
 /* The page behind goes dim. It covers the tabs too: the first tap closes the menu. */
 .add-dim {
   position: fixed;
@@ -664,7 +667,7 @@ button {
   touch-action: manipulation;  /* no double-tap zoom, so taps register at once */
   -webkit-user-select: none;
   user-select: none;
-  transition: background-color 0.2s;
+  transition: background-color 0.2s, border-radius 0.35s var(--spring);
 }
 /* The ring that shows where you are when moving about with a keyboard. */
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
@@ -700,6 +703,7 @@ button.danger.armed { background: var(--overdue); color: var(--surface); }
   align-items: center;
   padding: 0 12px;
   border-radius: var(--radius-pill);
+  transition: border-radius 0.35s var(--spring);
 }
 /* A plain text link is pulled left by its own padding, so its words line up
    with the edge of the boxes above it while the area to tap stays wide. */
@@ -707,12 +711,21 @@ button.danger.armed { background: var(--overdue); color: var(--surface); }
 .button-link.outline { justify-content: center; padding: 0 20px; }
 .button-link.wide { display: flex; width: 100%; min-height: 56px; }
 
-/* ----- ripples -----
-   What a press looks like: a pale circle that spreads from the finger and
-   fades when it lifts. ripple.js lays a sheet (.ripples) exactly over the
-   thing pressed, cut to the same rounded corners, with the circle (.wave)
-   inside it. The circle is the colour of the words there, at a sixth of its
-   strength, and softer towards its edge. */
+/* ----- presses -----
+   A button turns from a pill into something squarer while it is pressed, and
+   springs back. ripple.js puts "pressed" on it. The ones left out here are not
+   pills to begin with. (What a list row does is under "lists", and the time
+   buttons have their own way.)
+   The change has to be from one real number of pixels to another: from
+   "999px" nothing would be seen to move until the very end. */
+:is(button:not(.text-link, .row-button, .chip, .swatch-button, .add-button),
+  .button-link, .hero-edit, .add-choice, .back).pressed { border-radius: var(--radius-pressed); }
+
+/* The ripple: a pale circle that spreads from the finger and fades when it
+   lifts. ripple.js lays a sheet (.ripples) exactly over the thing pressed, cut
+   to the same rounded corners, with the circle (.wave) inside it. The circle
+   is the colour of the words there, at a sixth of its strength, and softer
+   towards its edge. */
 .ripples {
   position: absolute;
   inset: 0;
@@ -866,8 +879,26 @@ form .check { padding-left: 4px; }   /* in line with the labels over the boxes *
    list reaches the card's edges (the negative margin cancels the card's
    padding) so a ripple fills a row from edge to edge. */
 .history { list-style: none; margin: 0 -16px; padding: 0; }
-.history li { position: relative; }
+.history li { position: relative; --corner: 4px; }
 .history li + li { border-top: 2px solid var(--bg); }
+/* Where two rows meet their corners are a little rounded, and a good deal more
+   while one is pressed. A row has no colour of its own that could be rounded
+   off, so the corners are painted over in the page's colour instead: this is
+   an empty box over the row, with a thick shadow that is cut off at the row's
+   edges, so that only the four corners of it are left to see. The corners at
+   the two ends of a list belong to the card. */
+.history li::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 0 20px var(--bg);
+  clip-path: inset(0);
+  pointer-events: none;
+  transition: border-radius 0.35s var(--spring);
+}
+.history li + li::after { border-top-left-radius: var(--corner); border-top-right-radius: var(--corner); }
+.history li:not(:last-child)::after { border-bottom-left-radius: var(--corner); border-bottom-right-radius: var(--corner); }
+.history li:has(a.pressed:not(.button-link), .row-button.pressed) { --corner: 16px; }
 /* A link dressed as a button is left out, or its words would lose their place in
    the middle. (":where" adds the exception without making the rule stronger.) */
 .history a:where(:not(.button-link)), .row-button {
@@ -1138,6 +1169,7 @@ a.hero::after {
   background: var(--accent);
   color: var(--accent-text);
   font-size: 0.9375rem;
+  transition: border-radius 0.35s var(--spring);
 }
 
 /* The dial itself (drawn by dial() in charts.js). */
@@ -1406,10 +1438,12 @@ a.headline-row.preview::after { top: 24px; }
   white-space: nowrap;
   transition: border-radius 0.35s var(--spring), background-color 0.2s, color 0.2s;
 }
+.segments button.pressed { border-radius: 4px; }
 .segments button:first-of-type { border-top-left-radius: 20px; border-bottom-left-radius: 20px; }
 .segments button:last-of-type { border-top-right-radius: 20px; border-bottom-right-radius: 20px; }
 .segments button::after { content: ""; position: absolute; inset: -4px 0; }  /* more room for the thumb */
 .segments button[aria-pressed="true"] { border-radius: 20px; background: var(--accent); color: var(--accent-text); }
+.segments button[aria-pressed="true"].pressed { border-radius: var(--radius-pressed); }
 .panel .segments { margin-bottom: 6px; }
 
 /* Searching the history: a pill on the page itself, with the filter buttons
@@ -1677,7 +1711,7 @@ a.headline-row.preview::after { top: 24px; }
    A "from" with no "to" means "end up wherever the element's own rules put
    it". A rule then plays it with "animation: name duration easing".
    "backwards" holds the starting pose during any delay before it plays.
-   (What a press looks like is under "ripples", in section 3.) */
+   (What a press looks like is under "presses", in section 3.) */
 
 /* ----- arriving -----
    A screen opened from a tab or link builds itself from the top: each block

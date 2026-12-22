@@ -1,4 +1,5 @@
-// ripple.js: the circle that spreads from your finger when you press something.
+// ripple.js: what happens under your finger when you press something. A circle
+// spreads out from it, and a button turns squarer or a list row rounder.
 //
 // One listener for the whole page does all of it, so a screen never has to
 // ask for ripples: anything in PRESSABLE gets them. For each press it lays a
@@ -6,8 +7,11 @@
 // finger, and grows the wave until it covers the whole thing. When the finger
 // lifts, the wave fades and the sheet is taken away again.
 //
-// styles.css ("ripples", in section 3) says what the sheet and the wave look
-// like. This file only decides where the wave goes and when.
+// The change of shape is a class, "pressed", that is on the thing for as long
+// as the wave is strong.
+//
+// styles.css ("presses", in section 3) says what all of it looks like. This
+// file only decides where the wave goes and when.
 
 // Everything that can be pressed. A sheet is pinned inside the thing itself,
 // so each of these has "position: relative" (or similar) in styles.css.
@@ -40,6 +44,10 @@ export function waveFor(box, x, y) {
   return { size: 2 * reach, left: x - box.left - reach, top: y - box.top - reach };
 }
 
+// The sheet that was last laid over each thing. Two quick taps overlap, and the
+// end of the first must not take the pressed look away from the second.
+const latest = new WeakMap();
+
 // Starts a wave on `target`. Gives back a function that lets it go. Leaving
 // out x and y starts it from the middle (a press made with the keyboard).
 function start(target, x, y) {
@@ -54,9 +62,12 @@ function start(target, x, y) {
   wave.className = 'wave';
   wave.style.cssText = `width:${size}px;height:${size}px;left:${left}px;top:${top}px`;
   sheet.append(wave);
-  // For people who ask for less movement the whole thing lights up at once.
+  latest.set(target, sheet);
+  // For people who ask for less movement the whole thing lights up at once,
+  // and keeps its shape.
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!calm) {
+    target.classList.add('pressed');
     wave.animate([{ transform: 'scale(0.08)' }, { transform: 'none' }],
       { duration: GROW, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
   }
@@ -66,6 +77,7 @@ function start(target, x, y) {
     // A quick tap still gets to see most of its wave before it fades.
     const soonest = calm ? 100 : GROW * 0.55;
     setTimeout(() => {
+      if (latest.get(target) === sheet) target.classList.remove('pressed');
       wave.animate([{ opacity: getComputedStyle(wave).opacity }, { opacity: 0 }], { duration: FADE, fill: 'forwards' });
       // A timer, not the end of the fade: a browser in the background may
       // never finish the fade, and the sheet must not be left behind.
