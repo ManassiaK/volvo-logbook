@@ -16,7 +16,7 @@ import { tick } from './haptics.js';
 import { startRipples } from './ripple.js';
 import { startTitle, setTitleKind, placeTitle } from './title.js';
 import { cardOf, cardLeadingTo, lookOf, setCuts } from './grow.js';
-import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack, arrowStepsBack } from './nav.js';
+import { depthOf, arrivalStyle, arrive, cameFrom, cameThrough, leadsBack, arrowStepsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
 import { startKeyboardBar } from './keyboard.js';
@@ -25,7 +25,7 @@ import { onRefresh } from './refresh.js';
 import { startAddButton, showAddButton } from './addmenu.js';
 import { SEEN_KEY, BEFORE_NEWS } from './news.js';
 import { VERSION } from './version.js';
-import { seedSchedule, correctSchedule } from './maintenance.js';
+import { seedSchedule, correctSchedule, renameStarters } from './maintenance.js';
 import * as fillup from './screens/fillup.js';
 import * as due from './screens/due.js';
 import * as summary from './screens/summary.js';
@@ -34,6 +34,7 @@ import * as setup from './screens/setup.js';
 import * as schedule from './screens/schedule.js';
 import * as service from './screens/service.js';
 import * as problem from './screens/problem.js';
+import * as reading from './screens/reading.js';
 import * as car from './screens/car.js';
 import * as inbox from './screens/inbox.js';
 import * as news from './screens/news.js';
@@ -41,10 +42,11 @@ import * as chart from './screens/chart.js';
 
 // Every screen file exports a `title` and a `render(element, ctx)` function.
 // The first four have a tab. The rest are reached from inside another screen
-// and export `tab` to say which tab should stay highlighted. One that wants
+// and export `tab` to say which tab they belong to: the one highlighted if the
+// app was opened straight onto them (otherwise it is the tab you came from). One that wants
 // the floating + button exports `addButton`, and one whose title starts large
 // and shrinks as you scroll exports `bigTitle` (title.js).
-const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, car, inbox, news, chart };
+const SCREENS = { fillup, due, summary, settings, setup, schedule, service, problem, reading, car, inbox, news, chart };
 const HOME = 'fillup';
 
 const screenEl = document.getElementById('screen');
@@ -67,6 +69,16 @@ function depthAt(address) {
   const [name, ...rest] = address.split('/');
   const screen = SCREENS[name] ?? SCREENS[HOME];
   return depthOf({ ownTab: !screen.tab, param: rest.join('/') });
+}
+
+const isTab = (address) => depthAt(address) === 0;
+
+// Highlights one tab (and tells screen readers which one it is).
+function lightTab(name) {
+  for (const link of document.querySelectorAll('.tab-bar a')) {
+    if (link.dataset.tab === name) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
 }
 
 function setTitle(text) {
@@ -121,11 +133,11 @@ async function showScreen({ keepScroll = false } = {}) {
   // go back. Moving them a second time would look like a stutter.
   if (style !== 'rise' && Date.now() - edgeTouchAt < 800) style = 'still';
 
-  // Highlight the active tab (and tell screen readers which one it is).
-  for (const link of document.querySelectorAll('.tab-bar a')) {
-    if (link.dataset.tab === (screen.tab || name)) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
+  // The tab you came through stays lit. With none (the app was opened straight
+  // onto this screen) it is the screen's own, until the screen has said below
+  // where its back arrow leads.
+  const through = cameThrough(isTab);
+  lightTab(through ?? screen.tab ?? name);
 
   // Each screen draws into its own fresh box. Reading the database takes a
   // moment, so if another tab was tapped meanwhile, this box is thrown away
@@ -179,6 +191,7 @@ async function showScreen({ keepScroll = false } = {}) {
   setTitleKind({ big: Boolean(screen.bigTitle) && !param, deep: hasBack });
   backEl.hidden = !hasBack;
   backEl.href = backTo;
+  if (!through && isTab(backTo.slice(1))) lightTab(backTo.slice(1));
 
   // Before the screen goes on, because it decides how much room is below it.
   if (!keepScroll) showAddButton(Boolean(screen.addButton) && !param);
@@ -313,6 +326,7 @@ async function start() {
     await ensureVehicle();
     await seedSchedule();
     await correctSchedule();
+    await renameStarters();
     await loadSoundSetting();
     await startNews();
   } catch (err) {

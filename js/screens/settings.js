@@ -11,7 +11,7 @@ import { DEFAULT_VEHICLE_ID, get, getSetting } from '../db.js';
 import { odometerForm } from '../odometer.js';
 import { monthlyNudge } from '../ics.js';
 import {
-  LAST_BACKUP_KEY, downloadFile, exportEverything, exportFillupsCsv, exportServicesCsv,
+  LAST_BACKUP_KEY, LAST_EXPORT_KEY, downloadFile, exportEverything, exportFillupsCsv, exportServicesCsv,
   checkBackupFile, restoreBackup, sendSync, receiveSync,
 } from '../backup.js';
 import { fmtDate } from '../format.js';
@@ -51,7 +51,7 @@ function colourPicker() {
   }, el('span', { class: 'blob' }, picture('tick')), name));
   const light = () => colours.forEach(([key], i) => buttons[i].setAttribute('aria-pressed', String(key === colour())));
   light();
-  return el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, buttons);
+  return el('div', { class: 'swatches', role: 'group', 'aria-label': 'Color' }, buttons);
 }
 
 function appearanceCard() {
@@ -66,6 +66,7 @@ function appearanceCard() {
 export async function render(root, ctx) {
   const vehicle = await get('vehicles', DEFAULT_VEHICLE_ID);
   const lastBackup = await getSetting(LAST_BACKUP_KEY);
+  const lastExport = await getSetting(LAST_EXPORT_KEY);
   const waiting = (await inboxPhotos()).length;
   const cloud = await cloudStatus();
 
@@ -265,7 +266,7 @@ export async function render(root, ctx) {
     el('div', { class: 'card' },
       el('ul', { class: 'history tiled' },
         goTo('#car', tile('paper', 'blue'), 'Car details',
-          'Tyre pressures, oil, VIN, insurance'),
+          'Tire pressures, oil, VIN, insurance'),
         goTo('#schedule', tile('calendar', 'orange'), 'Maintenance schedule',
           'Intervals, when each was last done, add your own'),
         goTo('#setup', tile('checklist', 'green'), 'Go through setup again',
@@ -308,9 +309,11 @@ export async function render(root, ctx) {
     fold('Backup and export', tile('tray', 'indigo'),
       el('p', { class: 'small muted' },
         cloud.on
-          ? 'Automatic sync keeps a copy in your private GitHub file, without photos or the car\'s papers. A backup file has everything. '
-          : 'Your data lives only in this browser on this device. ',
-        lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
+          ? 'Automatic sync keeps a copy in your secret (unlisted) GitHub file, without photos or the car\'s papers. ' +
+            'Only a backup file has everything. ' +
+            (lastExport ? `Last one with everything: ${fmtDate(lastExport)}.` : 'None noted on this device yet.')
+          : 'Your data lives only in this browser on this device. ' +
+            (lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.')),
       el('ul', { class: 'history' },
         action('Export everything', 'One backup file with all your data',
           () => attempt(backupProblem, async () => {

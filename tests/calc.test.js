@@ -349,7 +349,7 @@ test('a parked car (zero daily rate) gives miles left but no mileage date', () =
   assert.equal(due.status, 'fine');
 });
 
-test('sortDue puts overdue first, then coming up, then unknown, then fine', () => {
+test('sortDue puts overdue first, then unknown ("assume due"), then coming up, then fine', () => {
   const row = (name, status, daysAway, sortOrder = 0) => ({
     item: { name, sortOrder },
     due: { status, dueDate: daysAway == null ? null : new Date(+NOW + daysAway * DAY) },
@@ -363,7 +363,7 @@ test('sortDue puts overdue first, then coming up, then unknown, then fine', () =
     row('unknown-a', 'unknown', null, 1),
   ]);
   assert.deepEqual(sorted.map((r) => r.item.name),
-    ['overdue', 'soon', 'unknown-a', 'unknown-b', 'fine-sooner', 'fine-later']);
+    ['overdue', 'unknown-a', 'unknown-b', 'soon', 'fine-sooner', 'fine-later']);
 });
 
 // dueProgress is given the item and what dueStatus made of it.
@@ -679,10 +679,97 @@ test('money shows commas, long intervals show years, and nothing reads "0 mi"', 
   assert.equal(fmtInterval({ intervalMiles: null, intervalMonths: 6 }), 'every 6 months');
 
   const due = (status, milesLeft) => ({ status, milesLeft, timeDaysLeft: null, timeDate: null, dueDate: new Date(2026, 5, 1) });
-  assert.equal(fmtDue(due('overdue', -2)), 'due now');
+  assert.equal(fmtDue(due('overdue', -2)), 'a few miles over'); // never "Overdue" and "due now" at once
   assert.equal(fmtDue(due('overdue', -1204)), '1,200 mi over');
   assert.equal(fmtDue(due('soon', 3)), 'due now');
   assert.equal(fmtDue(due('soon', 360)), 'in about 360 mi, around Jun 1, 2026');
+});
+
+// ---------- version 28: figures that looked right and were not ----------
+
+// Full tanks a week apart, 10 gallons each, with the miles given.
+function tanksOf(miles, extra = {}) {
+  let odometer = 1000;
+  return [0, ...miles].map((m, i) => fill(`t${i}`, 1 + i * 7, odometer += m, 10, extra[i]));
+}
+
+test('a tank far above the usual is left blank: a fill-up was probably forgotten', async () => {
+  const { noMpgReason } = await import('../js/calc.js');
+  const fills = tanksOf([250, 250, 260, 500]);
+  const segs = mpgSegments(fills);
+  assert.deepEqual(segs.map((s) => s.mpg), [25, 25, 26, null]);
+  assert.equal(segs[3].suspect, true);
+  assert.equal(noMpgReason(fills[4], fills), 'suspect');
+  assert.equal(lastMpg(segs), 26);
+});
+
+test('a forgotten fill-up is spotted wherever it is, once there are enough tanks', () => {
+  assert.deepEqual(mpgSegments(tanksOf([500, 250, 250])).map((s) => s.mpg), [50, 25, 25]); // too few to judge
+  assert.deepEqual(mpgSegments(tanksOf([500, 250, 250, 250])).map((s) => s.mpg), [null, 25, 25, 25]);
+  // Two of them do not hide each other, as they would behind an average.
+  assert.deepEqual(mpgSegments(tanksOf([500, 250, 250, 250, 520])).map((s) => s.mpg), [null, 25, 25, 25, null]);
+});
+
+test('a good long highway tank still counts, and so does one the owner vouches for', () => {
+  assert.equal(mpgSegments(tanksOf([250, 250, 250, 350]))[3].mpg, 35);
+  assert.equal(mpgSegments(tanksOf([250, 250, 250, 500], { 4: { nothingMissed: true } }))[3].mpg, 50);
+});
+
+test('an estimate the app filled in is not a reading', async () => {
+  const { isReading } = await import('../js/calc.js');
+  const guess = { ...reading(20, 5000), odometerEstimated: true };
+  assert.equal(isReading(guess), false);
+  assert.equal(lastReading([reading(1, 1000), guess]).odometer, 1000);
+  assert.equal(collectReadings([reading(1, 1000), guess]).length, 1);
+});
+
+test('odometerWarning says the same thing in every form', async () => {
+  const { odometerWarning } = await import('../js/format.js');
+  const last = { odometer: 91320 };
+  assert.equal(odometerWarning(91400, last), '');
+  assert.equal(odometerWarning(910000, last), 'That is 818,680 mi more than the last reading (91,320). Save anyway if it is right.');
+  assert.equal(odometerWarning(9100, last, { which: 'the reading before it' }), 'That is lower than the reading before it (91,320). Save anyway if it is right.');
+  assert.equal(odometerWarning(91320, last), '');
+  assert.match(odometerWarning(91320, last, { sameToo: true }), /the same as/);
+  assert.equal(odometerWarning(NaN, last), '');
+  assert.equal(odometerWarning(910000, null), '');
+});
+
+test('a calendar date is forgotten once the job has been done again', async () => {
+  const { calendarDateOf } = await import('../js/calc.js');
+  const [before, onCalendar, after] = [day(1), day(100), day(90)].map((d) => new Date(d).toISOString());
+  assert.equal(calendarDateOf({ lastDoneDate: before }), null);
+  const item = { calendarDate: onCalendar, calendarRound: before, lastDoneDate: before };
+  assert.equal(calendarDateOf(item), onCalendar);
+  assert.equal(calendarDateOf({ ...item, lastDoneDate: after }), null);
+  // Exported before version 28, so without the round: only a later "last done" proves it old.
+  assert.equal(calendarDateOf({ calendarDate: onCalendar, lastDoneDate: before }), onCalendar);
+  assert.equal(calendarDateOf({ calendarDate: onCalendar, lastDoneDate: new Date(day(120)).toISOString() }), null);
+});
+
+test('photos and papers, which sync leaves out, need a backup file of their own', async () => {
+  const { unsyncedNeedBackup } = await import('../js/calc.js');
+  const ago = (n) => new Date(+NOW - n * DAY).toISOString();
+  const photo = (n) => ({ updatedAt: ago(n) });
+  assert.equal(unsyncedNeedBackup([], null, NOW), false);
+  assert.equal(unsyncedNeedBackup([photo(10)], null, NOW), false);
+  assert.equal(unsyncedNeedBackup([photo(90)], null, NOW), true);
+  assert.equal(unsyncedNeedBackup([photo(90)], ago(70), NOW), false); // already in that file
+  assert.equal(unsyncedNeedBackup([photo(90), photo(65)], ago(70), NOW), true);
+});
+
+test('missingCosts counts blanks, not things that were free', async () => {
+  const { missingCosts } = await import('../js/calc.js');
+  assert.equal(missingCosts([{ cost: null }, { cost: 0 }, { cost: 12 }, {}]), 2);
+});
+
+test('starter items get American names, unless renamed by the owner', async () => {
+  const { renamedStarters } = await import('../js/schedule.js');
+  const at = '2026-01-01T00:00:00.000Z';
+  const item = (id, name, deletedAt = null) => ({ id, name, deletedAt, updatedAt: at, intervalMiles: 5 });
+  assert.deepEqual(renamedStarters([
+    item('sched-tyre-rotation', 'Tyre rotation'), item('sched-winter-tyres', 'My snow tyres'), item('sched-oil', 'Oil'),
+  ]), [{ ...item('sched-tyre-rotation', 'Tire rotation'), updatedAt: '2026-01-01T00:00:00.001Z' }]);
 });
 
 // ---------- averagePrice ----------

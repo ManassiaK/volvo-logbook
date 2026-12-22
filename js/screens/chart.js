@@ -11,7 +11,7 @@
 import { el, figure, segmented } from '../ui.js';
 import { getAll } from '../db.js';
 import {
-  sortByDate, pricePerGallon, averagePrice, mpgSegments, averageMpg, monthlySpending, yearlySpending,
+  sortByDate, pricePerGallon, averagePrice, mpgSegments, averageMpg, missingCosts, monthlySpending, yearlySpending,
 } from '../calc.js';
 import { lineChart, columnChart, averageKey, dataTable } from '../charts.js';
 import { startOf, firstMonthOf, rangesToOffer, pickRange } from '../ranges.js';
@@ -45,7 +45,17 @@ export async function render(root, ctx) {
   root.append(
     el('div', { class: which === 'mpg' ? 'panel' : 'card chart-card' }, chart),
     ...(words.length > 0 ? [el('div', { class: 'card insights' }, insightRows(words))] : []),
-    el('div', { class: 'card' }, table));
+    el('div', { class: 'card' }, table),
+    ...(which === 'spending' ? costGap(services) : []));
+}
+
+// The totals can only add up what was written down, so say when some was not.
+function costGap(services) {
+  const missing = missingCosts(services);
+  if (missing === 0) return [];
+  return [el('p', { class: 'small muted lead' },
+    `${missing} ${missing === 1 ? 'service has' : 'services have'} no cost written down, so ` +
+    `${missing === 1 ? 'it is' : 'they are'} left out. If something was free, enter 0.`)];
 }
 
 // ---------- the time buttons ----------

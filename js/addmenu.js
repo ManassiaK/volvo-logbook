@@ -1,5 +1,5 @@
 // addmenu.js: the + button in the corner of Due and Summary. A tap
-// opens it into the things there are to add: a fill-up, a repair, a problem
+// opens it into the things there are to add: a fill-up, a service, a problem
 // or an odometer reading. The last two are quick, so they open in a panel over
 // the screen (sheet.js) instead of on a screen of their own.
 //
@@ -16,7 +16,7 @@ import { openProblemSheet } from './screens/problem.js';
 const CHOICES = [
   { open: openOdometerSheet, words: 'Odometer', icon: 'gauge' },
   { open: openProblemSheet, words: 'Problem', icon: 'warning' },
-  { href: '#service/new', words: 'Repair', icon: 'spanner' },
+  { href: '#service/new', words: 'Service', icon: 'spanner' },
   { href: '#fillup', words: 'Fill-up', icon: 'pump' },
 ];
 

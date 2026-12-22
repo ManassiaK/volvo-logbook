@@ -4,9 +4,9 @@
 
 import { el, numberInput, field, once } from './ui.js';
 import { save } from './db.js';
-import { estimateOdometer, odometerDoubt } from './calc.js';
+import { estimateOdometer } from './calc.js';
 import { loadReadings } from './maintenance.js';
-import { fmtDate, fmtMiles, parseNumber } from './format.js';
+import { fmtDate, fmtMiles, odometerWarning, parseNumber } from './format.js';
 import { play } from './sound.js';
 import { withUndo } from './undo.js';
 import { openSheet } from './sheet.js';
@@ -36,13 +36,7 @@ export function odometerForm({ heading, onSaved, onCancel, ...attrs }) {
   const hint = el('div', { class: 'small hint', role: 'status' });
 
   function check() {
-    const value = parseNumber(odometer.value);
-    const doubt = odometerDoubt(value, estimate && estimate.last);
-    const last = estimate && `the last reading (${fmtMiles(estimate.last.odometer)})`;
-    hint.textContent =
-      doubt === 'lower' ? `That is lower than ${last}. Save anyway if it is right.` :
-      doubt === 'far' ? `That is ${fmtMiles(value - estimate.last.odometer)} mi more than ${last}. Save anyway if it is right.` :
-      '';
+    hint.textContent = odometerWarning(parseNumber(odometer.value), estimate && estimate.last);
     problem.textContent = '';
   }
   odometer.addEventListener('input', check);
@@ -54,7 +48,7 @@ export function odometerForm({ heading, onSaved, onCancel, ...attrs }) {
       odometer.focus();
       return;
     }
-    // A reading has no screen of its own to delete it from, so Undo is the way back.
+    // It is also listed in the history on Summary, where it can be put right later.
     await withUndo(`Saved ${fmtMiles(value)} mi`,
       () => save('odometerReadings', { date: new Date().toISOString(), odometer: value }));
     play('save');

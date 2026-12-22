@@ -65,6 +65,18 @@ test('the total says so when some costs are missing', () => {
   assert.equal(historyTotal({ fillups: [], services: [services[1]] }), '1 entry, no cost recorded');
 });
 
+test('odometer updates are found by date and figure, and cost nothing', () => {
+  const readings = [{ id: 'r1', date: on(2026, 3, 1), odometer: 115000 }, { id: 'r2', date: on(2025, 3, 1), odometer: 99000 }];
+  const found = (filter) => filterHistory({ fillups, services, readings }, { ...NO_FILTER, ...filter }, NOW);
+  assert.deepEqual(found({ kind: 'odometer' }).readings.map((r) => r.id), ['r1', 'r2']);
+  assert.equal(found({ kind: 'odometer' }).fillups.length, 0);
+  assert.deepEqual(found({ text: '115,000' }).readings.map((r) => r.id), ['r1']);
+  assert.equal(found({ kind: 'fuel' }).readings.length, 0);
+  assert.equal(find({ kind: 'other' }), 's3');
+  assert.equal(historyTotal(found({ kind: 'odometer' })), '2 entries');
+  assert.equal(historyTotal({ fillups, services: [], readings }), '4 entries, $82.50 in all');
+});
+
 test('a cost can be searched for with or without its comma', () => {
   const big = [{ id: 'big', date: on(2026, 4, 1), odometer: 116000, title: 'Timing belt', notes: '', kind: 'maintenance', doneBy: 'shop', cost: 1250 }];
   const search = (text) => filterHistory({ fillups: [], services: big }, { ...NO_FILTER, text }, NOW).services.length;

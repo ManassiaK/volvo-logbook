@@ -8,7 +8,7 @@
 // moving. This file answers the questions it has to ask first: how far in
 // is this screen, and are we going on or coming back?
 //
-// The first three functions are pure (they only look at what they are given)
+// The functions above "the trail" are pure (they only look at what they are given)
 // and are tested in tests/nav.test.js. The rest keep the trail itself.
 //
 // An "address" here is the part after the # with the # taken off:
@@ -57,6 +57,15 @@ export function arrivalStyle({ from, to, went, byTab = false }) {
   return went === 'back' ? 'back' : 'forward';
 }
 
+/**
+ * The tab a trail leads out of: the last address on it that is a tab, or null.
+ * It is the tab to light up, so that an entry opened from Summary does not
+ * look as if it were part of Due. isTab(address) says which addresses are tabs.
+ */
+export function nearestTab(trail, isTab) {
+  return [...trail].reverse().find(isTab) ?? null;
+}
+
 // ---------- the trail ----------
 
 // Addresses in the order you went through them. The last is on screen now.
@@ -76,6 +85,9 @@ export function arrive(address) {
 export function cameFrom() {
   return trail.at(-2) ?? null;
 }
+
+/** The tab you came to this screen through, or null if it was opened directly. */
+export const cameThrough = (isTab) => nearestTab(trail, isTab);
 
 /** True if a link to `hash` would lead to the screen you just came from. */
 export function leadsBack(hash) {

@@ -72,7 +72,7 @@ export function economy(fillups) {
     key: 'economy', good: up,
     title: `MPG is ${up ? 'up' : 'down'} ${Math.round(Math.abs(change) * 100)}%`,
     detail: `Your last three tanks averaged ${fmtMpg(recent)}. The ones before averaged ${fmtMpg(before)}.` +
-      (up ? '' : ' Cold weather and low tyre pressure are common causes.'),
+      (up ? '' : ' Cold weather and low tire pressure are common causes.'),
   };
 }
 
@@ -91,7 +91,10 @@ export function fuelMonth(fillups, now) {
   const during = sorted.filter((f) => on(f) >= +start(2) && on(f) < +start(0));
   const after = sorted.find((f) => on(f) >= +start(0));
   // Nothing logged since the month ended: its last fill-ups may still be to come.
-  if (!after || after.missedPrevious || during.some((f) => f.missedPrevious)) return null;
+  // Marked as missed, or looking so much like it that its MPG was left blank.
+  const suspects = new Set(mpgSegments(sorted).filter((s) => s.suspect).map((s) => s.endId));
+  const missedOne = (f) => f.missedPrevious || suspects.has(f.id);
+  if (!after || missedOne(after) || during.some(missedOne)) return null;
 
   const months = monthlySpending(during, []);
   if (months.length !== 2) return null; // nothing bought in one of them

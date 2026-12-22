@@ -15,6 +15,16 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 28, date: '2026-12-22', items: [
+    ['Forgotten fill-ups get caught', 'A tank far above your usual MPG is left blank, and the app asks whether you forgot to log one. You can also say the figure is right.'],
+    ['Odometer updates in the history', 'They are listed there now, so a mistyped one can be corrected or deleted.'],
+    ['Estimates stay estimates', 'An odometer figure the app filled in for you no longer counts as a reading. The history shows it as "about".'],
+    ['No record comes first', 'Jobs with no record are assumed due, so they now come right after the overdue ones, ahead of anything only coming up.'],
+    ['One name: Service', 'Repairs, maintenance and other costs are all logged under Service. Pick Maintenance and you can choose the job, which updates your schedule.'],
+    ['Costs left blank are mentioned', 'Spending and cost per mile say when a cost is missing from them.'],
+    ['Reminder emails', 'They no longer mention your mileage, and there is a second one if a job goes from coming up to overdue.'],
+    ['Smaller fixes', 'Setup leaves dates blank for you to fill in, and Cancel there returns to Settings. Every odometer box questions an unlikely figure. Finished jobs no longer warn about an old calendar date. The tab you came from stays lit. Photos and car papers get their own backup reminder. The spelling is American throughout.'],
+  ] },
   { version: 27, date: '2026-12-22', items: [
     ['Receipts stay put', 'Changing a service on one device no longer loses its receipt photo when the photo is only on the other one.'],
     ['Sync tells the truth', 'Deleting or correcting a service on one device now also corrects when that job was last done, even if the other device changed the job meanwhile. An edit no longer gets lost because the two clocks disagree.'],
@@ -42,17 +52,17 @@ export const CHANGES = [
   ] },
   { version: 24, date: '2026-12-16', items: [
     ['A new look', 'The whole app now follows the style of Google\'s apps: pill-shaped buttons, big rounded cards with no shadows, and a rounder lettering.'],
-    ['Your colour goes further', 'The page, the cards and the boxes all take on a tint of the colour you picked in Settings.'],
+    ['Your color goes further', 'The page, the cards and the boxes all take on a tint of the color you picked in Settings.'],
     ['Ripples', 'Press anything and a circle spreads from your finger.'],
   ] },
   { version: 23, date: '2026-12-16', items: [
-    ['Choose your colour', 'Six to pick from, under Appearance in Settings. The buttons, charts and big cards all change to match.'],
+    ['Choose your color', 'Six to pick from, under Appearance in Settings. The buttons, charts and big cards all change to match.'],
     ['Light, dark or automatic', 'Keep the app one way all the time, or let it follow your phone as before.'],
   ] },
   { version: 22, date: '2026-12-16', items: [
     ['Time buttons on the charts', 'See the last 3 months, 6 months, a year, or everything. They appear once you have logged enough to choose from.'],
     ['A + button', 'On Due and Summary. It opens into Fill-up, Repair and Problem, so you can add anything from one place.'],
-    ['Friendlier empty screens', 'A small drawing and a button to get you started, where there used to be a line of grey text.'],
+    ['Friendlier empty screens', 'A small drawing and a button to get you started, where there used to be a line of gray text.'],
     ['What\'s new', 'This list, after each update. To read it again, tap the version number at the bottom of Settings.'],
   ] },
   { version: 21, date: '2026-12-16', items: [
@@ -61,7 +71,7 @@ export const CHANGES = [
     ['Search your history', 'Type a word, or tap a button such as Repairs or This year.'],
   ] },
   { version: 20, date: '2026-12-15', items: [
-    ['Car details', 'Tyre pressures, oil, VIN and insurance on one page, under Settings.'],
+    ['Car details', 'Tire pressures, oil, VIN and insurance on one page, under Settings.'],
   ] },
   { version: 19, date: '2026-12-15', items: [
     ['A to-fix list', 'Note a problem on Due when you notice it, and tap Fixed when it is done.'],

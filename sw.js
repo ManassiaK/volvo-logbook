@@ -6,9 +6,10 @@
 // first, and this script can answer from a saved copy instead of the network.
 //
 // It only ever handles the app's own files. Your logbook data is not stored
-// here; that lives in the database (see js/db.js) and never leaves the device.
+// here; that lives in the database (see js/db.js), and only automatic sync
+// (js/cloud.js) ever sends it anywhere.
 
-const CACHE = 'volvo-logbook-v27';
+const CACHE = 'volvo-logbook-v28';
 
 // Every file the app needs to run. tests/sw.test.js fails if a file is added
 // to the project and forgotten here, because a missing file would mean a
@@ -71,6 +72,7 @@ const FILES = [
   'js/screens/inbox.js',
   'js/screens/news.js',
   'js/screens/problem.js',
+  'js/screens/reading.js',
   'js/screens/schedule.js',
   'js/screens/service.js',
   'js/screens/settings.js',

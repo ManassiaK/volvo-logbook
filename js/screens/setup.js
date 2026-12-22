@@ -1,13 +1,14 @@
-// First-run setup: one short screen, shown the first time the app opens.
+// First-run setup: one short screen, shown the first time the app opens, and
+// again whenever it is opened from Settings.
 // Enter the odometer, then tick any maintenance item whose last service you
 // can actually confirm. Everything left unticked stays "unknown", and the
 // whole screen can be skipped.
 
 import { el, numberInput, dateInput, field, checkRow, once } from '../ui.js';
-import { getAll, save, setSetting } from '../db.js';
+import { getAll, getSetting, save, setSetting } from '../db.js';
 import { lastReading, historyGap } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
-import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
+import { parseNumber, toDateField, fromDateField, fmtInterval, odometerWarning } from '../format.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
@@ -17,6 +18,7 @@ export const title = 'Setup';
 export const tab = 'settings';
 
 export async function render(root) {
+  const again = await getSetting('setupDone', false); // opened from Settings, not on the first run
   const items = (await getAll('scheduleItems')).sort((a, b) => a.sortOrder - b.sortOrder);
   const last = lastReading(await loadReadings());
 
@@ -24,7 +26,11 @@ export async function render(root) {
   // Each red "problem" line sits right under the box it is about, so it is
   // on screen when the cursor jumps there. (This screen is several phones tall.)
   const problem = el('div', { class: 'problem small', role: 'alert' });
-  odometer.addEventListener('input', () => { problem.textContent = ''; });
+  const hint = el('div', { class: 'hint small', role: 'status' });
+  odometer.addEventListener('input', () => {
+    problem.textContent = '';
+    hint.textContent = odometerWarning(parseNumber(odometer.value), last);
+  });
 
   // One block per schedule item: a tick box that reveals date and odometer fields.
   const blocks = items.map((item) => {
@@ -41,12 +47,11 @@ export async function render(root) {
         !item.intervalMonths ? 'This item goes by mileage, so it needs the odometer.'
           : !item.intervalMiles ? 'This item goes by time, so it needs the date.'
           : 'Fill in what you know. One of the two is enough to start.'));
-    // Ticking an item fills in today's date, since it was often just done.
-    // Change it if it was done earlier.
+    // The date starts blank. This is about work done in the past, and a date
+    // filled in for you would be a made-up record if it were left as it is.
     known.addEventListener('change', () => {
       details.hidden = !known.checked;
       itemProblem.textContent = '';
-      if (known.checked && !date.value) date.value = toDateField(new Date());
     });
 
     return {
@@ -109,7 +114,7 @@ export async function render(root) {
 
   async function skip() {
     await setSetting('setupDone', true);
-    go('#fillup');
+    go(again ? '#settings' : '#fillup');
   }
 
   root.append(
@@ -117,6 +122,7 @@ export async function render(root) {
       el('div', { class: 'card' },
         el('h2', {}, 'Where is the odometer now?'),
         field('Odometer', odometer, 'mi'),
+        hint,
         problem),
       el('div', { class: 'card' },
         el('h2', {}, 'What do you know has been done?'),
@@ -129,8 +135,8 @@ export async function render(root) {
         blocks.map((b) => b.node)),
       el('button', { type: 'submit', class: 'wide' }, 'Save and finish'),
       el('div', { class: 'button-row' },
-        el('button', { type: 'button', class: 'plain', onclick: skip }, 'Skip for now')),
-      el('p', { class: 'small muted' },
+        el('button', { type: 'button', class: 'plain', onclick: skip }, again ? 'Cancel' : 'Skip for now')),
+      !again && el('p', { class: 'small muted' },
         'You can come back to this screen any time from Settings. Already using the app on another ' +
         'device? Skip this, then turn on automatic sync in Settings and it will all arrive.')
     )

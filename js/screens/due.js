@@ -1,9 +1,10 @@
 // Due screen: what the car needs. First the problems you have noticed and not
 // fixed yet ("To fix"), then every enabled maintenance item, most urgent first.
-//   Overdue and coming up   a card each, because these are the ones to act on
-//   Fine                    slim rows sharing one card
-//   No record               gathered into one folded group underneath, so they
-//                           do not bury the ones that have a real date
+//   Overdue     a card each
+//   No record   assumed due, so they come next, but gathered into one folded
+//               group so that a dozen of them do not bury the rest
+//   Coming up   a card each
+//   Fine        slim rows sharing one card
 // Tapping a row opens the "Done today" form for that item. Rows with a due
 // date also have a calendar button, and a thin bar showing how far through
 // its interval the item is. Tapping a problem opens it for editing, and its
@@ -13,7 +14,7 @@
 import { el, redraw } from '../ui.js';
 import { emptyState } from '../drawings.js';
 import { save } from '../db.js';
-import { calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
+import { calendarDateOf, calendarOutOfDate, reminderDate, dueProgress } from '../calc.js';
 import { loadDueList, loadProblems } from '../maintenance.js';
 import { itemReminder } from '../ics.js';
 import { downloadFile } from '../backup.js';
@@ -41,7 +42,9 @@ export async function render(root) {
     const file = itemReminder({ item, dueDate: date, dueOdometer: due.dueOdometer, now: new Date() });
     const slug = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     downloadFile(`volvo-${slug}.ics`, file, 'text/calendar');
-    await save('scheduleItems', { ...item, calendarDate: date.toISOString() });
+    await save('scheduleItems', {
+      ...item, calendarDate: date.toISOString(), calendarRound: item.lastDoneDate ?? null, // see calendarDateOf
+    });
     await redraw(root, render); // in place, so the list stays where you had scrolled to
   }
 
@@ -70,9 +73,9 @@ export async function render(root) {
   // The calendar button has no words on it, so its name for a screen reader
   // says what it will do. Its picture gains a tick once a date has gone out,
   // and turns amber if the estimate has since moved away from that date.
-  function calendarButton(item, due, stale) {
-    const done = item.calendarDate && !stale;
-    const says = `${item.calendarDate ? 'Export a fresh calendar event for' : 'Add to calendar:'} ${item.name}`;
+  function calendarButton(item, due, onCalendar, stale) {
+    const done = onCalendar && !stale;
+    const says = `${onCalendar ? 'Export a fresh calendar event for' : 'Add to calendar:'} ${item.name}`;
     return el('button', {
       type: 'button', class: `icon-button ${done ? 'done' : stale ? 'stale' : ''}`,
       'aria-label': says, title: says, onclick: () => addToCalendar(item, due),
@@ -82,7 +85,8 @@ export async function render(root) {
   // One item with a date. The same pieces serve for both sizes: styles.css
   // makes a card of its own from a "due-row", and a slim row from a "due-slim".
   function row({ item, due }, slim) {
-    const stale = calendarOutOfDate(item.calendarDate, due.dueDate && reminderDate(due.dueDate, new Date()));
+    const onCalendar = calendarDateOf(item);
+    const stale = calendarOutOfDate(onCalendar, due.dueDate && reminderDate(due.dueDate, new Date()));
     return el('li', { class: `${slim ? 'due-slim' : 'due-row'} status-${due.status}` },
       el('a', { href: `#service/done/${item.id}`, class: 'due-main' },
         jobTile(item.id, item.name),
@@ -94,9 +98,9 @@ export async function render(root) {
           progressBar(item, due),
           stale
             ? el('div', { class: 'small stale' },
-                `Calendar says ${fmtDate(item.calendarDate)}, which is out of date. Tap the calendar for a fresh one.`)
-            : item.calendarDate && el('div', { class: 'small muted' }, `On calendar for ${fmtDate(item.calendarDate)}`))),
-      due.dueDate && calendarButton(item, due, stale));
+                `Calendar says ${fmtDate(onCalendar)}, which is out of date. Tap the calendar for a fresh one.`)
+            : onCalendar && el('div', { class: 'small muted' }, `On calendar for ${fmtDate(onCalendar)}`))),
+      due.dueDate && calendarButton(item, due, onCalendar, stale));
   }
 
   // A problem: what is wrong, how urgent, since when, and a button for the day
@@ -133,7 +137,8 @@ export async function render(root) {
 
   const known = rows.filter((r) => r.due.status !== 'unknown');
   const fine = known.filter((r) => r.due.status === 'fine');
-  const pressing = known.filter((r) => r.due.status !== 'fine'); // overdue or coming up
+  const overdue = known.filter((r) => r.due.status === 'overdue');
+  const soon = known.filter((r) => r.due.status === 'soon');
   const unknown = rows.filter((r) => r.due.status === 'unknown');
   // With nothing else to show (a brand new logbook), the group starts open.
   const unknownGroup = el('details', { class: 'unknown-group', open: unknownOpen || known.length === 0 },
@@ -164,11 +169,12 @@ export async function render(root) {
     rows.length === 0 && el('div', { class: 'card' },
       emptyState('list', 'Nothing on the schedule', 'Switch on the jobs you want to keep track of, or add your own.',
         el('a', { href: '#schedule', class: 'button-link outline' }, 'Open the schedule'))),
-    pressing.length > 0 && el('ul', { class: 'due-list' }, pressing.map((r) => row(r, false))),
+    overdue.length > 0 && el('ul', { class: 'due-list' }, overdue.map((r) => row(r, false))),
+    unknown.length > 0 && unknownGroup,
+    soon.length > 0 && el('ul', { class: 'due-list' }, soon.map((r) => row(r, false))),
     fine.length > 0 && el('h2', { class: 'list-title' }, 'Fine for now'),
     fine.length > 0 && el('div', { class: 'card' },
       el('ul', { class: 'history tiled' }, fine.map((r) => row(r, true)))),
-    unknown.length > 0 && unknownGroup,
     rows.length > 0 && el('p', { class: 'small muted lead' },
       'Tap an item when it has been done. The calendar at the end of a row adds a reminder for it.'),
   ].filter(Boolean));

@@ -9,7 +9,7 @@ const facts = { id: 'facts', pressureFront: '38', oilType: '', updatedAt: '2026-
 const papers = { id: 'papers', vin: 'TESTVIN', updatedAt: '2026-01-01T00:00:00Z' };
 
 test('only lines with something in them are shown, with their unit', () => {
-  assert.deepEqual(filledIn(FACTS, facts), [{ key: 'pressureFront', label: 'Front tyre pressure', text: '38 psi' }]);
+  assert.deepEqual(filledIn(FACTS, facts), [{ key: 'pressureFront', label: 'Front tire pressure', text: '38 psi' }]);
   assert.deepEqual(filledIn(FACTS, undefined), []);
 });
 

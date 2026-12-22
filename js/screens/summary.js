@@ -13,12 +13,12 @@
 // is one card that says how to start, and no charts.
 
 import { el, figure, textInput, redraw } from '../ui.js';
-import { getAll, getSetting, setSetting } from '../db.js';
-import { LAST_BACKUP_KEY } from '../backup.js';
+import { get, getAll, getSetting, setSetting } from '../db.js';
+import { LAST_BACKUP_KEY, LAST_EXPORT_KEY } from '../backup.js';
 import { cloudStatus } from '../cloud.js';
 import {
   sortByDate, pricePerGallon, mpgSegments, mpgByFillup, averageMpg, lastMpg,
-  costPerMile, monthlySpending, backupOverdue, MIN_MILES_FOR_ALL_IN,
+  costPerMile, monthlySpending, missingCosts, backupOverdue, unsyncedNeedBackup, MIN_MILES_FOR_ALL_IN,
 } from '../calc.js';
 import { loadDueList } from '../maintenance.js';
 import { lineSketch, columnSketch } from '../charts.js';
@@ -33,7 +33,11 @@ import { swipeable } from '../swipe.js';
 import { refreshScreen } from '../refresh.js';
 import { deleteFillup } from './fillup.js';
 import { deleteEntry } from './service.js';
-import { fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtMpg, STATUS_LABEL } from '../format.js';
+import { deleteReading } from './reading.js';
+import { PAPERS_ID } from '../cardetails.js';
+import {
+  fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtMpg, toDateField, STATUS_LABEL,
+} from '../format.js';
 
 export const title = 'Summary';
 export const bigTitle = true; // large, and shrinks as you scroll (title.js)
@@ -79,6 +83,8 @@ export async function render(root) {
           el('a', { href: '#fillup', class: 'button-link filled' }, 'Log a fill-up'))),
       dueTile(dueList.rows),
       await quietNotes(manual)));
+    // An odometer update can be all there is, and it has to be reachable too.
+    if (manual.length > 0) root.append(historyFold(fillups, services, manual));
     return;
   }
 
@@ -92,10 +98,14 @@ export async function render(root) {
       numberCards(fillups, services, cost),
       worthKnowing.length > 0 && el('div', { class: 'card insights' }, insightRows(worthKnowing)),
       await quietNotes([...fillups, ...services, ...manual])),
-    fold('History', countOf(fillups.length, 'fill-up') + ', ' + countOf(services.length, 'service'),
-      () => historySection(fillups, services))
+    historyFold(fillups, services, manual)
   );
 }
+
+const historyFold = (fillups, services, readings) => fold('History',
+  [countOf(fillups.length, 'fill-up'), countOf(services.length, 'service'),
+    readings.length > 0 && countOf(readings.length, 'odometer update')].filter(Boolean).join(', '),
+  () => historySection(fillups, services, readings));
 
 const countOf = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
@@ -117,7 +127,7 @@ function newsCard(news, redrawPage) {
       } }, 'Got it')));
 }
 
-// One quiet line each for the two things that could lose your records.
+// One quiet line each for the things that could lose your records.
 async function quietNotes(records) {
   const notes = [];
   // Automatic sync is switched on but its last try failed (an expired token,
@@ -130,9 +140,19 @@ async function quietNotes(records) {
   }
   // Nothing has been backed up for a while.
   const firstRecordAt = records.map((r) => r.createdAt).sort()[0] ?? null;
-  if (backupOverdue(await getSetting(LAST_BACKUP_KEY), firstRecordAt, new Date())) {
+  const lastBackup = await getSetting(LAST_BACKUP_KEY);
+  if (backupOverdue(lastBackup, firstRecordAt, new Date())) {
     notes.push(el('p', { class: 'small muted lead' },
       'No backup in over 60 days. ', el('a', { href: '#settings' }, 'Export one from Settings')));
+  } else if (cloud.on) {
+    // Synced, but photos and the car's papers never go there (see backup.js).
+    const papers = await get('carDetails', PAPERS_ID);
+    const left = [...(await getAll('photos')).filter((p) => p.blob), papers && !papers.deletedAt && papers].filter(Boolean);
+    if (unsyncedNeedBackup(left, await getSetting(LAST_EXPORT_KEY), new Date())) {
+      notes.push(el('p', { class: 'small muted lead' },
+        'Sync leaves out photos and the car\'s papers, and some have had no backup for over 60 days. ',
+        el('a', { href: '#settings' }, 'Export one from Settings')));
+    }
   }
   return notes.length > 0 && el('div', { class: 'summary-notes' }, notes);
 }
@@ -173,14 +193,18 @@ function dueTile(rows) {
   if (rows.length === 0) return box(null, null, '—', 'Nothing on the schedule.');
   const { item, due } = rows[0];
   const others = rows.slice(1).filter((r) => r.due.status === 'overdue' || r.due.status === 'unknown').length;
-  // Items with no record sort below anything overdue or coming up. So if the
-  // first row has no record, every other one counted here has none either.
+  // Items with no record sort right after the overdue ones. So if the first row
+  // has no record, every other one counted here has none either, and if it is
+  // only coming up there are no others.
   const badge = jobTile(item.id, item.name);
   return due.status === 'unknown'
     ? box(due.status, badge, item.name, 'No record, so assume due.', others > 0 && `${others} more like it`)
     : box(due.status, badge, item.name, `${STATUS_LABEL[due.status]}: ${fmtDue(due)}`,
         others > 0 && `and ${others} more overdue or with no record`);
 }
+
+// Figures with money left out of them say so: "2 costs missing", or nothing.
+const costGap = (n) => (n > 0 ? `${n} ${n === 1 ? 'cost' : 'costs'} missing` : '');
 
 const perMile = (n) => (n == null ? '—' : `$${n.toFixed(2)}`);
 
@@ -201,6 +225,9 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
   const month = months[months.length - 1];
   const monthName = month && new Date(`${month.month}-15T12:00:00`).toLocaleDateString('en-US', { month: 'long' });
 
+  const gapThisMonth = month && costGap(missingCosts(services.filter((s) => toDateField(s.date).startsWith(month.month))));
+  const gapInAll = costGap(missingCosts(services));
+
   const priced = sortByDate(fillups)
     .map((f) => ({ t: Date.parse(f.date), v: pricePerGallon(f.totalCost, f.gallons) }))
     .filter((p) => p.v != null);
@@ -211,7 +238,7 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
     numberCard({
       label: 'Spending', href: month && '#chart/spending',
       value: month ? `$${Math.round(total(month)).toLocaleString('en-US')}` : '—',
-      detail: month ? `in ${monthName}` : 'Nothing yet.',
+      detail: month ? [`in ${monthName}`, gapThisMonth].filter(Boolean).join(' · ') : 'Nothing yet.',
       sketch: months.length > 1 && columnSketch(months.slice(-8).map(total), 140, 44),
     }),
     numberCard({
@@ -222,7 +249,7 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
     }),
     numberCard({
       label: 'Cost per mile, all-in', value: perMile(allIn),
-      detail: allIn != null ? 'Fuel, service, repairs'
+      detail: allIn != null ? ['Fuel, service, repairs', gapInAll].filter(Boolean).join(' · ')
         : fuelOnly == null ? waiting
         : `Appears after ${fmtMiles(MIN_MILES_FOR_ALL_IN)} tracked miles (${fmtMiles(totalMiles)} so far).`,
     }),
@@ -238,15 +265,15 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
 // app is open, so coming back from an entry returns you to what you had found.
 let filter = { ...NO_FILTER };
 
-function historySection(fillups, services) {
+function historySection(fillups, services, readings) {
   // MPG comes from the whole list. Worked out from a filtered one it would
   // measure between the wrong fill-ups.
   const mpg = mpgByFillup(fillups);
   const results = el('div', { class: 'history-results' });
   const show = () => {
     results.replaceChildren(...(isFiltering(filter)
-      ? foundCards(filterHistory({ fillups, services }, filter, new Date()), mpg, () => tools.showAll())
-      : historyCards(fillups, services, mpg)));
+      ? foundCards(filterHistory({ fillups, services, readings }, filter, new Date()), mpg, () => tools.showAll())
+      : historyCards(fillups, services, readings, mpg)));
   };
   const tools = historyTools(show);
   show();
@@ -307,41 +334,47 @@ function historyTools(show) {
 
 // What a search or filter found: how many and what they cost, then the entries.
 function foundCards(found, mpg, showAll) {
-  const { fillups, services } = found;
-  if (fillups.length + services.length === 0) {
+  const { fillups, services, readings } = found;
+  if (fillups.length + services.length + readings.length === 0) {
     return [el('div', { class: 'card', role: 'status' },
       emptyState('search', 'Nothing matches', 'Try fewer letters, or turn off one of the buttons above.',
         el('button', { type: 'button', class: 'outline', onclick: showAll }, 'Show everything')))];
   }
   return [
     el('p', { class: 'small muted lead', role: 'status' }, historyTotal(found)),
-    services.length > 0 && el('div', { class: 'card' },
-      el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
     fillups.length > 0 && el('div', { class: 'card' },
       el('ul', { class: 'history' }, sortByDate(fillups).reverse().map((f) => fillupRow(f, mpg.get(f.id))))),
+    services.length > 0 && el('div', { class: 'card' },
+      el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
+    readings.length > 0 && el('div', { class: 'card' },
+      el('ul', { class: 'history' }, sortByDate(readings).reverse().map(readingRow))),
   ].filter(Boolean);
 }
 
 // The whole history, when nothing is being looked for.
-function historyCards(fillups, services, mpg) {
+function historyCards(fillups, services, readings, mpg) {
   return [
+    el('p', { class: 'small muted lead' }, 'Tap an entry to edit it. Swipe one sideways to delete it.'),
     fillups.length === 0
       ? el('div', { class: 'card' },
           emptyState('car', 'No fill-ups yet', 'Log one each time you buy gas, and they will be listed here.',
             el('a', { href: '#fillup', class: 'button-link outline' }, 'Log a fill-up')))
       : el('div', { class: 'card' },
           el('h2', {}, 'Fill-up history'),
-          el('p', { class: 'small muted' }, 'Tap an entry to edit it. Swipe one sideways to delete it.'),
           el('ul', { class: 'history' },
             sortByDate(fillups).reverse().map((f) => fillupRow(f, mpg.get(f.id))))),
     services.length === 0
       ? el('div', { class: 'card' },
-          emptyState('list', 'No services or repairs yet', 'Log what is done to the car, and what it cost, and it will be listed here.',
-            el('a', { href: '#service/new', class: 'button-link outline' }, 'Log a repair')))
+          emptyState('list', 'No services yet', 'Log repairs, maintenance and other costs, and they will be listed here.',
+            el('a', { href: '#service/new', class: 'button-link outline' }, 'Log a service')))
       : el('div', { class: 'card' },
           el('h2', {}, 'Service history'),
           el('ul', { class: 'history tiled' }, sortByDate(services).reverse().map(serviceRow))),
-  ];
+    // Only there once there are some: many people never need one.
+    readings.length > 0 && el('div', { class: 'card' },
+      el('h2', {}, 'Odometer updates'),
+      el('ul', { class: 'history' }, sortByDate(readings).reverse().map(readingRow))),
+  ].filter(Boolean);
 }
 
 // A row that slides off to either side to be deleted (swipe.js), with Undo.
@@ -365,9 +398,17 @@ function fillupRow(f, mpg) {
   );
 }
 
+function readingRow(r) {
+  return historyRow(r, deleteReading,
+    el('a', { href: `#reading/${r.id}` },
+      el('div', { class: 'history-top' },
+        el('span', {}, fmtDate(r.date)),
+        el('strong', {}, `${fmtMiles(r.odometer)} mi`))));
+}
+
 function serviceRow(s) {
   const details = [
-    s.odometer != null && `${fmtMiles(s.odometer)} mi`,
+    s.odometer != null && `${s.odometerEstimated ? 'about ' : ''}${fmtMiles(s.odometer)} mi`,
     s.kind,
     s.doneBy === 'diy' ? 'DIY' : s.doneBy === 'shop' ? 'shop' : null,
   ].filter(Boolean).join(' · ');

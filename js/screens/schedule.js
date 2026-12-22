@@ -67,11 +67,8 @@ function renderForm(root, item) {
   const details = el('div', { hidden: !known.checked },
     field('Date it was last done', doneDate),
     field('Odometer then', doneOdo, 'mi'));
-  // As in setup: ticking fills in today's date. Change it if it was done earlier.
-  known.addEventListener('change', () => {
-    details.hidden = !known.checked;
-    if (known.checked && !doneDate.value) doneDate.value = toDateField(new Date());
-  });
+  // As in setup, the date starts blank: one filled in for you would be a guess.
+  known.addEventListener('change', () => { details.hidden = !known.checked; });
   const problem = el('div', { class: 'problem small', role: 'alert' });
 
   async function onSubmit(event) {

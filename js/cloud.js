@@ -252,7 +252,7 @@ async function syncOnce() {
     if (!(err instanceof CloudError)) console.error(err);
     if (err.message === 'offline') return { ok: false, offline: true }; // normal at the pump
     if (err.message === 'refused') {
-      problem = 'GitHub refused the token. It may have been mistyped, cancelled or expired.';
+      problem = 'GitHub refused the token. It may have been mistyped, canceled or expired.';
       return { ok: false, refused: true, error: problem };
     }
     const forbidden = /^status 40[34]$/.test(err.message);

@@ -1,18 +1,22 @@
 // reminders.js: the daily reminder job. It is run by GitHub, not by the app
 // (see .github/workflows/reminders.yml).
 //
-// Once a day it reads the logbook that automatic sync keeps in the private
+// Once a day it reads the logbook that automatic sync keeps in the secret
 // gist, works out what is overdue or coming up with the very same maths the
 // app uses, and keeps one GitHub issue open per item that needs attention.
 // GitHub emails the repo's owner when an issue is opened, and that email is
-// the reminder. When the item is logged as done, its issue is closed.
+// the reminder. If the item then goes from coming up to overdue, a comment is
+// added, which GitHub emails too. When it is logged as done, its issue is closed.
+//
+// The issues of a public repo can be read by anyone. They say which job is due
+// and when, and nothing else: no mileage, no costs, no problems.
 //
 // Nothing from the logbook is printed to the job's log, because the log of a
 // public repo can be read by anyone. Only counts are printed.
 
 import { readBackup } from '../js/exportformat.js';
 import { collectReadings, estimateOdometer, dueStatus, sortDue, DEFAULT_DAILY_MILES } from '../js/calc.js';
-import { fmtDue, fmtMiles, STATUS_LABEL } from '../js/format.js';
+import { fmtDue, STATUS_LABEL } from '../js/format.js';
 
 const STORES = ['vehicles', 'fillups', 'odometerReadings', 'scheduleItems', 'services', 'photos', 'settings'];
 const FILE_NAME = 'volvo-logbook-sync.json';
@@ -24,14 +28,15 @@ const APP_URL = 'https://manassiak.github.io/volvo-logbook/#due';
  * tests/reminders.test.js.
  *
  *   stores      the logbook, as in a sync file (deleted records included)
- *   openTitles  titles of the reminder issues that are open right now
+ *   openIssues  the reminder issues that are open right now, as { title, body }
  *   now         today
  *
- * Returns { open: [{ title, body }], close: [title] }.
+ * Returns { open: [{ title, body }], worse: [{ title, body }], close: [title] }.
+ * `worse` is for the ones whose issue still says "coming up" and are now overdue.
  * Items with no record ("unknown") get no reminder: there would be a dozen
  * of them on day one, and the app already lists them.
  */
-export function reminderPlan(stores, openTitles, now) {
+export function reminderPlan(stores, openIssues, now) {
   const live = (name) => (stores[name] ?? []).filter((record) => !record.deletedAt);
   const estimate = estimateOdometer(
     collectReadings(live('fillups'), live('services'), live('odometerReadings')), now);
@@ -45,17 +50,20 @@ export function reminderPlan(stores, openTitles, now) {
     .map((item) => ({ item, due: dueStatus(item, car) })))
     .filter((row) => row.due.status === 'overdue' || row.due.status === 'soon');
 
+  const opening = (status) => `**${STATUS_LABEL[status]}:**`;
   const wanted = new Map(rows.map(({ item, due }) => [PREFIX + item.name, [
-    `**${STATUS_LABEL[due.status]}:** ${fmtDue(due)}`,
-    estimate ? `Odometer is estimated at about ${fmtMiles(estimate.odometer)} mi.` : '',
+    `${opening(due.status)} ${fmtDue(due)}`,
     `When it is done, log it in the app: ${APP_URL}`,
     'This issue closes by itself the day after it is logged.',
-  ].filter(Boolean).join('\n\n')]));
+  ].join('\n\n')]));
 
-  const already = new Set(openTitles);
+  const already = new Map(openIssues.map((issue) => [issue.title, issue.body ?? '']));
+  const reminders = [...wanted].map(([title, body]) => ({ title, body }));
   return {
-    open: [...wanted].filter(([title]) => !already.has(title)).map(([title, body]) => ({ title, body })),
-    close: openTitles.filter((title) => title.startsWith(PREFIX) && !wanted.has(title)),
+    open: reminders.filter(({ title }) => !already.has(title)),
+    worse: reminders.filter(({ title, body }) =>
+      body.startsWith(opening('overdue')) && already.get(title)?.startsWith(opening('soon'))),
+    close: [...already.keys()].filter((title) => title.startsWith(PREFIX) && !wanted.has(title)),
   };
 }
 
@@ -117,7 +125,9 @@ export async function main() {
 
   const issues = await github(GITHUB_TOKEN, `/repos/${GITHUB_REPOSITORY}/issues?state=open&per_page=100`);
   const mine = issues.filter((issue) => !issue.pull_request && issue.title.startsWith(PREFIX));
-  const plan = reminderPlan(stores, mine.map((issue) => issue.title), new Date());
+  const plan = reminderPlan(stores, mine, new Date());
+  const issuePath = (title) =>
+    `/repos/${GITHUB_REPOSITORY}/issues/${mine.find((issue) => issue.title === title).number}`;
 
   for (const { title, body } of plan.open) {
     await github(GITHUB_TOKEN, `/repos/${GITHUB_REPOSITORY}/issues`, {
@@ -126,13 +136,20 @@ export async function main() {
       method: 'POST', body: JSON.stringify({ title, body, assignees: [GITHUB_REPOSITORY_OWNER].filter(Boolean) }),
     });
   }
+  for (const { title, body } of plan.worse) {
+    // The comment is what gets emailed. The issue's own words are changed after
+    // it, so that if this fails half-way it is tried again tomorrow.
+    await github(GITHUB_TOKEN, `${issuePath(title)}/comments`, {
+      method: 'POST', body: JSON.stringify({ body: `Now overdue.\n\n${body}` }),
+    });
+    await github(GITHUB_TOKEN, issuePath(title), { method: 'PATCH', body: JSON.stringify({ body }) });
+  }
   for (const title of plan.close) {
-    const issue = mine.find((candidate) => candidate.title === title);
-    await github(GITHUB_TOKEN, `/repos/${GITHUB_REPOSITORY}/issues/${issue.number}`, {
+    await github(GITHUB_TOKEN, issuePath(title), {
       method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'completed' }),
     });
   }
-  console.log(`Reminders opened: ${plan.open.length}. Closed: ${plan.close.length}. Open now: ${mine.length - plan.close.length + plan.open.length}.`);
+  console.log(`Reminders opened: ${plan.open.length}. Now overdue: ${plan.worse.length}. Closed: ${plan.close.length}. Open now: ${mine.length - plan.close.length + plan.open.length}.`);
 }
 
 // Run only when started directly (node tools/reminders.js), not when a test imports it.

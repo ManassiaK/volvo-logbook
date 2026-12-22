@@ -46,17 +46,17 @@ function drawPage(root, ctx, facts, papers) {
   if (factLines.length + paperLines.length === 0) {
     root.append(el('div', { class: 'card' },
       emptyState('list', 'Everything in one place',
-        'Tyre size and pressures, oil, VIN and insurance, ready for the tyre shop or the phone. ' +
-        'The tyre figures are on the sticker by the driver\'s door.',
+        'Tire size and pressures, oil, VIN and insurance, ready for the tire shop or the phone. ' +
+        'The tire figures are on the sticker by the driver\'s door.',
         el('a', { href: '#car/edit', class: 'button-link filled' }, 'Fill in'))));
     return;
   }
 
   root.append(
     el('div', { class: 'card' },
-      heading('tyre', 'grey', 'Tyres, oil and parts'),
+      heading('tyre', 'grey', 'Tires, oil and parts'),
       factLines.length === 0
-        ? nothing('Nothing filled in yet. Tyre size and pressures are on the sticker by the driver\'s door; the oil is in the owner\'s manual.')
+        ? nothing('Nothing filled in yet. Tire size and pressures are on the sticker by the driver\'s door; the oil is in the owner\'s manual.')
         : el('ul', { class: 'history' }, factLines.map((line) =>
             el('li', { class: 'detail' }, el('span', { class: 'small muted' }, line.label), el('strong', {}, line.text))))),
     el('div', { class: 'card' },
@@ -127,7 +127,7 @@ function drawForm(root, ctx, facts, papers) {
   root.append(
     el('form', { onsubmit: once(onSubmit), novalidate: true },
       el('div', { class: 'card' },
-        heading('tyre', 'grey', 'Tyres, oil and parts'),
+        heading('tyre', 'grey', 'Tires, oil and parts'),
         el('p', { class: 'small muted' }, 'Fill in what you know and leave the rest blank.'),
         factBoxes),
       el('div', { class: 'card' },

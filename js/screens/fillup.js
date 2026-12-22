@@ -1,6 +1,6 @@
 // Fill-up screen: the app opens here.
 //
-// It works in two modes:
+// It works in three modes:
 //   #fillup        a blank form for a new fill-up
 //   #fillup/<id>   the same form loaded with an existing fill-up, to edit or delete
 //   #fillup/from/<photoId>   a new fill-up typed in from a photo in the inbox
@@ -14,11 +14,11 @@
 import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp, redraw } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import {
-  pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason,
+  pricePerGallon, priceLooksWrong, readingBefore, mpgByFillup, noMpgReason,
   sortByDate, mpgSegments, averageMpg, lastMpg, dialPosition,
 } from '../calc.js';
 import { dial } from '../charts.js';
-import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
+import { fmtMoney, fmtMpg, odometerWarning, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail, pictureUrl } from '../photos.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
@@ -62,7 +62,8 @@ export async function render(root, ctx) {
   const [fillups, readings, services] = await Promise.all([
     getAll('fillups'), getAll('odometerReadings'), getAll('services'),
   ]);
-  const everyReading = [...fillups, ...readings, ...services];
+  // (Not the entry being edited: it is not to be compared with itself.)
+  const everyReading = [...fillups.filter((f) => f.id !== editId), ...readings, ...services];
 
   const when = el('input', {
     type: 'datetime-local', id: 'when',
@@ -96,6 +97,13 @@ export async function render(root, ctx) {
   const total = numberInput('total', 'decimal', editing ? editing.totalCost.toFixed(2) : '', { big: true });
   const partial = el('input', { type: 'checkbox', id: 'partial', checked: editing?.isPartial });
   const missed = el('input', { type: 'checkbox', id: 'missed', checked: editing?.missedPrevious });
+  // Only offered on an entry whose MPG was so high that it was left blank (see
+  // mpgSegments in calc.js), or where this has been answered already.
+  const vouch = el('input', { type: 'checkbox', id: 'nothing-missed', checked: editing?.nothingMissed });
+  const askVouch = Boolean(editing) && (editing.nothingMissed || noMpgReason(editing, fillups) === 'suspect');
+  // The two contradict each other, so ticking one takes the tick off the other.
+  missed.addEventListener('change', () => { if (missed.checked) vouch.checked = false; });
+  vouch.addEventListener('change', () => { if (vouch.checked) missed.checked = false; });
 
   // The price is worked out from the two boxes above it, as you type.
   const priceValue = el('strong', {}, '—');
@@ -118,16 +126,12 @@ export async function render(root, ctx) {
     // A gentle warning if the odometer looks wrong next to the reading before
     // it. The box starts out holding that very reading, so "the same" is only
     // worth mentioning once gallons have been typed.
-    const odo = parseNumber(odometer.value);
-    const previous = editing ? null : previousReading();
-    const doubt = odometerDoubt(odo, previous);
-    const before = previous && `the ${whenTouched || fromPhoto ? 'reading before it' : 'last reading'} ` +
-      `(${fmtMiles(previous.odometer)})`;
-    hint.textContent =
-      doubt === 'lower' ? `That is lower than ${before}. Save anyway if it is right.` :
-      doubt === 'same' && gallons.value.trim() !== '' ? `That is the same as ${before}. Save anyway if it is right.` :
-      doubt === 'far' ? `That is ${fmtMiles(odo - previous.odometer)} mi more than ${before}. Save anyway if it is right.` :
-      '';
+    // An entry being edited is only questioned once its odometer or date changes.
+    const asSaved = editing && !whenTouched && odometer.value === odometer.defaultValue;
+    hint.textContent = asSaved ? '' : odometerWarning(parseNumber(odometer.value), previousReading(), {
+      which: editing || whenTouched || fromPhoto ? 'the reading before it' : 'the last reading',
+      sameToo: gallons.value.trim() !== '',
+    });
     problem.textContent = '';
   }
   for (const input of [odometer, gallons, total]) input.addEventListener('input', refresh);
@@ -171,6 +175,7 @@ export async function render(root, ctx) {
       date: date.toISOString(),
       isPartial: partial.checked,
       missedPrevious: missed.checked,
+      nothingMissed: vouch.checked,
     });
     // A new entry gets the card at the top, with its own way back in (Edit).
     const saved = editing ? await withUndo('Changes saved', write) : await write();
@@ -186,11 +191,14 @@ export async function render(root, ctx) {
     // New entry: show the result in the card at the top and come back to an empty form.
     const everyFillup = await getAll('fillups');
     const mpg = mpgByFillup(everyFillup).get(saved.id) ?? null;
+    const why = mpg == null ? noMpgReason(saved, everyFillup) : null;
     flash = {
       id: saved.id,
       mpg,
       price: pricePerGallon(saved.totalCost, saved.gallons),
-      note: mpg != null ? '' : WHY_NO_MPG[noMpgReason(saved, everyFillup)] ?? '',
+      note: WHY_NO_MPG[why] ?? '',
+      // Kept for the question under the card, if there is one to ask.
+      asks: why === 'suspect' ? mpgSegments(everyFillup).find((s) => s.endId === saved.id) : null,
     };
     if (fromPhoto) {
       go('#fillup'); // back to the blank form, whose card shows the result
@@ -230,6 +238,7 @@ export async function render(root, ctx) {
   // save once, then goes back to showing the last tank.
   if (!editing && !fromPhoto) {
     root.append(flash ? savedCard(flash, fillups) : lastTankCard(fillups));
+    if (flash && flash.asks) root.append(missedQuestion(flash, () => redraw(root, (box) => render(box, ctx))));
     flash = null;
   }
 
@@ -253,6 +262,9 @@ export async function render(root, ctx) {
         el('label', { for: 'when' }, 'When'), when),
       checkRow(partial, 'Didn\'t fill to full'),
       checkRow(missed, 'Missed a fill-up before this one'),
+      askVouch && el('p', { class: 'small muted' },
+        'This tank came out far above your usual MPG, which is what a forgotten fill-up looks like.'),
+      askVouch && checkRow(vouch, 'Nothing was missed, so count its MPG'),
       attached && el('div', { class: 'photo-row' }, thumbnail(attached, 'Fill-up photo'),
         el('span', { class: 'small muted' }, 'Photo taken at this fill-up')),
       problem,
@@ -351,12 +363,34 @@ function savedCard(saved, fillups) {
   });
 }
 
+// Asked straight after a save whose MPG came out far above the usual. Until it
+// is answered the figure stays blank. Leaving it unanswered is fine too: the
+// same question is on the entry itself, from the history or Edit.
+function missedQuestion({ id, asks }, drawAgain) {
+  const answer = (fields) => async (event) => {
+    for (const button of event.target.closest('.button-row').children) button.disabled = true;
+    const entry = await get('fillups', id);
+    await withUndo('Changes saved', () => save('fillups', { ...entry, ...fields }));
+    play('save');
+    await drawAgain();
+  };
+  return el('div', { class: 'card', role: 'status' },
+    el('strong', {}, 'Did you forget to log a fill-up?'),
+    el('p', { class: 'small muted' },
+      `This tank works out at ${fmtMpg(asks.miles / asks.gallons)} MPG, far above your usual. ` +
+      'It is left blank until you say.'),
+    el('div', { class: 'button-row' },
+      el('button', { type: 'button', class: 'plain', onclick: answer({ nothingMissed: true, missedPrevious: false }) }, 'No, it is right'),
+      el('button', { type: 'button', class: 'outline', onclick: answer({ missedPrevious: true, nothingMissed: false }) }, 'Yes, I missed one')));
+}
+
 // A short, honest reason for the missing MPG on a just-saved fill-up.
 // calc.js noMpgReason() works out which one applies.
 const WHY_NO_MPG = {
   partial: 'MPG will be worked out at your next full tank.',
   first: 'MPG starts with your next full tank.',
   missed: 'No MPG for this tank, because a fill-up was missed.',
+  suspect: 'No MPG yet: see below.',
   odometer: 'No MPG, because the odometer did not go up since the last full tank. Tap Edit if that was a typo.',
   doubtful: 'No MPG for this tank. An odometer reading may have been mistyped.',
 };

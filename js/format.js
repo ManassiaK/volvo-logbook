@@ -1,6 +1,8 @@
 // format.js: turning numbers and dates into text for the screen, and text
 // typed into a field back into numbers. A missing value always shows as a dash.
 
+import { odometerDoubt } from './calc.js';
+
 const DASH = '—';
 const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 
@@ -105,6 +107,26 @@ export function fmtInterval(item) {
   return parts.length ? `every ${parts.join(' or ')}` : 'no interval set';
 }
 
+/**
+ * The gentle warning under an odometer box, or '' if the figure looks fine.
+ * Every form that takes a reading uses this one, so they all question the same
+ * things in the same words. Nothing is ever blocked.
+ *
+ *   value     what has been typed
+ *   previous  the reading to compare it with (a record), or null
+ *   which     what to call that one: "the last reading"
+ *   sameToo   also mention a figure that has not moved
+ */
+export function odometerWarning(value, previous, { which = 'the last reading', sameToo = false } = {}) {
+  const doubt = odometerDoubt(value, previous);
+  if (!doubt || (doubt === 'same' && !sameToo)) return '';
+  const before = `${which} (${fmtMiles(previous.odometer)})`;
+  const what = doubt === 'lower' ? `lower than ${before}`
+    : doubt === 'same' ? `the same as ${before}`
+    : `${fmtMiles(value - previous.odometer)} mi more than ${before}`;
+  return `That is ${what}. Save anyway if it is right.`;
+}
+
 export const STATUS_LABEL = {
   overdue: 'Overdue',
   unknown: 'Unknown',
@@ -126,14 +148,14 @@ export const URGENCY_LABEL = {
 export function fmtDue(due) {
   if (due.status === 'unknown') return 'No record. Assume due.';
   // Miles are shown to the nearest ten. Within five miles either way that
-  // would read "0 mi", so it says "due now" instead.
+  // would read "0 mi", so it is said in words instead.
   const round10 = (n) => Math.round(n / 10) * 10;
   const parts = [];
 
   if (due.status === 'overdue') {
     if (due.milesLeft != null && due.milesLeft < 0) {
       const over = round10(-due.milesLeft);
-      parts.push(over > 0 ? `${fmtMiles(over)} mi over` : 'due now');
+      parts.push(over > 0 ? `${fmtMiles(over)} mi over` : 'a few miles over');
     }
     if (due.timeDaysLeft != null && due.timeDaysLeft < 0) parts.push(`was due ${fmtDate(due.timeDate)}`);
     return parts.join(', ');

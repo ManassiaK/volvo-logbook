@@ -16,9 +16,9 @@ export const PAPERS_ID = 'papers';
 // Each line: the name it is stored under, its label, and for some a unit, or
 // which keyboard the phone should show.
 export const FACTS = [
-  { key: 'tyreSize', label: 'Tyre size' },
-  { key: 'pressureFront', label: 'Front tyre pressure', unit: 'psi', inputmode: 'decimal' },
-  { key: 'pressureRear', label: 'Rear tyre pressure', unit: 'psi', inputmode: 'decimal' },
+  { key: 'tyreSize', label: 'Tire size' },
+  { key: 'pressureFront', label: 'Front tire pressure', unit: 'psi', inputmode: 'decimal' },
+  { key: 'pressureRear', label: 'Rear tire pressure', unit: 'psi', inputmode: 'decimal' },
   { key: 'oilType', label: 'Engine oil' },
   { key: 'oilAmount', label: 'Oil needed for a change', unit: 'qt', inputmode: 'decimal' },
   { key: 'wipers', label: 'Wiper blade sizes' },

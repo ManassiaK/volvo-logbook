@@ -29,9 +29,20 @@ export function sortByDate(records) {
   );
 }
 
-/** The most recent record that has an odometer value, or null. */
+/**
+ * Does this record hold an odometer figure that somebody read off the car?
+ * "Done today" fills in the app's own estimate, and if it is saved untouched
+ * the record is marked `odometerEstimated`. That is good enough to say when
+ * the job was done, but it is not a reading: working out later estimates from
+ * earlier ones would only be the app agreeing with itself.
+ */
+export function isReading(record) {
+  return Number.isFinite(record.odometer) && !record.odometerEstimated;
+}
+
+/** The most recent record with a real odometer reading, or null. */
 export function lastReading(records) {
-  const sorted = sortByDate(records.filter((r) => Number.isFinite(r.odometer)));
+  const sorted = sortByDate(records.filter(isReading));
   return sorted.length ? sorted[sorted.length - 1] : null;
 }
 
@@ -76,7 +87,7 @@ export function odometerDoubt(value, previous) {
  * next full fill-up.
  *
  * Returns one entry per segment:
- *   { startId, endId, endDate, miles, gallons, cost, missed, valid, mpg }
+ *   { startId, endId, endDate, miles, gallons, cost, missed, suspect, valid, mpg }
  *
  * A segment is not valid (mpg is null) when a fill-up inside it is marked
  * "missed a fill-up before this one", because then some fuel went in that we
@@ -86,8 +97,35 @@ export function odometerDoubt(value, previous) {
  * Mistyped odometers are left blank too. If the odometer did not go up between
  * two full fills, one of the two readings is wrong, so the segment after it is
  * not trusted either. And no figure above MAX_PLAUSIBLE_MPG is believed.
+ *
+ * A fill-up that was forgotten and never marked shows itself another way: the
+ * miles of two tanks over the gallons of one, so an MPG about twice the usual.
+ * A tank SUSPECT_TIMES your usual or more is "suspect" and left blank, until
+ * the owner says whether one was missed. "Nothing was missed" is stored on the
+ * fill-up as `nothingMissed`, and then the figure counts. The usual is the
+ * middle one of the other tanks (an average would be dragged up by the very
+ * figures in question), and there must be MIN_TANKS_TO_JUDGE of them.
  */
 export const MAX_PLAUSIBLE_MPG = 100;
+export const SUSPECT_TIMES = 1.5;
+export const MIN_TANKS_TO_JUDGE = 3;
+
+// The middle value of a list: half are below it and half above.
+function middleOf(numbers) {
+  const sorted = [...numbers].sort((a, b) => a - b);
+  const half = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
+}
+
+// Second look at the finished segments: blanks the ones that are suspect.
+function blankSuspects(segments, vouchedFor) {
+  const tanks = segments.filter((s) => s.valid);
+  if (tanks.length <= MIN_TANKS_TO_JUDGE) return segments;
+  const suspects = tanks.filter((s) => !vouchedFor.has(s.endId) &&
+    s.mpg >= SUSPECT_TIMES * middleOf(tanks.filter((other) => other !== s).map((other) => other.mpg)));
+  for (const s of suspects) Object.assign(s, { suspect: true, valid: false, mpg: null });
+  return segments;
+}
 
 export function mpgSegments(fillups) {
   const segments = [];
@@ -119,6 +157,7 @@ export function mpgSegments(fillups) {
         gallons,
         cost,
         missed,
+        suspect: false,
         valid,
         mpg: valid ? miles / gallons : null,
       });
@@ -128,7 +167,7 @@ export function mpgSegments(fillups) {
     cost = 0;
     missed = false;
   }
-  return segments;
+  return blankSuspects(segments, new Set(fillups.filter((f) => f.nothingMissed).map((f) => f.id)));
 }
 
 /**
@@ -139,6 +178,7 @@ export function mpgSegments(fillups) {
  *   'first'     there is no full fill-up before it to measure from
  *   'missed'    a fill-up in this tank was marked as missed
  *   'odometer'  the odometer did not go up since the last full tank
+ *   'suspect'   far above your usual, so a fill-up was probably forgotten
  *   'doubtful'  the figures do not add up (the reading before is in doubt, or
  *               the answer came out impossibly high)
  *
@@ -150,6 +190,7 @@ export function noMpgReason(fillup, fillups) {
   if (!segment) return 'first';
   if (segment.valid) return null;
   if (segment.missed) return 'missed';
+  if (segment.suspect) return 'suspect';
   if (segment.miles <= 0) return 'odometer';
   return 'doubtful';
 }
@@ -193,11 +234,11 @@ export const DEFAULT_DAILY_MILES = 30;
 /**
  * Gathers odometer values from any mix of records (fill-ups, services,
  * manual readings) into one list in date order. Records with no usable
- * odometer or date are dropped.
+ * odometer or date are dropped, and so are the app's own estimates.
  */
 export function collectReadings(...lists) {
   return sortByDate(
-    lists.flat().filter((r) => Number.isFinite(r.odometer) && !Number.isNaN(Date.parse(r.date)))
+    lists.flat().filter((r) => isReading(r) && !Number.isNaN(Date.parse(r.date)))
   );
 }
 
@@ -355,12 +396,13 @@ export function historyGap({ intervalMiles, intervalMonths }, { date, odometer }
 }
 
 /**
- * Sorts rows of { item, due } by urgency: overdue first, then coming up,
- * then unknown ("assume due"), then fine. Within a group, the soonest
+ * Sorts rows of { item, due } by urgency: overdue first, then unknown (which
+ * means "assume due", so it comes before anything known to have time left),
+ * then coming up, then fine. Within a group, the soonest
  * due date comes first; ties keep the schedule's own order.
  */
 export function sortDue(rows) {
-  const rank = { overdue: 0, soon: 1, unknown: 2, fine: 3 };
+  const rank = { overdue: 0, unknown: 1, soon: 2, fine: 3 };
   const time = (row) => (row.due.dueDate ? +row.due.dueDate : Infinity);
   return [...rows].sort(
     (a, b) =>
@@ -604,6 +646,22 @@ export function reminderDate(dueDate, now) {
 }
 
 /**
+ * The date that is on the owner's calendar for an item, or null if there is
+ * none for this time round. Once the job has been done again, the event that
+ * was exported belongs to the time before, and there is nothing to say about
+ * it. `calendarRound` is the item's "last done" on the day of the export; an
+ * event exported before version 28 has none, and is only known to be old if
+ * the job has been done since its date.
+ */
+export function calendarDateOf(item) {
+  if (!item.calendarDate) return null;
+  const { calendarRound, lastDoneDate = null } = item;
+  if (calendarRound !== undefined && calendarRound !== lastDoneDate) return null;
+  if (lastDoneDate && Date.parse(lastDoneDate) >= Date.parse(item.calendarDate)) return null;
+  return item.calendarDate;
+}
+
+/**
  * Has a maintenance item's estimated due date drifted more than 14 days
  * from the date that was last put on the calendar?
  */
@@ -621,6 +679,26 @@ export function backupOverdue(lastBackupAt, firstRecordAt, now, days = 60) {
   const since = lastBackupAt || firstRecordAt;
   if (!since) return false;
   return +now - Date.parse(since) > days * DAY;
+}
+
+/**
+ * The same question for what automatic sync leaves out: photos and the car's
+ * papers. Those are only safe in a backup file. True when one of them has been
+ * waiting more than 60 days for its first one.
+ *   records       the photos and papers on this device
+ *   lastExportAt  when a file with everything in it was last made, or null
+ */
+export function unsyncedNeedBackup(records, lastExportAt, now, days = 60) {
+  const exported = lastExportAt ? Date.parse(lastExportAt) : -Infinity;
+  return records.some((r) => {
+    const changed = Date.parse(r.updatedAt);
+    return changed > exported && +now - changed > days * DAY;
+  });
+}
+
+/** How many of these services have no cost written down (a cost of 0 is one). */
+export function missingCosts(services) {
+  return services.filter((s) => !Number.isFinite(s.cost)).length;
 }
 
 // ---------- photos ----------

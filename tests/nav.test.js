@@ -3,13 +3,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { depthOf, stepTrail, arrivalStyle, arrowStepsBack } from '../js/nav.js';
+import { depthOf, stepTrail, arrivalStyle, arrowStepsBack, nearestTab } from '../js/nav.js';
 
 test('depthOf: tabs are 0, screens opened from them are deeper', () => {
   assert.equal(depthOf({ ownTab: true, param: '' }), 0);           // #summary
   assert.equal(depthOf({ ownTab: true, param: 'abc' }), 1);        // #fillup/abc (edit)
   assert.equal(depthOf({ ownTab: false, param: '' }), 1);          // #schedule
   assert.equal(depthOf({ ownTab: false, param: 'sched-oil' }), 2); // #schedule/sched-oil
+});
+
+test('nearestTab: an entry belongs to the tab it was opened from', () => {
+  const isTab = (address) => ['due', 'summary', 'settings', 'fillup'].includes(address);
+  assert.equal(nearestTab(['due', 'summary', 'service/abc'], isTab), 'summary');
+  assert.equal(nearestTab(['settings', 'schedule', 'schedule/a'], isTab), 'settings');
+  assert.equal(nearestTab(['service/abc'], isTab), null); // the app was opened here
 });
 
 test('stepTrail: a new screen makes the trail longer', () => {

@@ -99,9 +99,10 @@ export function fillupsCsv(fillups) {
 
 export function servicesCsv(services) {
   return csv(
-    ['date', 'odometer', 'title', 'kind', 'cost', 'done_by', 'notes'],
+    ['date', 'odometer', 'title', 'kind', 'cost', 'done_by', 'notes', 'odometer_estimated'],
     sortByDate(services).map((s) => [
       localStamp(s.date).slice(0, 10), s.odometer, s.title, s.kind, s.cost, s.doneBy, s.notes,
+      s.odometerEstimated ? 'yes' : 'no',
     ])
   );
 }

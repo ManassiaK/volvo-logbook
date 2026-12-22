@@ -23,7 +23,7 @@ export const DEFAULT_SCHEDULE = [
     'Volvo: 120,000 miles or 10 years. Highest priority while history is unknown'),
   item('sched-oil', 'Engine oil and filter', 7500, 12,
     'Volvo\'s interval is 10,000; shorter is a common owner choice on a turbo'),
-  item('sched-tyre-rotation', 'Tyre rotation', 7500, null,
+  item('sched-tyre-rotation', 'Tire rotation', 7500, null,
     'Not in Volvo\'s schedule; common practice'),
   item('sched-brake-inspection', 'Brake inspection', 10000, 12,
     'Volvo checks pads and discs at every 10,000-mile service'),
@@ -44,8 +44,33 @@ export const DEFAULT_SCHEDULE = [
   item('sched-battery', 'Battery test', null, 12, 'Not in Volvo\'s schedule. Before winter'),
   item('sched-wipers', 'Wiper blades', null, 12, 'Volvo checks them at every service'),
   item('sched-underbody-wash', 'Underbody wash', null, 12, 'Not in Volvo\'s schedule. After road-salt season'),
-  item('sched-winter-tyres', 'Winter tyre swap', null, 6, '', false),
+  item('sched-winter-tyres', 'Winter tire swap', null, 6, '', false),
 ];
+
+// ---------- names in American spelling, from version 28 ----------
+//
+// The ids above keep the old spelling for good: they are how two devices, and
+// every service already logged, find the same item.
+
+const OLD_NAMES = { 'sched-tyre-rotation': 'Tyre rotation', 'sched-winter-tyres': 'Winter tyre swap' };
+
+/**
+ * Copies of the starter items still under their old name, with the new one.
+ * One renamed by the owner is left alone.
+ *
+ * The time on a copy goes up by a thousandth of a second and no more. That
+ * beats the same item under its old name on the other device, but not a real
+ * change made there that this device has yet to hear about.
+ */
+export function renamedStarters(items) {
+  return items
+    .filter((item) => !item.deletedAt && OLD_NAMES[item.id] && item.name === OLD_NAMES[item.id])
+    .map((item) => ({
+      ...item,
+      name: DEFAULT_SCHEDULE.find((entry) => entry.id === item.id).name,
+      updatedAt: new Date(Date.parse(item.updatedAt) + 1).toISOString(),
+    }));
+}
 
 // ---------- corrections for logbooks started before version 11 ----------
 //

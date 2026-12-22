@@ -79,12 +79,12 @@ test('servicesCsv keeps awkward notes in one cell', () => {
   const text = servicesCsv([
     { id: 's', date: at(2026, 3, 14), odometer: 98100, title: 'Front wheel bearing', kind: 'repair',
       cost: 310, doneBy: 'shop', notes: 'Left side, "humming" noise' },
-    { id: 't', date: at(2026, 3, 20), odometer: null, title: 'Wiper blades', kind: 'maintenance',
+    { id: 't', date: at(2026, 3, 20), odometer: 99000, odometerEstimated: true, title: 'Wiper blades', kind: 'maintenance',
       cost: null, doneBy: null, notes: '' },
   ]);
   assert.deepEqual(text.trimEnd().split('\r\n'), [
-    'date,odometer,title,kind,cost,done_by,notes',
-    '2026-03-14,98100,Front wheel bearing,repair,310,shop,"Left side, ""humming"" noise"',
-    '2026-03-20,,Wiper blades,maintenance,,,',
+    'date,odometer,title,kind,cost,done_by,notes,odometer_estimated',
+    '2026-03-14,98100,Front wheel bearing,repair,310,shop,"Left side, ""humming"" noise",no',
+    '2026-03-20,99000,Wiper blades,maintenance,,,,yes',
   ]);
 });

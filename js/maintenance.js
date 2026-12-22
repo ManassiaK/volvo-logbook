@@ -3,7 +3,7 @@
 // the results. The screens call these instead of repeating the steps.
 
 import { DEFAULT_VEHICLE_ID, get, getAll, save, putRaw, remove, getSetting, setSetting } from './db.js';
-import { DEFAULT_SCHEDULE, scheduleCorrections } from './schedule.js';
+import { DEFAULT_SCHEDULE, renamedStarters, scheduleCorrections } from './schedule.js';
 import {
   DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, openProblems, lastDoneUpdate,
 } from './calc.js';
@@ -48,7 +48,17 @@ export async function correctSchedule() {
   await setSetting('scheduleCheckedV11', true);
 }
 
-/** Every odometer value on record, from fill-ups, services and manual updates. */
+/**
+ * Gives the starter items their American names, once on each device (see
+ * renamedStarters in schedule.js for why these are not saved the normal way).
+ */
+export async function renameStarters() {
+  if (await getSetting('local:namesCheckedV28', false)) return;
+  for (const item of renamedStarters(await getAll('scheduleItems'))) await putRaw('scheduleItems', item);
+  await setSetting('local:namesCheckedV28', true);
+}
+
+/** Every odometer reading on record, from fill-ups, services and manual updates. */
 export async function loadReadings() {
   const [fillups, services, manual] = await Promise.all([
     getAll('fillups'), getAll('services'), getAll('odometerReadings'),

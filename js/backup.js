@@ -10,6 +10,16 @@ import { mergeAll, syncStores, syncSummary, LOCAL_PREFIX } from './sync.js';
 // Settings whose key starts with "local:" describe this device only (such as
 // when it was last backed up) and are never copied to another device.
 export const LAST_BACKUP_KEY = 'local:lastBackupAt';
+// The same, but only for a file with everything in it. Automatic sync counts
+// as a backup of the logbook, yet it leaves out photos and the car's papers,
+// so for those only this date says whether there is a copy (see Summary).
+export const LAST_EXPORT_KEY = 'local:lastExportAt';
+
+async function noteCopyMade({ whole }) {
+  const now = new Date().toISOString();
+  await setSetting(LAST_BACKUP_KEY, now);
+  if (whole) await setSetting(LAST_EXPORT_KEY, now);
+}
 
 /** Hands a file to the browser to save, as if it had been downloaded. */
 export function downloadFile(filename, content, type) {
@@ -70,7 +80,7 @@ export async function exportEverything() {
   stores.settings = stores.settings.filter((row) => !String(row.key).startsWith(LOCAL_PREFIX));
   const text = JSON.stringify(buildBackup(stores, new Date()), null, 2);
   downloadFile(`volvo-logbook-backup-${today()}.json`, text, 'application/json');
-  await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
+  await noteCopyMade({ whole: true });
 }
 
 export async function exportFillupsCsv() {
@@ -114,7 +124,7 @@ export async function restoreBackup(backup) {
   // An old or partial backup might lack the car or the schedule; put them back.
   await ensureVehicle();
   await seedSchedule();
-  await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
+  await noteCopyMade({ whole: true }); // the file it came from
 }
 
 // ---------- sync with the other device ----------
@@ -153,7 +163,7 @@ export async function sendSync({ includePhotos = false } = {}) {
     downloadFile(`${name}.json`, text, 'application/json');
   }
   // A copy now exists off this device, which is what a backup is.
-  await setSetting(LAST_BACKUP_KEY, new Date().toISOString());
+  await noteCopyMade({ whole: includePhotos });
   return how;
 }
 

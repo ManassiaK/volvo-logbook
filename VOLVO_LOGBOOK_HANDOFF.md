@@ -24,7 +24,7 @@ Four tabs. The Due tab carries a red count of overdue items plus urgent problems
 
 Lists and overviews open with a large title that shrinks into a slim bar as they scroll. Fill-up and the other forms keep the slim one, so that Save stays within reach.
 
-Due and Summary have a + button in the corner. It opens into Odometer, Problem, Repair and Fill-up; saving or cancelling returns to the tab it was opened from. The first two are quick, so they open in a panel that slides up over the screen. It closes with Cancel, by dragging it down, or by tapping outside it (unless something has been typed).
+Due and Summary have a + button in the corner. It opens into Odometer, Problem, Service and Fill-up; saving or cancelling returns to the tab it was opened from. The first two are quick, so they open in a panel that slides up over the screen. It closes with Cancel, by dragging it down, or by tapping outside it (unless something has been typed).
 
 Rows in the history can be swiped sideways to delete them, and a problem on Due to mark it fixed. Both can also be done by tapping.
 
@@ -41,23 +41,24 @@ Delete takes one tap. After a delete, or a change to an entry, a dark bar above 
 - A gentle hint, never a block, if the odometer went down, did not move, or jumped more than 3,000 miles from the reading before it.
 - "Snap a photo for later" puts a picture in the inbox to enter properly another time.
 - Save returns to an empty form, and the dial card shows that entry's result once ("Saved, 31.2 MPG, $3.19/gal") with an Edit button. If there is no MPG, the card shows the price and says why.
+- If the MPG comes out far above the usual, it is left blank and a card asks "Did you forget to log a fill-up?". Yes marks one as missed; "No, it is right" lets the figure count.
 
 **Due**
 - "To fix" at the top: problems noticed and not fixed yet. Adding one asks what is wrong, how urgent it is (urgent, soon, can wait), when it was noticed, and optional notes. Most urgent first, then the oldest. Tap one to edit or delete it. With none, the list is a single line.
 - "Fixed" on a problem opens the repair form with its name and notes filled in. Saving that puts the repair in the history and takes the problem off the list. Deleting the repair later puts the problem back.
-- Maintenance items sorted by urgency. Overdue and coming up get a card each; the fine ones are slim rows sharing one card. Items with no record sit in one folded "no record" group below, each showing only its name and why it matters.
+- Maintenance items sorted by urgency. Overdue and coming up get a card each; the fine ones are slim rows sharing one card. Items with no record are assumed due, so they come between overdue and coming up, in one folded group, each showing only its name and why it matters.
 - Every job has its own picture on a coloured circle (an oil drop, a brake disc), here and in the schedule, setup, Summary and the service history. Jobs you add are matched on the words in their name; anything unrecognised gets a spanner.
 - Each row shows what is left in miles and time, and a bar of how much of the interval is used up (whichever of miles and time is further along). Tap for "Done today", which logs a service with editable date and odometer; cost, who did it, notes and a receipt photo are optional. An item that goes by mileage alone needs the odometer (a best guess will do), or it could never leave the "no record" group.
-- A calendar button per row (a tick once it is on your calendar, amber if that date has gone out of date). One-off repairs and costs are logged from the + button.
+- A calendar button per row (a tick once it is on your calendar, amber if that date has gone out of date; it starts afresh once the job is done). Other repairs and costs are logged from the + button, under Service. With the type Maintenance it asks which job on the schedule it was, and updates that job.
 
 **Summary**
 - The main card is the last tank's MPG in very large figures, with a sentence comparing it with the tanks before ("A little better than usual", once there are three to go by) and a sketch of every tank. Below it: what is due next, then four small cards: spending this month, price per gallon, and cost per mile (all-in, and fuel alone). The big numbers count up from zero when the screen opens, as does the MPG on the Fill-up dial, and the charts draw themselves.
-- Tapping the MPG, spending or price card opens its chart on a screen of its own, with the same figures as a table underneath. Touching a chart shows the exact figure and date at that point.
+- Tapping the MPG, spending or price card opens its chart on a screen of its own, with the same figures as a table underneath. Touching a chart shows the exact figure and date at that point. Spending and all-in cost per mile say so when a service has no cost written down.
 - Buttons under each chart choose how far back it goes: 3 months, 6 months, 1 year or all. Only the ones that make a difference are there, so a new logbook has none. The average shown is for the stretch chosen. Spending over more than two years is shown by year.
 - One insight in plain words, the most useful one (the rest are with the chart they are about), such as "MPG is down 8%" or "$39 less on fuel", with the figures behind them. They compare the last three tanks with those before, last month's fuel with the month before (never this month, which is not over), the best tank so far, and the lowest or highest price lately. Each stays quiet unless there is enough logged to be sure and the difference is worth mentioning, so often there is no card at all.
-- Folded away below: the full history with edit and delete.
-- The history has a search box and filter buttons (Fuel, Repairs, Maintenance, This year). Search looks at names, notes, dates, odometers and costs, and treats "tire" and "tyre" as the same word. The line above the results says how many there are and what they cost in all, and says so if some have no cost.
-- One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing.
+- Folded away below: the full history (fill-ups, services, odometer updates) with edit and delete.
+- The history has a search box and filter buttons (Fuel, Repairs, Maintenance, Other, Odometer, This year). Search looks at names, notes, dates, odometers and costs, and treats "tire" and "tyre" as the same word. The line above the results says how many there are and what they cost in all, and says so if some have no cost.
+- One quiet line if nothing has been backed up or synced for 60 days, and another if automatic sync is on but failing. With sync on, photos and the car's papers get their own line if they have waited 60 days for a backup file.
 
 **Settings**
 - Each section starts with a small coloured circle and picture, so it can be found by colour.
@@ -81,10 +82,10 @@ Every record has `id` (random UUID), `vehicleId`, `createdAt`, `updatedAt`, `del
 | Store | Fields |
 |---|---|
 | `vehicles` | name, year, model, notes |
-| `fillups` | date, odometer, gallons, totalCost, isPartial, missedPrevious, photoId |
+| `fillups` | date, odometer, gallons, totalCost, isPartial, missedPrevious, nothingMissed (the owner says a very high MPG is right), photoId |
 | `odometerReadings` | date, odometer |
-| `scheduleItems` | name, intervalMiles, intervalMonths, enabled, lastDoneDate, lastDoneOdometer, historyUnknown, note |
-| `services` | date, odometer, scheduleItemId (null for one-offs), problemId (only if it fixed a problem), title, kind, cost, doneBy, notes, photoId |
+| `scheduleItems` | name, intervalMiles, intervalMonths, enabled, lastDoneDate, lastDoneOdometer, historyUnknown, note, sortOrder, calendarDate, calendarRound |
+| `services` | date, odometer, odometerEstimated, scheduleItemId (null for one-offs), problemId (only if it fixed a problem), title, kind, cost, doneBy, notes, photoId |
 | `problems` | title, urgency (urgent, soon, later), date (when noticed), notes |
 | `carDetails` | two records with fixed ids: `facts` (tyres, oil, parts) and `papers` (VIN, plate, insurance) |
 | `photos` | blob, takenAt, linkedTo (null while in the inbox) |
@@ -95,8 +96,8 @@ Every record has `id` (random UUID), `vehicleId`, `createdAt`, `updatedAt`, `del
 All in `js/calc.js`, each tested.
 
 **Current odometer estimate**
-- Readings come from fill-ups, services and manual updates.
-- Daily rate = miles over the last 90 days of readings ÷ days between them. With fewer than two readings, 30 miles a day.
+- Readings come from fill-ups, services and manual updates. An estimate the app filled in for a service is not one.
+- Daily rate = miles over the last 90 days of readings ÷ days between them. With fewer than two readings, or less than a week of them, 30 miles a day.
 - Estimate = last reading + daily rate × days since.
 
 **MPG (full-tank method)**
@@ -104,6 +105,7 @@ All in `js/calc.js`, each tested.
 - MPG = miles between them ÷ all gallons added after the first, up to and including the second. Partial fills fold in.
 - A segment containing a "missed previous" fill-up has no MPG and is left out of averages.
 - Likely typos are left blank: if the odometer did not go up, that segment and the next have no MPG; nor does anything above 100 MPG.
+- A tank 1.5 times the usual or more is left blank until the owner says nothing was missed. The usual is the middle one of the other tanks, and there must be three.
 
 **Cost per mile**
 - Fuel-only = fuel cost in valid segments ÷ miles in valid segments.
@@ -111,7 +113,7 @@ All in `js/calc.js`, each tested.
 - A dash until there is enough data. Never a misleading number.
 
 **Due status**
-- Unknown history: "assume due", ranked after overdue and coming up.
+- Unknown history: "assume due", ranked after overdue and before coming up.
 - Otherwise the next due point by miles and by date, whichever comes first.
 - Overdue: past either. Coming up: within 500 miles or 30 days. Fine: the rest.
 - Due date by mileage = today + miles remaining ÷ daily rate.
@@ -124,7 +126,7 @@ The starter list is in `js/schedule.js`. The values are starting points, not gos
 
 A web app cannot send its own notifications without a server. There are two kinds of reminder.
 
-**Email (optional).** With automatic sync on and a token added to the repo as the `GIST_TOKEN` secret, GitHub checks the logbook once a day and opens an issue for each item that is overdue or coming up. GitHub emails the owner about it, and the issue closes itself once the item is logged as done. Problems on the to-fix list are never sent this way, because the repo's issues are public.
+**Email (optional).** With automatic sync on and a token added to the repo as the `GIST_TOKEN` secret, GitHub checks the logbook once a day and opens an issue for each item that is overdue or coming up. GitHub emails the owner about it, emails again if a coming-up item becomes overdue, and the issue closes itself once the item is logged as done. Problems on the to-fix list are never sent this way, because the repo's issues are public, and the odometer is left out for the same reason.
 
 **Calendar files (`.ics`).**
 
@@ -151,7 +153,7 @@ Both kinds use the same merge rules (`js/sync.js`, tested):
 
 - Export everything, photos included, to one JSON file; import replaces everything on the device. With automatic sync on, the next sync then merges the synced copy back in, and the import screen says so.
 - CSV export for fill-ups and for services.
-- A successful sync counts as a backup.
+- A successful sync counts as a backup of the logbook, but not of photos or the car's papers.
 
 ## Not built
 
