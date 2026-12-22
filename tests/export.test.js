@@ -1,3 +1,5 @@
+// Tests for js/exportformat.js: the backup and sync file, and the spreadsheets.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBackup, readBackup, csvCell, fillupsCsv, servicesCsv } from '../js/exportformat.js';
@@ -16,15 +18,23 @@ test('a backup survives the round trip to text and back', () => {
   const text = JSON.stringify(buildBackup(stores, new Date(2026, 0, 5)));
   const result = readBackup(text, STORES);
   assert.equal(result.ok, true);
+  assert.equal(result.kind, 'backup');
+  assert.equal(result.exportedAt, new Date(2026, 0, 5).toISOString()); // Settings shows it before replacing anything
   assert.deepEqual(result.stores, stores);          // deleted records are kept
   assert.deepEqual(result.counts, { fillups: 1, services: 0, settings: 1 }); // but not counted
 });
 
+test('a sync file says so, because Import must refuse one', () => {
+  const text = JSON.stringify(buildBackup({ fillups: [] }, new Date(), 'sync'));
+  assert.equal(readBackup(text, STORES).kind, 'sync');
+});
+
 test('readBackup turns away files that are not backups', () => {
-  assert.equal(readBackup('hello', STORES).ok, false);
-  assert.equal(readBackup('{"some":"json"}', STORES).ok, false);
-  assert.equal(readBackup('null', STORES).ok, false);
-  assert.equal(readBackup(JSON.stringify({ app: 'other-app', version: 1, stores: {} }), STORES).ok, false);
+  const app = 'volvo-logbook';
+  for (const text of ['hello', 'null', '{"some":"json"}']) assert.equal(readBackup(text, STORES).ok, false, text);
+  for (const data of [{ app: 'other-app', version: 1, stores: {} }, { app, version: 1 }, { app, version: 1, stores: null }, { app, stores: {} }]) {
+    assert.equal(readBackup(JSON.stringify(data), STORES).ok, false, JSON.stringify(data));
+  }
 });
 
 test('readBackup turns away a backup from a newer version', () => {
@@ -33,17 +43,19 @@ test('readBackup turns away a backup from a newer version', () => {
   assert.match(result.error, /newer version/);
 });
 
-test('readBackup turns away damaged records', () => {
-  const bad = { app: 'volvo-logbook', version: 1, stores: { fillups: [{ odometer: 5 }] } }; // no id
-  assert.equal(readBackup(JSON.stringify(bad), STORES).ok, false);
-  const worse = { app: 'volvo-logbook', version: 1, stores: { fillups: 'nope' } };
-  assert.equal(readBackup(JSON.stringify(worse), STORES).ok, false);
+test('readBackup turns away damaged records, and says which part', () => {
+  for (const fillups of [[{ odometer: 5 }], [null], ['text'], 'nope', {}]) {
+    const result = readBackup(JSON.stringify({ app: 'volvo-logbook', version: 1, stores: { fillups } }), STORES);
+    assert.equal(result.ok, false, JSON.stringify(fillups));
+    assert.match(result.error, /"fillups" section/, JSON.stringify(fillups));
+  }
 });
 
 test('a store missing from an older backup reads as empty', () => {
   const result = readBackup(JSON.stringify({ app: 'volvo-logbook', version: 1, stores: {} }), STORES);
   assert.equal(result.ok, true);
   assert.deepEqual(result.stores.fillups, []);
+  assert.equal(result.exportedAt, null);
 });
 
 // ---------- CSV ----------
@@ -65,13 +77,17 @@ test('csvCell stops text being run as a spreadsheet formula, but leaves numbers 
 
 test('fillupsCsv has a header, date order, price and MPG', () => {
   const text = fillupsCsv([
-    { id: 'b', date: at(2026, 1, 8, 17, 30), odometer: 1300, gallons: 10, totalCost: 32, isPartial: false, missedPrevious: false },
+    { id: 'b', date: at(2026, 1, 8, 17, 30), odometer: 1300, gallons: 11, totalCost: 35, isPartial: true, missedPrevious: true },
+    { id: 'c', date: at(2026, 1, 20), odometer: 1700, gallons: 12.5, totalCost: 40, isPartial: false, missedPrevious: false },
+    { id: 'd', date: at(2026, 1, 27), odometer: 2000, gallons: 11, totalCost: 35, isPartial: false, missedPrevious: false },
     { id: 'a', date: at(2026, 1, 1, 9, 5), odometer: 1000, gallons: 12, totalCost: 36, isPartial: false, missedPrevious: false },
   ]);
   assert.deepEqual(text.trimEnd().split('\r\n'), [
     'date,odometer,gallons,total_cost,price_per_gallon,mpg,partial_fill,missed_previous',
     '2026-01-01 09:05,1000,12,36,3,,no,no',
-    '2026-01-08 17:30,1300,10,32,3.2,30,no,no',
+    '2026-01-08 17:30,1300,11,35,3.182,,yes,yes',
+    '2026-01-20 12:00,1700,12.5,40,3.2,,no,no',
+    '2026-01-27 12:00,2000,11,35,3.182,27.3,no,no',
   ]);
 });
 

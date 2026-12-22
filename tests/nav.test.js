@@ -1,9 +1,12 @@
-// Tests for the pure half of js/nav.js: how far in a screen is, which way a
-// move went, and so how the next screen should arrive.
+// Tests for js/nav.js: how far in a screen is, which way a move went, how the
+// next screen should arrive, and where "back" leads.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { depthOf, stepTrail, arrivalStyle, arrowStepsBack, nearestTab } from '../js/nav.js';
+import {
+  depthOf, stepTrail, arrivalStyle, arrowStepsBack, nearestTab,
+  arrive, cameFrom, cameThrough, leadsBack, backToTab, go,
+} from '../js/nav.js';
 
 test('depthOf: tabs are 0, screens opened from them are deeper', () => {
   assert.equal(depthOf({ ownTab: true, param: '' }), 0);           // #summary
@@ -87,4 +90,38 @@ test('after a reload on an item, the list\'s back arrow leads out, not back into
   // Reloaded on schedule/sched-oil, then the arrow led out to the schedule.
   // Behind the schedule is now the item, which is further in: not "back".
   assert.equal(arrowStepsBack({ behind: 'schedule/sched-oil', behindDepth: 2, depth: 1, href: '#settings' }), false);
+});
+
+// ----- the trail itself -----
+
+test('a form opened from a tab goes back to that tab, by stepping back', (t) => {
+  // Where the browser is, and what the app asks of it.
+  const asked = [];
+  globalThis.history = { back: () => asked.push('back') };
+  globalThis.location = { set hash(to) { asked.push(to); } };
+  t.after(() => { delete globalThis.history; delete globalThis.location; });
+
+  assert.equal(cameFrom(), null);
+  assert.equal(leadsBack('#due'), false); // nothing behind the first screen
+  assert.equal(backToTab('due', 'summary'), '#due');
+
+  arrive('summary');
+  assert.equal(cameFrom(), null);
+  assert.equal(arrive('service/new'), 'on');
+  assert.equal(cameThrough((address) => address === 'summary'), 'summary');
+  assert.equal(backToTab('due', 'summary'), '#summary');
+  assert.equal(leadsBack('#summary'), true);
+  assert.equal(leadsBack('#due'), false);
+
+  // Stepping back, not opening Summary a second time, keeps the phone's own
+  // swipe-back in step with the app.
+  go('#summary');
+  go('#due');
+  assert.deepEqual(asked, ['back', '#due']);
+
+  assert.equal(arrive('summary'), 'back');
+  assert.equal(cameFrom(), null);
+  arrive('inbox');
+  arrive('fillup/from/a');
+  assert.equal(backToTab('due', 'summary'), '#due'); // came from neither
 });

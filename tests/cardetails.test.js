@@ -24,7 +24,7 @@ test('a VIN is tidied and checked gently', () => {
   assert.equal(tidyVin('yv1 abc-1'), 'YV1ABC1');
   assert.equal(vinDoubt(''), '');
   assert.equal(vinDoubt('A'.repeat(17)), '');
-  assert.match(vinDoubt('A'.repeat(16)), /This has 16/);
+  assert.match(vinDoubt('A'.repeat(16)), /has 17 characters. This has 16/);
   assert.match(vinDoubt('O'.repeat(17)), /never contains/);
 });
 

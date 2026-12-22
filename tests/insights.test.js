@@ -25,7 +25,8 @@ test('nothing is said about an empty, new or long-neglected logbook', () => {
   assert.deepEqual(insights(tanks([25, 30]), NOW), []);
   const old = tanks([25, 25, 25, 25, 25, 25, 30]);
   assert.equal(insights(old, NOW)[0].key, 'best');
-  assert.deepEqual(insights(old, new Date(+NOW + 70 * 864e5)), []);
+  assert.equal(insights(old, new Date(+NOW + 59 * 864e5)).length, 1); // the last tank was the day before
+  assert.deepEqual(insights(old, new Date(+NOW + 60 * 864e5)), []);
 });
 
 test('a drop in MPG compares the last three tanks with those before', () => {
@@ -48,6 +49,7 @@ test('a tank spoiled by a missed fill-up does not count towards any of it', () =
   // The 35 would be the best tank yet, if it counted.
   const record = tanks([25, 25, 25, 25, 25, 25, 35]);
   assert.equal(bestTank(record).title, 'Best tank yet');
+  assert.equal(bestTank(record).good, true);
   assert.equal(bestTank(tanks([25, 25, 25, 25, 25, 25, 35], (i) => ({ missedPrevious: i === 7 }))), null);
 });
 
@@ -101,6 +103,8 @@ test('months that may not be fully logged are not compared', () => {
 test('a small difference between months is not mentioned', () => {
   assert.equal(fuelMonth([buy(9, 20, 40), buy(10, 5, 50), buy(11, 10, 45), buy(12, 2, 40)], NOW), null);
   assert.equal(fuelMonth([buy(9, 20, 40), buy(10, 5, 200), buy(11, 10, 188), buy(12, 2, 40)], NOW), null);
+  const more = fuelMonth([buy(9, 20, 40), buy(10, 5, 40), buy(11, 10, 50), buy(12, 2, 40)], NOW); // $10 is enough
+  assert.deepEqual([more.title, more.good], ['$10 more on fuel', false]);
 });
 
 test('in January, the two months before are last year\'s', () => {
@@ -114,6 +118,11 @@ test('the last price is mentioned only if it is the lowest or highest of several
   assert.equal(price([...at30, buy(12, 1, 28)]).title, 'Cheapest gas in 6 fill-ups');
   assert.equal(price([...at30, buy(12, 1, 33)]).title, 'Priciest gas in 6 fill-ups');
   assert.equal(price([...at30, buy(12, 1, 30)]), null);
+  // Lower than some and higher than others is neither.
+  assert.equal(price([...at30, buy(11, 6, 40), buy(12, 1, 35)]), null);
+  assert.equal(price([...at30, buy(11, 6, 20), buy(12, 1, 25)]), null);
+  // Gallons and dollars swapped would make a "cheapest" that never was.
+  assert.equal(price([...at30, buy(12, 1, 3)]), null);
   assert.equal(price([...at30.slice(1), buy(12, 1, 28)]), null);
   assert.equal(price([]), null);
 });

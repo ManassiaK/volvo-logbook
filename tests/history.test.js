@@ -24,7 +24,9 @@ test('with nothing chosen, everything is there', () => {
   assert.equal(find({}), 'f1 f2 s1 s2 s3');
   assert.equal(isFiltering(NO_FILTER), false);
   assert.equal(isFiltering({ ...NO_FILTER, text: '  ' }), false);
-  assert.equal(isFiltering({ ...NO_FILTER, thisYear: true }), true);
+  for (const chosen of [{ text: 'a' }, { kind: 'fuel' }, { thisYear: true }]) {
+    assert.equal(isFiltering({ ...NO_FILTER, ...chosen }), true);
+  }
 });
 
 test('a word is looked for in the name and the notes, whatever the capitals', () => {

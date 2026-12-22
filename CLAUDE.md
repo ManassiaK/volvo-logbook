@@ -86,7 +86,8 @@ js/maintenance.js          schedule seeding, due list, saving services
 js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
 js/screens/                one file per screen
-tests/                     node --test
+tests/                     node --test, one file per part of the app
+tests/helpers/             pretend database, page and GitHub, for the tests that need one
 tools/                     dev server, icon and launch screen generator, daily reminder job (not part of the app)
 .github/workflows/         tests that GitHub runs on every push and pull request
 ```
@@ -171,7 +172,11 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 ## Checking a change
 
-Tests cover the maths, not the screens. After changing a screen, open it in the browser at phone width and try it. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
+Tests cover the maths, storage, sync, the reminder job, offline opening and what each screen says and saves. They see nothing: no layout, colour, movement, touch or real keyboard. So after changing a screen, open it in the browser at phone width and try it.
+
+There is no test library. `tests/helpers/` has a pretend IndexedDB (`database.js`), page (`page.js`, whose `open('fillup/<id>')` draws a screen to type in and tap) and GitHub (`github.js`). Each is only as complete as the app needs, and says so when asked for something it lacks: add to it then. A new screen goes in `ADDRESSES` in `tests/screens.test.js`, which fails until it is there, and a new form in the test that saves every entry untouched. A test earns its place by failing when the code is broken, so break the code on purpose once and see it fail. Dates are worked out from today, never written in, where the code uses the real clock.
+
+Changing only tests or this file needs no new version. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
 
 Automatic sync has only been tested against a stand-in for GitHub's API, never with a real token from here. Things only the owner can check: a real token, offline open on the phone, the camera, the share sheet, whether presses give a tick (`haptics.js`), whether ripples keep out of the way while scrolling (`ripple.js`), whether the Save bar sits flush on the real keyboard (`keyboard.js`; from here it is tried by overriding `visualViewport.height` and sending a `resize` event), whether the launch screen shows, whether the phone's clock and battery can be read above the title when the app is set to the opposite of the phone, and how growing and shrinking sit with the iPhone's own swipe-back gesture (app.js skips its own movement after a touch that starts at the screen's edge), how swiping a row feels, and whether a panel sits on the real keyboard. The Browser pane also runs `requestAnimationFrame` slowly, so a count-up shows only its first and last values there. The Browser pane freezes animations while it is hidden, so read their end state with `document.getAnimations().forEach((a) => a.finish())` rather than trusting a screenshot.
 

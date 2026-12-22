@@ -1,6 +1,10 @@
+// Tests for js/sync.js: two devices always end up with the same logbook, and
+// nothing is lost on the way. The files and the network are in backup.test.js
+// and cloud.test.js.
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeRecords, mergeAll, settleLastDone, stampAfter, syncStores, syncSummary } from '../js/sync.js';
+import { mergeRecords, mergeAll, settleLastDone, stampAfter, syncStores, syncSummary, hasNews } from '../js/sync.js';
 
 const STORES = ['fillups', 'services', 'scheduleItems', 'settings'];
 const day = (d, h = 12) => new Date(2026, 0, d, h).toISOString();
@@ -39,12 +43,9 @@ test('when both have it, the later change wins', () => {
 
   const older = mergeRecords([rec('a', 3, { v: 'mine' })], [rec('a', 2, { v: 'theirs' })]);
   assert.deepEqual(older.toWrite, []);
-});
 
-test('identical records change nothing', () => {
-  const { toWrite, tally } = mergeRecords([rec('a', 1)], [rec('a', 1)]);
-  assert.deepEqual(toWrite, []);
-  assert.deepEqual(tally, { added: 0, updated: 0, deleted: 0 });
+  const same = mergeRecords([rec('a', 2, { v: 'mine' })], [rec('a', 2, { v: 'theirs' })]);
+  assert.deepEqual(same, { toWrite: [], tally: { added: 0, updated: 0, deleted: 0 } });
 });
 
 test('a deletion on the other device travels here', () => {
@@ -68,6 +69,34 @@ test('a record created and deleted elsewhere is stored but not reported', () => 
   const { toWrite, tally } = mergeRecords([], [rec('a', 2, { deletedAt: day(2) })]);
   assert.equal(toWrite.length, 1);
   assert.deepEqual(tally, { added: 0, updated: 0, deleted: 0 });
+});
+
+test('a photo record without its picture takes the picture from the other side', () => {
+  const empty = rec('p', 5, { blob: null });
+  const full = rec('p', 5, { blob: 'picture' });
+  assert.equal(mergeRecords([empty], [full]).toWrite[0].blob, 'picture');
+  assert.deepEqual(mergeRecords([full], [empty]).toWrite, []);
+  // A deleted photo has no picture on purpose and must not be refilled.
+  assert.deepEqual(mergeRecords([{ ...empty, deletedAt: day(5) }], [full]).toWrite, []);
+});
+
+test('a newer photo record without its picture does not throw ours away', () => {
+  const ours = rec('p', 1, { blob: 'picture' });
+  const theirs = rec('p', 5, { blob: null, linkedTo: 'x' });
+  const [kept] = mergeRecords([ours], [theirs]).toWrite;
+  assert.equal(kept.blob, 'picture');
+  assert.equal(kept.linkedTo, 'x');
+  // Deleted on the other device: then the picture does go.
+  assert.equal(mergeRecords([ours], [{ ...theirs, deletedAt: day(5) }]).toWrite[0].blob, null);
+});
+
+test('a save is always stamped later than the copy it replaces, whatever the clocks say', () => {
+  const now = new Date(day(5));
+  assert.equal(stampAfter(null, now), day(5));
+  assert.equal(stampAfter(day(4), now), day(5));
+  assert.ok(stampAfter(day(6), now) > day(6)); // the other device's clock runs ahead
+  assert.ok(stampAfter(day(5), now) > day(5));
+  assert.equal(stampAfter('nonsense', now), day(5));
 });
 
 // ---------- everything ----------
@@ -123,6 +152,35 @@ test('receiving the same file twice changes nothing the second time', () => {
   assert.equal(syncSummary(second.tallies), 'Nothing new. This device was already up to date.');
 });
 
+test('a sync file from before problems existed takes none away, and they are sent again', () => {
+  const stores = [...STORES, 'problems'];
+  const mine = { services: [rec('s1', 1)], problems: [rec('leak', 2)] };
+  const older = { services: [rec('s1', 1)] }; // that version left "problems" out
+  assert.deepEqual(mergeAll(mine, older, stores).writes.problems, []);
+  assert.deepEqual(mergeAll(older, mine, stores).writes.problems, [rec('leak', 2)]);
+});
+
+test('hasNews tells an empty merge from one with something to write', () => {
+  const same = { fillups: [rec('a', 1)], services: [], scheduleItems: [], settings: [] };
+  assert.equal(hasNews(mergeAll(same, same, STORES).writes), false);
+  assert.equal(hasNews(mergeAll(same, { fillups: [rec('b', 1)] }, STORES).writes), true);
+});
+
+// ---------- the report ----------
+
+test('syncSummary reads like a sentence', () => {
+  assert.equal(
+    syncSummary({
+      fillups: { added: 4, updated: 0, deleted: 0 },
+      services: { added: 0, updated: 1, deleted: 0 },
+      odometerReadings: { added: 1, updated: 0, deleted: 2 },
+      problems: { added: 0, updated: 0, deleted: 1 },
+      vehicles: { added: 0, updated: 1, deleted: 0 }, // not worth mentioning
+    }),
+    '4 fill-ups added, 1 service updated, 1 problem deleted, 1 odometer update added, 2 odometer updates deleted.'
+  );
+});
+
 // ---------- schedule items keep up with services ----------
 
 const item = (updated, extra = {}) => rec('sched-oil', updated, {
@@ -156,75 +214,7 @@ test('settleLastDone ignores deleted services and leaves newer history alone', (
   assert.deepEqual(settleLastDone([known], [oilChange(3, 98000)]), []);
 });
 
-// ---------- the report ----------
-
-test('syncSummary reads like a sentence', () => {
-  assert.equal(
-    syncSummary({
-      fillups: { added: 4, updated: 0, deleted: 0 },
-      services: { added: 0, updated: 1, deleted: 0 },
-      odometerReadings: { added: 1, updated: 0, deleted: 2 },
-      vehicles: { added: 0, updated: 1, deleted: 0 }, // not worth mentioning
-    }),
-    '4 fill-ups added, 1 service updated, 1 odometer update added, 2 odometer updates deleted.'
-  );
-});
-
-test('a photo record without its picture takes the picture from the other side', () => {
-  const empty = rec('p', 5, { blob: null });
-  const full = rec('p', 5, { blob: 'picture' });
-  assert.equal(mergeRecords([empty], [full]).toWrite[0].blob, 'picture');
-  assert.deepEqual(mergeRecords([full], [empty]).toWrite, []);
-  // A deleted photo has no picture on purpose and must not be refilled.
-  assert.deepEqual(mergeRecords([{ ...empty, deletedAt: day(5) }], [full]).toWrite, []);
-});
-
-test('hasNews tells an empty merge from one with something to write', async () => {
-  const { hasNews } = await import('../js/sync.js');
-  const same = { fillups: [rec('a', 1)], services: [], scheduleItems: [], settings: [] };
-  assert.equal(hasNews(mergeAll(same, same, STORES).writes), false);
-  assert.equal(hasNews(mergeAll(same, { fillups: [rec('b', 1)] }, STORES).writes), true);
-});
-
-test('marking an item unknown is not undone when both sides already have the service', () => {
-  const service = oilChange(3, 98000);
-  const done = item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false });
-  const cloud = { fillups: [], settings: [], services: [service], scheduleItems: [done] };
-  const mine = { ...cloud, scheduleItems: [item(9)] };
-
-  assert.deepEqual(mergeAll(mine, cloud, STORES).writes.scheduleItems, []);
-  const other = sync(cloud, mine);
-  assert.equal(other.scheduleItems[0].historyUnknown, true);
-});
-
-test('either device syncing first ends with the same schedule item', () => {
-  const phone = {
-    fillups: [], settings: [], services: [oilChange(3, 98000)],
-    scheduleItems: [item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false })],
-  };
-  const desktop = { fillups: [], settings: [], services: [], scheduleItems: [item(5, { intervalMiles: 7500 })] };
-
-  const phoneFirst = sync(phone, desktop);
-  const desktopAfter = sync(desktop, phoneFirst);
-  assert.deepEqual(desktopAfter, phoneFirst);
-  assert.equal(desktopAfter.scheduleItems[0].lastDoneOdometer, 98000);
-});
-
-// ---------- a device still on the version before the to-fix list ----------
-
-test('a sync file from before problems existed takes none away, and they are sent again', () => {
-  const stores = [...STORES, 'problems'];
-  const mine = { services: [rec('s1', 1)], problems: [rec('leak', 2)] };
-  const older = { services: [rec('s1', 1)] }; // that version left "problems" out
-  assert.deepEqual(mergeAll(mine, older, stores).writes.problems, []);
-  assert.deepEqual(mergeAll(older, mine, stores).writes.problems, [rec('leak', 2)]);
-});
-
-test('problems are named in the report after Receive', () => {
-  assert.equal(syncSummary({ problems: { added: 1, updated: 0, deleted: 2 } }), '1 problem added, 2 problems deleted.');
-});
-
-// ---------- a service changed on one device, its item on the other ----------
+// A service changed on one device, and its item on the other.
 
 const done = (updated, service, extra = {}) => item(updated, {
   lastDoneDate: service.date, lastDoneOdometer: service.odometer, historyUnknown: false, ...extra,
@@ -276,21 +266,35 @@ test('a "last done" typed in by hand is not taken for one that came from a chang
   assert.equal(settled(phone, device([service], [byHand])).lastDoneOdometer, 98100);
 });
 
-test('a newer photo record without its picture does not throw ours away', () => {
-  const ours = rec('p', 1, { blob: 'picture' });
-  const theirs = rec('p', 5, { blob: null, linkedTo: 'x' });
-  const [kept] = mergeRecords([ours], [theirs]).toWrite;
-  assert.equal(kept.blob, 'picture');
-  assert.equal(kept.linkedTo, 'x');
-  // Deleted on the other device: then the picture does go.
-  assert.equal(mergeRecords([ours], [{ ...theirs, deletedAt: day(5) }]).toWrite[0].blob, null);
+test('marking an item unknown is not undone when both sides already have the service', () => {
+  const service = oilChange(3, 98000);
+  const done = item(3, { lastDoneDate: day(3), lastDoneOdometer: 98000, historyUnknown: false });
+  const cloud = { fillups: [], settings: [], services: [service], scheduleItems: [done] };
+  const mine = { ...cloud, scheduleItems: [item(9)] };
+
+  assert.deepEqual(mergeAll(mine, cloud, STORES).writes.scheduleItems, []);
+  const other = sync(cloud, mine);
+  assert.equal(other.scheduleItems[0].historyUnknown, true);
 });
 
-test('a save is always stamped later than the copy it replaces, whatever the clocks say', () => {
-  const now = new Date(day(5));
-  assert.equal(stampAfter(null, now), day(5));
-  assert.equal(stampAfter(day(4), now), day(5));
-  assert.ok(stampAfter(day(6), now) > day(6)); // the other device's clock runs ahead
-  assert.ok(stampAfter(day(5), now) > day(5));
-  assert.equal(stampAfter('nonsense', now), day(5));
+test('an item only gets a new time when its "last done" really moves', () => {
+  // Two services that day, one of them corrected. What the item says is still so.
+  const service = oilChange(3, 98000);
+  const twin = { ...service, id: 'twin' };
+  const removed = { ...twin, deletedAt: day(5), updatedAt: day(5) };
+  const up = { ...item(6), lastDoneDate: service.date, lastDoneOdometer: 98000, historyUnknown: false };
+  assert.deepEqual(settleLastDone([up], [service, removed], [twin]), []);
+  // With no odometer written down, nothing has moved either.
+  const noFigure = { ...service, odometer: undefined };
+  assert.deepEqual(settleLastDone([{ ...up, lastDoneOdometer: null }], [noFigure], [noFigure]), []);
+  // The correction is stamped just after the newest change behind it, on both devices alike.
+  const newer = oilChange(8, 99000);
+  assert.equal(settleLastDone([up], [service, newer])[0].updatedAt, new Date(Date.parse(day(8)) + 1).toISOString());
+});
+
+test('bringing one item up to date does not lose another that arrived with it', () => {
+  const [oil, belt] = [item(1), { ...item(4), id: 'belt', name: 'Belt' }];
+  const service = { ...oilChange(3, 98000), scheduleItemId: oil.id };
+  const { writes } = mergeAll({ scheduleItems: [oil], services: [] }, { scheduleItems: [oil, belt], services: [service] }, ['scheduleItems', 'services']);
+  assert.deepEqual(writes.scheduleItems.map((r) => [r.id, r.lastDoneOdometer ?? null]).sort(), [['belt', null], [oil.id, 98000]].sort());
 });

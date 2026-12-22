@@ -28,6 +28,8 @@ test('the words in a starter item\'s name would find the same picture', () => {
 test('the particular beats the general', () => {
   assert.equal(pictureFor('Brake fluid flush'), 'brakefluid');
   assert.equal(pictureFor('Front brake pads'), 'disc');
+  assert.equal(pictureFor('Brake light bulb'), 'bulb');
+  assert.equal(pictureFor('Third brake light'), 'bulb');
   assert.equal(pictureFor('Winter tires on'), 'snowflake');
   assert.equal(pictureFor('New tires'), 'tyre');
   assert.equal(pictureFor('Ignition coil'), 'spark'); // not "oil"
@@ -56,11 +58,4 @@ test('every picture and colour that can be chosen exists', () => {
     assert.match(icons, new RegExp(`^  ${picture}: \\[`, 'm'), `no picture called ${picture}`);
     assert.ok(styles.includes(`.tile-${colour} {`), `no colour called ${colour}`);
   }
-});
-
-test('a brake light bulb gets the bulb, not the brake disc', () => {
-  assert.equal(pictureFor('Brake light bulb'), 'bulb');
-  assert.equal(pictureFor('Third brake light'), 'bulb');
-  assert.equal(pictureFor('Front brakes'), 'disc');
-  assert.equal(pictureFor('Brake fluid flush'), 'brakefluid');
 });

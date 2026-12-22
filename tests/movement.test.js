@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { shrunkBy } from '../js/title.js';
 import { cuts } from '../js/grow.js';
-import { isSwipe, swipeActs, dragCloses } from '../js/gestures.js';
+import { hasMoved, isSwipe, swipeActs, dragCloses } from '../js/gestures.js';
 
 // ----- the title -----
 
@@ -54,6 +54,8 @@ test('only a mostly sideways movement is a swipe', () => {
   assert.equal(isSwipe(8, 0), false);   // hardly moved
   assert.equal(isSwipe(30, 28), false); // slantwise: let the page scroll
   assert.equal(isSwipe(5, 80), false);
+  assert.equal(hasMoved(5, 5), false); // a tap is never quite still
+  assert.equal(hasMoved(0, 20), true);
 });
 
 test('a row acts once it has gone far enough, either way', () => {
@@ -83,4 +85,5 @@ test('a panel closes when dragged well down or flicked, and otherwise springs ba
   assert.equal(dragCloses({ down: 40, height: 600, speed: 1 }), true);
   assert.equal(dragCloses({ down: 40, height: 600, speed: 0.1 }), false);
   assert.equal(dragCloses({ down: 5, height: 600, speed: 3 }), false);
+  assert.equal(dragCloses({ down: 100, height: 600, speed: 0 }), false);
 });

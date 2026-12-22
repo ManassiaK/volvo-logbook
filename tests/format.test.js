@@ -1,9 +1,88 @@
-// Tests for the one piece of js/format.js that does a sum: partWay(), the
-// text of a figure part of the way through counting up.
+// Tests for js/format.js: figures and dates as they are shown, and what is typed
+// read back.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partWay, parseNumber } from '../js/format.js';
+import {
+  fmtMoney, fmtMiles, fmtMpg, fmtGallons, fmtDate, fmtMonths, fmtInterval, fmtDue, odometerWarning,
+  partWay, parseNumber, toDateField, fromDateField, STATUS_LABEL, URGENCY_LABEL,
+} from '../js/format.js';
+import { URGENCIES, dueStatus } from '../js/calc.js';
+
+// ---------- figures ----------
+
+test('a missing figure is a dash, never a zero or "NaN"', () => {
+  for (const show of [fmtMoney, fmtMiles, fmtMpg, fmtGallons]) {
+    for (const missing of [null, undefined, NaN, Infinity, '12']) assert.equal(show(missing), '—');
+  }
+  assert.equal(fmtDate('nonsense'), '—');
+});
+
+test('figures are rounded and spaced as people write them', () => {
+  assert.deepEqual([fmtMoney(1250), fmtMoney(3.5), fmtMoney(0)], ['$1,250.00', '$3.50', '$0.00']);
+  assert.equal(fmtMiles(123456.7), '123,457');
+  assert.equal(fmtMpg(25), '25.0');
+  assert.deepEqual([fmtGallons(12), fmtGallons(12.3456)], ['12', '12.346']);
+  assert.equal(fmtDate(new Date(2026, 11, 3, 23, 59)), 'Dec 3, 2026');
+});
+
+test('intervals: long ones in years, one month is not "1 months"', () => {
+  assert.deepEqual([1, 12, 18, 24, 30, 120].map(fmtMonths), ['1 month', '12 months', '18 months', '2 years', '30 months', '10 years']);
+  assert.equal(fmtInterval({ intervalMiles: 120000, intervalMonths: 120 }), 'every 120,000 mi or 10 years');
+  assert.equal(fmtInterval({ intervalMiles: null, intervalMonths: 6 }), 'every 6 months');
+  assert.equal(fmtInterval({ intervalMiles: null, intervalMonths: null }), 'no interval set');
+});
+
+// ---------- what is left on a job ----------
+
+test('fmtDue never says "0 mi", nor "Overdue" and "due now" at once', () => {
+  const due = (status, milesLeft) => ({ status, milesLeft, timeDaysLeft: null, timeDate: null, dueDate: new Date(2026, 5, 1) });
+  assert.equal(fmtDue(due('overdue', -2)), 'a few miles over');
+  assert.equal(fmtDue(due('overdue', -1204)), '1,200 mi over');
+  assert.equal(fmtDue(due('soon', 3)), 'due now');
+  assert.equal(fmtDue(due('soon', 360)), 'in about 360 mi, around Jun 1, 2026');
+});
+
+test('fmtDue mentions only what is late, and both if both are', () => {
+  const job = { intervalMiles: 5000, intervalMonths: 12, historyUnknown: false };
+  const on = (lastDoneOdometer, lastDoneDate) => fmtDue(dueStatus({ ...job, lastDoneOdometer, lastDoneDate: lastDoneDate.toISOString() },
+    { odometer: 100000, dailyRate: 40, now: new Date(2026, 5, 15, 12) }));
+  assert.equal(on(94000, new Date(2025, 0, 10, 12)), '1,000 mi over, was due Jan 10, 2026');
+  assert.equal(on(99000, new Date(2025, 0, 10, 12)), 'was due Jan 10, 2026');
+  assert.equal(on(94000, new Date(2026, 5, 1, 12)), '1,000 mi over');
+  assert.equal(fmtDue({ status: 'unknown' }), 'No record. Assume due.');
+});
+
+test('every status and urgency has a name to show', () => {
+  assert.deepEqual(Object.keys(URGENCY_LABEL), URGENCIES);
+  assert.deepEqual(Object.keys(STATUS_LABEL).sort(), ['fine', 'overdue', 'soon', 'unknown']);
+});
+
+test('odometerWarning says the same thing in every form', () => {
+  const last = { odometer: 91320 };
+  assert.equal(odometerWarning(91400, last), '');
+  assert.equal(odometerWarning(910000, last), 'That is 818,680 mi more than the last reading (91,320). Save anyway if it is right.');
+  assert.equal(odometerWarning(9100, last, { which: 'the reading before it' }), 'That is lower than the reading before it (91,320). Save anyway if it is right.');
+  assert.equal(odometerWarning(91320, last), '');
+  assert.match(odometerWarning(91320, last, { sameToo: true }), /the same as/);
+  assert.equal(odometerWarning(NaN, last), '');
+  assert.equal(odometerWarning(910000, null), '');
+});
+
+// ---------- date boxes ----------
+
+test('a date field means now for today, midday for other days, unchanged if not edited', () => {
+  const now = new Date(2026, 5, 10, 8, 30);
+  assert.equal(fromDateField('2026-06-10', null, now), now.toISOString());
+  assert.equal(fromDateField('2026-06-09', null, now), new Date(2026, 5, 9, 12).toISOString());
+  const stored = new Date(2026, 5, 9, 17, 45).toISOString();
+  assert.equal(fromDateField('2026-06-09', stored, now), stored);
+  assert.equal(fromDateField('2026-06-08', stored, now), new Date(2026, 5, 8, 12).toISOString()); // edited after all
+  assert.deepEqual([fromDateField('', stored, now), fromDateField('nonsense', null, now)], [null, null]);
+  assert.deepEqual([toDateField(stored), toDateField(null)], ['2026-06-09', '']);
+});
+
+// ---------- a figure on its way up ----------
 
 test('partWay: starts at zero and keeps the decimal places', () => {
   assert.equal(partWay('25.6', 0), '0.0');
@@ -45,6 +124,8 @@ test('partWay: text with no number in it is left alone', () => {
 test('partWay: never goes below zero', () => {
   assert.equal(partWay('25.6', -0.2), '0.0');
 });
+
+// ---------- typed numbers ----------
 
 test('parseNumber reads thousands commas and dollar signs', () => {
   assert.equal(parseNumber('123,456'), 123456);
