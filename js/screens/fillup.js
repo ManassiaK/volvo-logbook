@@ -236,6 +236,7 @@ export async function render(root, ctx) {
   // ----- put the page together -----
   // The dial card belongs to the blank form only. It shows the result of a
   // save once, then goes back to showing the last tank.
+  const justSaved = Boolean(flash);
   if (!editing && !fromPhoto) {
     root.append(flash ? savedCard(flash, fillups) : lastTankCard(fillups));
     if (flash && flash.asks) root.append(missedQuestion(flash, () => redraw(root, (box) => render(box, ctx))));
@@ -283,8 +284,9 @@ export async function render(root, ctx) {
   if (!editing && !fromPhoto) root.append(snapBox);
 
   // Start typing straight away: cursor at the end of the odometer, so only
-  // the last few digits need changing.
-  if (!editing) {
+  // the last few digits need changing. Not right after a save, though: that
+  // would keep the keyboard up, over the result.
+  if (!editing && !justSaved) {
     requestAnimationFrame(() => {
       odometer.focus();
       odometer.setSelectionRange(odometer.value.length, odometer.value.length);

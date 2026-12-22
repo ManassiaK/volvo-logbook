@@ -64,26 +64,37 @@ function renderForm(root, item) {
   const known = el('input', { type: 'checkbox', checked: item ? !item.historyUnknown : false });
   const doneDate = dateInput('doneDate', toDateField(item?.lastDoneDate));
   const doneOdo = numberInput('doneOdo', 'numeric', item?.lastDoneOdometer ?? '');
+  // Each red "problem" line sits right under the box it is about, where the
+  // keyboard does not hide it.
+  const problemLine = () => el('div', { class: 'problem small', role: 'alert' });
+  const nameProblem = problemLine();
+  const milesProblem = problemLine();
+  const monthsProblem = problemLine();
+  const dateProblem = problemLine();
+  const odoProblem = problemLine();
   const details = el('div', { hidden: !known.checked },
     field('Date it was last done', doneDate),
-    field('Odometer then', doneOdo, 'mi'));
+    dateProblem,
+    field('Odometer then', doneOdo, 'mi'),
+    odoProblem);
   // As in setup, the date starts blank: one filled in for you would be a guess.
   known.addEventListener('change', () => { details.hidden = !known.checked; });
-  const problem = el('div', { class: 'problem small', role: 'alert' });
 
   async function onSubmit(event) {
     event.preventDefault();
-    problem.textContent = ''; // from an earlier try
+    // from an earlier try
+    for (const line of [nameProblem, milesProblem, monthsProblem, dateProblem, odoProblem]) line.textContent = '';
     const everyMiles = parseNumber(miles.value);
     const everyMonths = parseNumber(months.value);
     const bad =
-      !name.value.trim() ? [name, 'Give the item a name.'] :
-      miles.value.trim() && !(everyMiles > 0) ? [miles, 'That mileage does not look right.'] :
-      months.value.trim() && !(everyMonths > 0) ? [months, 'That number of months does not look right.'] :
-      !(everyMiles > 0) && !(everyMonths > 0) ? [miles, 'Set miles, months, or both.'] : null;
+      !name.value.trim() ? [name, nameProblem, 'Give the item a name.'] :
+      miles.value.trim() && !(everyMiles > 0) ? [miles, milesProblem, 'That mileage does not look right.'] :
+      months.value.trim() && !(everyMonths > 0) ? [months, monthsProblem, 'That number of months does not look right.'] :
+      !(everyMiles > 0) && !(everyMonths > 0) ? [miles, milesProblem, 'Set miles, months, or both.'] : null;
     if (bad) {
-      problem.textContent = bad[1];
-      bad[0].focus();
+      const [box, line, message] = bad;
+      line.textContent = message;
+      box.focus();
       return;
     }
 
@@ -92,7 +103,7 @@ function renderForm(root, item) {
     const gap = known.checked &&
       historyGap({ intervalMiles: everyMiles, intervalMonths: everyMonths }, { date: when, odometer: odo });
     if (gap) {
-      problem.textContent =
+      (gap === 'odometer' ? odoProblem : dateProblem).textContent =
         gap === 'odometer' ? 'This item goes by mileage. Enter the odometer from when it was done, or untick the box.' :
         gap === 'date' ? 'This item goes by time. Enter the date it was done, or untick the box.' :
         'Enter the date it was done or the odometer then, or untick the box.';
@@ -119,14 +130,16 @@ function renderForm(root, item) {
   root.append(
     el('form', { class: 'card', onsubmit: once(onSubmit), novalidate: true },
       field('Name', name),
+      nameProblem,
       field('Every', miles, 'mi'),
+      milesProblem,
       field('Or every', months, 'months'),
+      monthsProblem,
       el('p', { class: 'small muted' }, 'Leave one blank if it does not apply. Whichever comes first counts.'),
       field('Note (optional)', note),
       checkRow(enabled, 'Show on the Due screen'),
       checkRow(known, 'I know when this was last done'),
       details,
-      problem,
       el('button', { type: 'submit', class: 'wide' }, 'Save'),
       el('div', { class: 'button-row' },
         el('a', { href: '#schedule', class: 'button-link' }, 'Cancel'),

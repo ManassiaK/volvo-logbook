@@ -12,7 +12,7 @@
      1. The lettering, then colours and sizes (the six colours to choose
         from, then light, then dark)
      2. The page frame: title and back arrow, scrolling area, tab bar and
-        its counts, the Save bar above the keyboard, the Undo bar, the +
+        its counts, room for the keyboard, the Undo bar, the +
      3. Building blocks: cards, buttons, presses, text boxes, switches,
         lists, coloured circles
      4. Things that belong to one screen (Fill-up, Due, Summary, charts, photos)
@@ -435,27 +435,10 @@ strong { font-weight: 500; }
 /* Only a dot: Summary has something new to tell you after an update. */
 .tab-bar .badge.dot { top: 9px; margin-left: 9px; min-width: 8px; width: 8px; height: 8px; padding: 0; background: var(--link); }
 
-/* The Save bar that rides above the phone's keyboard while you type in a
-   form (keyboard.js makes it and sets "top" to keep it on the keyboard's
-   edge). It looks like the tab bar, which the keyboard is covering at the
-   time, with a thin gap above it to part it from the form. It fades up each
-   time it appears. */
-.keyboard-bar {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  z-index: 20;
-  padding: 8px 16px;
-  border-top: 2px solid var(--bg);
-  background: var(--surface);
-  animation: rise 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.keyboard-bar button { display: block; width: 100%; max-width: 608px; margin: 0 auto; }
-.keyboard-bar .problem { max-width: 608px; margin: 0 auto 6px; }
-.keyboard-bar .problem:empty { display: none; }
-/* With the keyboard up ("keyboard-up" and --keyboard are set by keyboard.js)
-   the screen gets enough room underneath to scroll its last box clear of
-   the keyboard and the bar. */
-.keyboard-up #screen { padding-bottom: calc(var(--keyboard, 0px) + 96px); }
+/* While the phone's keyboard is up over a form ("keyboard-up" and --keyboard
+   are set by keyboard.js) there is enough room under the form to scroll its
+   Save button clear of the keys. */
+.keyboard-up #screen { padding-bottom: calc(var(--keyboard, 0px) + 24px); }
 
 /* The bar with the Undo button (undo.js), just above the tabs. Only the bar
    itself can be tapped, not the empty space beside it. */
@@ -676,7 +659,7 @@ button {
 /* The ring that shows where you are when moving about with a keyboard. */
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
-button.wide, .keyboard-bar button { width: 100%; min-height: 56px; font-size: 1.0625rem; }
+button.wide { width: 100%; min-height: 56px; font-size: 1.0625rem; }
 button.wide { margin-top: 10px; }
 button.outline, .button-link.outline { background: var(--container); color: var(--on-container); }
 /* A link that is the main thing to do on its screen: filled the same way. */
@@ -1688,9 +1671,6 @@ a.headline-row.preview::after { top: 24px; }
   .tab-bar a::before, .tab-bar a > .ripples { inset: 0; width: auto; height: auto; border-radius: 26px; }
   .tab-bar a:focus-visible { border-radius: 26px; }
 
-  /* The Save bar above an on-screen keyboard (a tablet) starts where the
-     page does, to the right of the column of tabs. */
-  .keyboard-bar { left: calc(220px + var(--left)); right: var(--right); }
   .undo-holder { left: calc(236px + var(--left)); bottom: 24px; }
 
   /* The + button, in the bottom corner of the window. */

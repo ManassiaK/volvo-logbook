@@ -77,7 +77,7 @@ The rest of `js/`, by job:
 
 **Undo.** Every delete, and every save that leaves its screen, goes through `withUndo(message, work)`; everything the action changes must happen inside `work`. Deletes use `deleteButton` (one tap). `confirmButton` (two taps) is only for what Undo cannot take back.
 
-**Keep it short.** The blank Fill-up screen must fit an iPhone without scrolling, with Save above the keyboard: anything added there needs the height taken back elsewhere. Summary shows little at once: think twice before adding to it.
+**Keep it short.** The blank Fill-up screen must fit an iPhone without scrolling, so that Save is in sight as soon as the keyboard is put away: anything added there needs the height taken back elsewhere. Summary shows little at once: think twice before adding to it.
 
 **Words on screen** are American ("tire", "color"). The code and its comments are not, and must not be changed to match: ids such as `sched-tyre-rotation` and keys such as `tyreSize` are in the owner's data. Anything logged as done or paid for is a "service"; repair, maintenance and other are its types.
 
@@ -127,7 +127,7 @@ When a screen is meant to look different:
 
 Pictures are compared only on the kind of computer that took them (`taken-on.txt`), so GitHub skips that one test. A big Chrome update can change them all slightly.
 
-**Only the owner's phone can show:** Safari itself, the real keyboard (the Save bar, panels), the launch screen, opening offline from the home screen, the camera, the share sheet, haptic ticks, sounds, what holding a finger on something brings up, how swipes and the swipe-back gesture feel, whether the clock and battery can be read when the app is set to the opposite of the phone, and sync with a real token. Apple's simulator on GitHub's Macs was tried and dropped as too slow (12 to 20 minutes, sometimes no Mac at all). Do not bring it back unless asked.
+**Only the owner's phone can show:** Safari itself, the real keyboard (what it covers, panels), the launch screen, opening offline from the home screen, the camera, the share sheet, haptic ticks, sounds, what holding a finger on something brings up, how swipes and the swipe-back gesture feel, whether the clock and battery can be read when the app is set to the opposite of the phone, and sync with a real token. Apple's simulator on GitHub's Macs was tried and dropped as too slow (12 to 20 minutes, sometimes no Mac at all). Do not bring it back unless asked.
 
 **In the Browser pane** animations freeze while it is hidden: run `document.getAnimations().forEach((a) => a.finish())` before trusting a screenshot. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')`, then reload.
 

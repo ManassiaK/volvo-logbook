@@ -101,33 +101,66 @@ look('the app\'s own lettering is what is on the screen', async () => {
 
 // ---------- by touch ----------
 
-look('a fill-up by thumb: the Save bar sits on the keyboard, and saves', async () => {
+look('a fill-up by thumb: nothing that matters stays behind the keyboard', async () => {
   const phone = await phoneWith('fillLogbook');
+  const KEYS = 400; // a tall one, with a strip on top for its checkmark
+  const top = IPHONE.height - KEYS; // where the keyboard begins
+  const where = (what) => phone.run((selector) => {
+    const { top: from, bottom: to } = document.querySelector(selector).getBoundingClientRect();
+    return { from, to };
+  }, what);
   await phone.go('fillup');
   await phone.tap('#odometer');
+  await phone.keyboard(KEYS);
   await phone.run(() => document.activeElement.select());
   await phone.type('111650');
   await phone.tap('#total');
   await phone.type('36.5');
-  const KEYS = 336;
-  await phone.keyboard(KEYS);
-  const where = (what) => phone.run((selector) => {
-    const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
-    return { top, bottom };
-  }, what);
-  const bar = await where('.keyboard-bar');
-  assert.equal(Math.round(bar.bottom), IPHONE.height - KEYS); // no gap, and not under the keys
-  assert.ok((await where('#total')).bottom <= bar.top, 'the box being typed in is behind the bar');
+  await phone.keyboard(0); // the checkmark
 
-  // Gallons were forgotten. The bar says so, where the form's own message is out of sight.
-  await phone.tap('.keyboard-bar button');
-  assert.match(await phone.run(() => document.querySelector('.keyboard-bar').innerText), /Enter the gallons/);
+  // Gallons were forgotten. The message is low on the form, where the keyboard
+  // comes up again, so the form moves until both it and the box can be seen.
+  await phone.tap('form button[type="submit"]');
   assert.equal(await phone.run(() => document.activeElement.id), 'gallons');
+  assert.ok((await where('form .problem')).to > top, 'the message would have been in sight anyway');
+  await phone.keyboard(KEYS);
+  assert.match(await phone.run(() => document.querySelector('form .problem').innerText), /Enter the gallons/);
+  assert.ok((await where('form .problem')).to <= top, 'the message is behind the keyboard');
+  assert.ok((await where('#gallons')).from >= (await where('.app-header')).to, 'the box is behind the title');
+
+  // Save can be reached without putting the keyboard away. (A tap fails if
+  // the keyboard is over it.) After it, the cursor is not in a box again.
   await phone.type('10.2');
-  await phone.tap('.keyboard-bar button');
-  await phone.keyboard(0);
+  await phone.tap('form button[type="submit"]');
   await phone.sees(/Saved .*\$3\.58\/gal/);
+  assert.equal(await phone.run(() => document.activeElement.matches('input')), false);
+  await phone.keyboard(0);
+  assert.equal(await phone.run(() => document.getElementById('scroller').scrollTop), 0);
   await phone.close();
+});
+
+look('a form that refuses says why where the keyboard does not hide it', async () => {
+  const hidden = [];
+  await Promise.all([[IPHONE, 400], [SMALL_PHONE, 260]].map(async ([size, keys]) => {
+    const phone = await phoneWith('fillLogbook', { size });
+    for (const address of ['fillup', 'service/new', 'problem/new', 'schedule/new']) {
+      await phone.go(address);
+      await phone.tap('#screen form button[type="submit"]');
+      await phone.keyboard(keys);
+      const wrong = await phone.run((edge) => {
+        const message = [...document.querySelectorAll('#screen form .problem')].find((line) => line.textContent.trim());
+        if (!message) return 'no message';
+        const box = document.activeElement.getBoundingClientRect();
+        if (box.top < document.querySelector('.app-header').getBoundingClientRect().bottom) return 'the box is behind the title';
+        return message.getBoundingClientRect().bottom > edge ? 'the message is behind the keyboard' : null;
+      }, size.height - keys);
+      if (wrong) hidden.push(`${address}, ${size.width} wide: ${wrong}`);
+      await phone.tap('#screen form button[type="submit"]'); // fails if it cannot be scrolled clear
+      await phone.keyboard(0);
+    }
+    await phone.close();
+  }));
+  assert.deepEqual(hidden, []);
 });
 
 look('a panel slides up above the keyboard, and closes after saving', async () => {

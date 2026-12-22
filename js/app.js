@@ -19,7 +19,7 @@ import { cardOf, cardLeadingTo, lookOf, setCuts } from './grow.js';
 import { depthOf, arrivalStyle, arrive, cameFrom, cameThrough, leadsBack, arrowStepsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
-import { startKeyboardBar } from './keyboard.js';
+import { startKeyboardRoom } from './keyboard.js';
 import { onUndone } from './undo.js';
 import { onRefresh } from './refresh.js';
 import { startAddButton, showAddButton } from './addmenu.js';
@@ -357,7 +357,7 @@ async function start() {
   startBadges();
   onUndone(() => redrawIfSafe({ afterUndo: true }));
   onRefresh(() => showScreen({ keepScroll: true }));
-  startKeyboardBar();
+  startKeyboardRoom();
   goOffline();
   startCloudSync();
   // An installed app can stay open for days. Coming back to it on another day,

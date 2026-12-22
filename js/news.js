@@ -15,6 +15,11 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 34, date: '2026-12-22', items: [
+    ['One Save button', 'The second Save button that sat on top of the keyboard is gone. Put the keyboard away with its own checkmark and tap Save, or scroll up a little to reach Save while you type.'],
+    ['After saving a fill-up', 'The keyboard stays away, so you can see the result.'],
+    ['Messages where you can see them', 'If something is missing when you save, the reason shows above the keyboard. On a schedule item it is now right under the box it is about.'],
+  ] },
   { version: 33, date: '2026-12-22', items: [
     ['No more web page previews', 'Holding your finger on a card, a row or a link no longer brings up a preview of a web page, or selects the words on it.'],
   ] },

@@ -41,7 +41,7 @@ export function wholeHeight() {
 // ---------- small helpers ----------
 
 const isShown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-const isFixed = (el) => Boolean(el.closest('.app-header, .tab-bar, .undo-holder, .add-holder, .keyboard-bar, dialog'));
+const isFixed = (el) => Boolean(el.closest('.app-header, .tab-bar, .undo-holder, .add-holder, dialog'));
 const wordsOf = (el) => (el.getAttribute('aria-label') || el.innerText || el.placeholder || el.id || el.className || el.tagName)
   .toString().replace(/\s+/g, ' ').trim().slice(0, 40);
 
