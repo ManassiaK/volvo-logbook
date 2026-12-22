@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { depthOf, stepTrail, arrivalStyle } from '../js/nav.js';
+import { depthOf, stepTrail, arrivalStyle, arrowStepsBack } from '../js/nav.js';
 
 test('depthOf: tabs are 0, screens opened from them are deeper', () => {
   assert.equal(depthOf({ ownTab: true, param: '' }), 0);           // #summary
@@ -63,4 +63,21 @@ test('arrivalStyle: between screens equally deep, the trail decides', () => {
 test('arrivalStyle: the same screen drawn again stays still', () => {
   assert.equal(arrivalStyle({ from: 0, to: 0, went: 'nowhere' }), 'still');
   assert.equal(arrivalStyle({ from: 1, to: 1, went: 'nowhere', byTab: true }), 'still');
+});
+
+test('the back arrow steps back to the screen it names, or to one further out', () => {
+  // Summary, then a chart: back to Summary.
+  assert.equal(arrowStepsBack({ behind: 'summary', behindDepth: 0, depth: 2, href: '#summary' }), true);
+  // The photo inbox, then a fill-up from a photo (equally far in): back to the inbox.
+  assert.equal(arrowStepsBack({ behind: 'inbox', behindDepth: 1, depth: 1, href: '#inbox' }), true);
+  // Settings, then the inbox: back to Settings.
+  assert.equal(arrowStepsBack({ behind: 'settings', behindDepth: 0, depth: 1, href: '#settings' }), true);
+  // Nothing behind (opened straight onto this screen): follow the link.
+  assert.equal(arrowStepsBack({ behind: null, behindDepth: null, depth: 2, href: '#schedule' }), false);
+});
+
+test('after a reload on an item, the list\'s back arrow leads out, not back into the item', () => {
+  // Reloaded on schedule/sched-oil, then the arrow led out to the schedule.
+  // Behind the schedule is now the item, which is further in: not "back".
+  assert.equal(arrowStepsBack({ behind: 'schedule/sched-oil', behindDepth: 2, depth: 1, href: '#settings' }), false);
 });

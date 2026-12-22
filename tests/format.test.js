@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { partWay } from '../js/format.js';
+import { partWay, parseNumber } from '../js/format.js';
 
 test('partWay: starts at zero and keeps the decimal places', () => {
   assert.equal(partWay('25.6', 0), '0.0');
@@ -44,4 +44,19 @@ test('partWay: text with no number in it is left alone', () => {
 
 test('partWay: never goes below zero', () => {
   assert.equal(partWay('25.6', -0.2), '0.0');
+});
+
+test('parseNumber reads thousands commas and dollar signs', () => {
+  assert.equal(parseNumber('123,456'), 123456);
+  assert.equal(parseNumber('$1,250.00'), 1250);
+  assert.equal(parseNumber(' 41.20 '), 41.2);
+  assert.equal(parseNumber('7500'), 7500);
+});
+
+test('parseNumber refuses a decimal comma rather than reading it ten times too big', () => {
+  assert.ok(Number.isNaN(parseNumber('12,5')));
+  assert.ok(Number.isNaN(parseNumber('3,49')));
+  assert.ok(Number.isNaN(parseNumber('1,2,3')));
+  assert.ok(Number.isNaN(parseNumber('')));
+  assert.ok(Number.isNaN(parseNumber('abc')));
 });

@@ -262,15 +262,38 @@ export async function ensureVehicle() {
  * Writes many records across several stores, exactly as given, in one
  * transaction: either all of them are saved or none are. Nothing is removed.
  * Used by sync. `data` is { storeName: [records] }.
+ *
+ * `unlessChangedSince` (same shape as `data`) is how the records looked when
+ * the merge was worked out. A record that has been saved again since then
+ * (a save on this device a moment ago) is not overwritten but skipped.
+ * Returns { skipped }, the number left alone that way.
  */
-export async function putMany(data) {
+export async function putMany(data, { unlessChangedSince = null } = {}) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORES, 'readwrite');
+    let skipped = 0;
     for (const name of STORES) {
-      for (const record of data[name] || []) tx.objectStore(name).put(record);
+      const store = tx.objectStore(name);
+      const keyOf = (record) => record[store.keyPath];
+      const was = new Map((unlessChangedSince?.[name] || []).map((record) => [keyOf(record), record]));
+      for (const record of data[name] || []) {
+        if (!unlessChangedSince) {
+          store.put(record);
+          continue;
+        }
+        // Read it again inside this same transaction, so nothing can slip
+        // in between the look and the write.
+        const request = store.get(keyOf(record));
+        request.onsuccess = () => {
+          const then = was.get(keyOf(record))?.updatedAt ?? null;
+          const now = request.result?.updatedAt ?? null;
+          if (now === then) store.put(record);
+          else skipped += 1;
+        };
+      }
     }
-    tx.oncomplete = () => { wrote(); resolve(); };
+    tx.oncomplete = () => { wrote(); resolve({ skipped }); };
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });

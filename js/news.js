@@ -15,6 +15,15 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 26, date: '2026-12-21', items: [
+    ['Saved once', 'A quick double tap on Save no longer saves the same entry twice.'],
+    ['Sync holds together', 'If the sync file is deleted on GitHub, your devices find the new one instead of each making their own. Edits made on both before they sync no longer bring back an old "last done" date.'],
+    ['What comes first', 'A job far over its miles now comes ahead of one a day late, on Due and in "Due next". A job turns overdue the day after it is due, not at midday on the day.'],
+    ['Back where you were', 'Edit on the Saved card brings you back to Fill-up. The back arrow no longer goes round in a circle after a reload, and tapping Fill-up while you are on it keeps what you typed.'],
+    ['No more frozen charts', 'A chart where every figure is the same now draws, instead of freezing the app.'],
+    ['Smaller fixes', 'The car\'s wheels show in dark mode. Messages on Log a cost sit under the box they are about. "12,5" is questioned instead of read as 125. Searching "$1,250" finds it. Setup has Undo. The app keeps clear of the camera when the phone is on its side.'],
+    ['Quicker', 'Searching the history, opening Summary and syncing all do less work, and the reminder emails should no longer stop by themselves after two quiet months.'],
+  ] },
   { version: 25, date: '2026-12-17', items: [
     ['A calmer Summary', 'Your last MPG in very large figures, with a sentence saying how it compares. The charts are small previews: tap one to open it full screen.'],
     ['Cards that open up', 'Tap an entry or a job and its card grows into the next screen. Go back and it shrinks into its place again.'],

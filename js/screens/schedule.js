@@ -75,6 +75,7 @@ function renderForm(root, item) {
 
   async function onSubmit(event) {
     event.preventDefault();
+    problem.textContent = ''; // from an earlier try
     const everyMiles = parseNumber(miles.value);
     const everyMonths = parseNumber(months.value);
     const bad =

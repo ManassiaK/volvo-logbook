@@ -8,7 +8,7 @@
 // It only ever handles the app's own files. Your logbook data is not stored
 // here; that lives in the database (see js/db.js) and never leaves the device.
 
-const CACHE = 'volvo-logbook-v25';
+const CACHE = 'volvo-logbook-v26';
 
 // Every file the app needs to run. tests/sw.test.js fails if a file is added
 // to the project and forgotten here, because a missing file would mean a
@@ -95,7 +95,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      // Only this app's own older sets: other apps at the same address
+      // (any other app on the same github.io address) share the same storage.
+      .then((names) => Promise.all(names
+        .filter((n) => n.startsWith('volvo-logbook-') && n !== CACHE)
+        .map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });

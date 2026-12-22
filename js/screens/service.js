@@ -66,7 +66,16 @@ export async function render(root, ctx) {
   const cost = numberInput('cost', 'decimal', editing?.cost != null ? editing.cost.toFixed(2) : '');
   const doneBy = selectInput('doneBy', DONE_BY, editing?.doneBy ?? '');
   const notes = el('textarea', { id: 'notes', rows: '3' }, (editing ?? fixing)?.notes ?? '');
-  const problem = el('div', { class: 'problem small', role: 'alert' });
+  // Each message sits right under the box it is about, so it is on screen
+  // when the cursor lands there. The last one, under the receipt, is for
+  // trouble with the photo.
+  const problemLine = () => el('div', { class: 'problem small', role: 'alert' });
+  const titleProblem = problemLine();
+  const dateProblem = problemLine();
+  const odometerProblem = problemLine();
+  const costProblem = problemLine();
+  const problem = problemLine();
+  const allProblems = [titleProblem, dateProblem, odometerProblem, costProblem, problem];
 
   // The prefilled odometer is today's estimate. If the date is moved to an
   // earlier day it no longer applies, so it is cleared (unless typed over).
@@ -113,21 +122,23 @@ export async function render(root, ctx) {
 
   async function onSubmit(event) {
     event.preventDefault();
+    for (const line of allProblems) line.textContent = ''; // from an earlier try
     const when = fromDateField(date.value, editing?.date);
     const name = item ? item.name : titleInput.value.trim();
     const odo = parseNumber(odometer.value);
     const paid = parseNumber(cost.value);
 
     const bad =
-      !name ? [titleInput, 'Say what was done.'] :
-      !when ? [date, 'Enter the date.'] :
-      odometer.value.trim() && !(odo > 0) ? [odometer, 'That odometer reading does not look right.'] :
+      !name ? [titleInput, titleProblem, 'Say what was done.'] :
+      !when ? [date, dateProblem, 'Enter the date.'] :
+      odometer.value.trim() && !(odo > 0) ? [odometer, odometerProblem, 'That odometer reading does not look right.'] :
       needsOdometer && !(odo > 0)
-        ? [odometer, `${name} goes by mileage. Enter the odometer from when it was done; a best guess will do.`] :
-      cost.value.trim() && !(paid >= 0) ? [cost, 'That cost does not look right.'] : null;
+        ? [odometer, odometerProblem, `${name} goes by mileage. Enter the odometer from when it was done; a best guess will do.`] :
+      cost.value.trim() && !(paid >= 0) ? [cost, costProblem, 'That cost does not look right.'] : null;
     if (bad) {
-      problem.textContent = bad[1];
-      bad[0].focus();
+      const [box, line, message] = bad;
+      line.textContent = message;
+      box.focus();
       return;
     }
 
@@ -164,11 +175,14 @@ export async function render(root, ctx) {
         `Noticed ${fmtDate(fixing.date)}. Saving this takes it off your to-fix list.`),
       item
         ? el('h2', { class: 'titled' }, jobTile(item.id, item.name), item.name)
-        : [field(fixing ? 'What was fixed' : 'What was done', titleInput), field('Type', kind)],
+        : [field(fixing ? 'What was fixed' : 'What was done', titleInput), titleProblem, field('Type', kind)],
       field('Date', date),
+      dateProblem,
       field('Odometer', odometer, 'mi'),
+      odometerProblem,
       estimateNote,
       field('Cost (optional)', cost, '$'),
+      costProblem,
       field('Who did it (optional)', doneBy),
       field('Notes (optional)', notes),
       receiptArea,

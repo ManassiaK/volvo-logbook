@@ -50,3 +50,29 @@ export function rangesToOffer(items, isIn) {
 
 /** The range that was asked for, or All if that one is not on offer. */
 export const pickRange = (offered, key) => offered.find((range) => range.key === key) ?? ALL;
+
+/**
+ * Round numbers up the side of a chart that cover min..max, about `target`
+ * steps apart: 24, 26, 28, 30.
+ *
+ * Values that are the same, or differ only by the dust left over from
+ * arithmetic (38.893044128646224 against 38.89304412864622), get a band of
+ * one either side instead. A step that small could never be added to the
+ * number at all, and the loop below would go round for ever.
+ */
+export function niceTicks(min, max, target = 4) {
+  if (!(max - min >= 1e-4)) {
+    const middle = (min + max) / 2;
+    min = middle - 1;
+    max = middle + 1;
+  }
+  const rough = (max - min) / target;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
+  const first = Math.floor(min / step) * step;
+  const ticks = [];
+  for (let i = 0; first + i * step < max + step * 0.999 && i <= 2 * target + 2; i++) {
+    ticks.push(Number((first + i * step).toFixed(6)));
+  }
+  return ticks;
+}

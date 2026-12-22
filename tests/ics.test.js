@@ -56,3 +56,13 @@ test('monthlyNudge repeats monthly from the 1st of next month', () => {
   assert.ok(file.includes('RRULE:FREQ=MONTHLY'));
   assert.ok(file.includes('SUMMARY:Update Volvo odometer'));
 });
+
+test('foldLine never cuts a letter or emoji in two, and keeps lines to 75 bytes', () => {
+  const line = 'SUMMARY:' + 'x'.repeat(65) + '🚗 Café brake check ' + 'é'.repeat(60);
+  const parts = foldLine(line).split('\r\n');
+  assert.equal(parts.map((p, i) => (i === 0 ? p : p.slice(1))).join(''), line);
+  for (const part of parts) {
+    assert.ok(Buffer.byteLength(part, 'utf8') <= 75, part);
+    assert.ok(!/[\uD800-\uDBFF]$/.test(part), 'a line ends half way through an emoji');
+  }
+});

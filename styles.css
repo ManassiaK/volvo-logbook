@@ -621,8 +621,6 @@ a { color: var(--link); text-decoration: none; font-weight: 500; }
 .lead { margin: 0 8px 12px; }
 .lead a { display: inline-block; padding: 10px 6px; margin: -10px -2px; }
 
-.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
-.kv + .kv { border-top: 1px solid var(--line); }
 
 /* A green card that confirms something worked ("Saved 121,385 mi."). */
 .flash { background: color-mix(in srgb, var(--fine) 16%, var(--surface)); }
@@ -761,12 +759,18 @@ textarea { resize: vertical; display: block; }
 input::-webkit-date-and-time-value { text-align: left; }
 
 /* A drop-down gets its own small arrow, since the phone's was switched off. */
+/* The arrow on a drop-down is drawn with two gradients, each half a square
+   cut along its diagonal: side by side they make a "v". A picture file
+   could not take its colour from the custom properties, and this follows
+   light, dark and the chosen colour like everything else. */
 select {
   padding-right: 40px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%238a94a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-repeat: no-repeat;
-  background-position: right 16px center;
-  background-size: 12px 8px;
+  background-position: right 22px center, right 16px center;
+  background-size: 6px 6px;
 }
 
 .unit { flex: none; padding: 0 16px 0 2px; }
@@ -1289,6 +1293,8 @@ a.hero::after {
 
 /* The What's new card, and the same list on its own screen. */
 .news ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+/* A version's number, with the date it came out on the far right. */
+.news-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
 /* The two figures side by side. */
 .headline { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1529,8 +1535,10 @@ a.headline-row.preview::after { top: 24px; }
 .drawing .ground, .drawing .faint { opacity: 0.4; }
 .drawing .thick { stroke-width: 6; }
 .drawing .glass { fill: var(--container); }
-.drawing .wheel { fill: #1b2430; stroke: var(--surface); stroke-width: 2.5; }
-.drawing .hub { fill: #b9c3cf; }
+/* The tyres are the colour of the words, so they are dark on a light card and
+   light on a dark one; a fixed dark grey vanished into a dark card. */
+.drawing .wheel { fill: color-mix(in srgb, var(--text) 85%, var(--surface)); stroke: var(--surface); stroke-width: 2.5; }
+.drawing .hub { fill: color-mix(in srgb, var(--text) 30%, var(--surface)); }
 .drawing .lens { fill: var(--surface); fill-opacity: 0.75; stroke: var(--link); stroke-width: 3.5; }
 
 /* ----- Settings odds and ends ----- */
@@ -1582,20 +1590,25 @@ a.headline-row.preview::after { top: 24px; }
    The tabs become a column down the left side, and the cards on Summary sit
    two across. */
 @media (min-width: 800px) {
-  body { padding-left: 220px; }
+  /* A phone turned on its side is wide enough for this layout too (the
+     iPhone ignores the app's wish to stay upright). Its Dynamic Island and
+     rounded corners are then at the left and right, and the "safe-area"
+     insets say how much room to leave for them; on a computer they are 0. */
+  :root { --left: env(safe-area-inset-left); --right: env(safe-area-inset-right); }
+  body { padding-left: calc(220px + var(--left)); padding-right: var(--right); }
   #screen { max-width: 760px; padding-bottom: 24px; }
   :root { --bar-height: 74px; }
-  .app-header { left: 220px; padding-top: 24px; }
+  .app-header { left: calc(220px + var(--left)); right: var(--right); padding-top: 24px; }
   .title-row { max-width: 720px; }
 
   .tab-bar {
     top: 0; right: auto;
-    width: 220px;
+    width: calc(220px + var(--left));
     height: auto;
     flex-direction: column;
     justify-content: flex-start;
     gap: 4px;
-    padding: 24px 12px;
+    padding: 24px 12px 24px calc(12px + var(--left));
   }
   .tab-bar a {
     flex: none;
@@ -1612,11 +1625,11 @@ a.headline-row.preview::after { top: 24px; }
 
   /* The Save bar above an on-screen keyboard (a tablet) starts where the
      page does, to the right of the column of tabs. */
-  .keyboard-bar { left: 220px; }
-  .undo-holder { left: 236px; bottom: 24px; }
+  .keyboard-bar { left: calc(220px + var(--left)); right: var(--right); }
+  .undo-holder { left: calc(236px + var(--left)); bottom: 24px; }
 
   /* The + button, in the bottom corner of the window. */
-  .add { right: 28px; bottom: 24px; }
+  .add { right: calc(28px + var(--right)); bottom: 24px; }
   .has-add #screen { padding-bottom: 100px; }
 
   /* With the tabs in a column, a badge sits at the far end of its row. */

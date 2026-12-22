@@ -57,3 +57,10 @@ test('every picture and colour that can be chosen exists', () => {
     assert.ok(styles.includes(`.tile-${colour} {`), `no colour called ${colour}`);
   }
 });
+
+test('a brake light bulb gets the bulb, not the brake disc', () => {
+  assert.equal(pictureFor('Brake light bulb'), 'bulb');
+  assert.equal(pictureFor('Third brake light'), 'bulb');
+  assert.equal(pictureFor('Front brakes'), 'disc');
+  assert.equal(pictureFor('Brake fluid flush'), 'brakefluid');
+});

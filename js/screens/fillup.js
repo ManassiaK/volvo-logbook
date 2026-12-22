@@ -11,7 +11,7 @@
 // average, and what you last paid. Straight after a save the same card turns
 // into the confirmation for that entry.
 
-import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp } from '../ui.js';
+import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp, redraw } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import {
   pricePerGallon, priceLooksWrong, readingBefore, odometerDoubt, mpgByFillup, noMpgReason,
@@ -19,18 +19,16 @@ import {
 } from '../calc.js';
 import { dial } from '../charts.js';
 import { fmtMiles, fmtMoney, fmtMpg, parseNumber, toDateTimeField } from '../format.js';
-import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail } from '../photos.js';
+import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail, pictureUrl } from '../photos.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
-import { go } from '../nav.js';
+import { go, backToTab } from '../nav.js';
 
 export const title = 'Fill-up';
 
 // The result of the last save ({ id, mpg, price, note }), shown once in the
 // card above the next blank form.
 let flash = null;
-// A short note after snapping a photo ("Photo saved for later").
-let snapNote = null;
 
 export async function render(root, ctx) {
   // "from/<photoId>" means: a new entry, with that inbox photo shown to copy from.
@@ -40,8 +38,12 @@ export async function render(root, ctx) {
   const editId = fromId ? '' : ctx.param;
 
   const editing = editId ? await get('fillups', editId) : null;
+  // An entry is edited from the history on Summary, or from Edit on the card
+  // that appears here after a save. Done or cancelled, it goes back to
+  // whichever it came from (Summary if neither, as after a reload).
+  const backTo = backToTab('summary', 'fillup');
   // Where the back arrow leads if the app was opened straight onto this screen.
-  if (editId) ctx.setBack('#summary');
+  if (editId) ctx.setBack(backTo);
   if (fromId) ctx.setBack('#inbox');
   if (editId && (!editing || editing.deletedAt)) {
     root.append(
@@ -55,8 +57,6 @@ export async function render(root, ctx) {
   if (fromPhoto) ctx.setTitle('Fill-up from photo');
   const attached = editing ? await getPhoto(editing.photoId) : null;
   const waiting = editing || fromPhoto ? [] : await inboxPhotos();
-  // Just snapped a photo? Then leave the keyboard down afterwards.
-  const snapNoteShown = Boolean(snapNote);
 
   // Every odometer value we know of, from any kind of record.
   const [fillups, readings, services] = await Promise.all([
@@ -179,7 +179,7 @@ export async function render(root, ctx) {
     play('save');
 
     if (editing) {
-      go('#summary');
+      go(backTo);
       return;
     }
 
@@ -196,21 +196,34 @@ export async function render(root, ctx) {
       go('#fillup'); // back to the blank form, whose card shows the result
       return;
     }
-    root.replaceChildren();
-    await render(root, ctx);
+    // Drawn again in place: the card at the top shows the result, under it an empty form.
+    await redraw(root, (box) => render(box, ctx));
   }
 
   // ----- the camera button -----
   // One tap opens the camera; the photo goes to the inbox and the numbers
-  // can be typed in later, from Settings or the link below.
+  // can be typed in later, from Settings or the link below. Only this part
+  // is drawn again afterwards, so anything typed in the form above stays.
   const snapProblem = el('div', { class: 'problem small', role: 'alert' });
+  let waitingCount = waiting.length;
   const camera = photoPicker(async (blob) => {
+    snapProblem.textContent = '';
     await addPhoto(blob);
     play('save');
-    snapNote = 'Photo saved for later.';
-    root.replaceChildren();
-    await render(root, ctx);
+    waitingCount += 1;
+    const fresh = snapArea('Photo saved for later.');
+    snapBox.replaceWith(fresh);
+    snapBox = fresh;
   }, (message) => { snapProblem.textContent = message; }, { camera: true });
+  const snapArea = (note) => el('div', { class: 'snap-area' },
+    el('button', { type: 'button', class: 'outline wide', onclick: () => camera.click() },
+      'No time? Snap a photo for later'),
+    camera,
+    snapProblem,
+    note && el('div', { class: 'small hint', role: 'status' }, note),
+    waitingCount > 0 && el('a', { href: '#inbox', class: 'small inbox-link' },
+      `${waitingCount} ${waitingCount === 1 ? 'photo' : 'photos'} waiting in the inbox`));
+  let snapBox = snapArea(null);
 
   // ----- put the page together -----
   // The dial card belongs to the blank form only. It shows the result of a
@@ -222,7 +235,7 @@ export async function render(root, ctx) {
 
   if (fromPhoto) {
     root.append(el('div', { class: 'card' },
-      el('img', { class: 'photo-large', src: URL.createObjectURL(fromPhoto.blob), alt: 'The photo you took' }),
+      el('img', { class: 'photo-large', src: pictureUrl(fromPhoto), alt: 'The photo you took' }),
       el('p', { class: 'small muted' }, 'Type the numbers from the photo below.')));
   }
 
@@ -247,30 +260,19 @@ export async function render(root, ctx) {
       fromPhoto && el('div', { class: 'button-row' },
         el('a', { href: '#inbox', class: 'button-link' }, 'Cancel')),
       editing && el('div', { class: 'button-row' },
-        el('a', { href: '#summary', class: 'button-link' }, 'Cancel'),
+        el('a', { href: backTo, class: 'button-link' }, 'Cancel'),
         deleteButton(async () => {
           await deleteFillup(editing);
-          go('#summary');
+          go(backTo);
         }))
     )
   );
 
-  if (!editing && !fromPhoto) {
-    root.append(
-      el('div', { class: 'snap-area' },
-        el('button', { type: 'button', class: 'outline wide', onclick: () => camera.click() },
-          'No time? Snap a photo for later'),
-        camera,
-        snapProblem,
-        snapNote && el('div', { class: 'small hint', role: 'status' }, snapNote),
-        waiting.length > 0 && el('a', { href: '#inbox', class: 'small inbox-link' },
-          `${waiting.length} ${waiting.length === 1 ? 'photo' : 'photos'} waiting in the inbox`)));
-    snapNote = null;
-  }
+  if (!editing && !fromPhoto) root.append(snapBox);
 
   // Start typing straight away: cursor at the end of the odometer, so only
   // the last few digits need changing.
-  if (!editing && !snapNoteShown) {
+  if (!editing) {
     requestAnimationFrame(() => {
       odometer.focus();
       odometer.setSelectionRange(odometer.value.length, odometer.value.length);

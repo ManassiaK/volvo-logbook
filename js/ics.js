@@ -29,15 +29,30 @@ export function icsEscape(text) {
     .replace(/\r?\n/g, '\\n');
 }
 
-/** The format caps lines at 75 characters; longer ones continue on a line starting with a space. */
+/**
+ * The format caps lines at 75 bytes; longer ones continue on a line starting
+ * with a space. The cap is in bytes, and a letter such as é or an emoji
+ * takes two to four of them, so each line is cut at 74 bytes or just before,
+ * and never through the middle of a letter.
+ */
 export function foldLine(line) {
+  const bytes = (ch) => {
+    const code = ch.codePointAt(0);
+    return code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  };
   const parts = [];
-  let rest = line;
-  while (rest.length > 74) {
-    parts.push(rest.slice(0, 74));
-    rest = ' ' + rest.slice(74);
+  let part = '';
+  let size = 0;
+  for (const ch of line) { // one whole letter at a time, emoji included
+    if (size + bytes(ch) > 74) {
+      parts.push(part);
+      part = ' ';
+      size = 1;
+    }
+    part += ch;
+    size += bytes(ch);
   }
-  parts.push(rest);
+  parts.push(part);
   return parts.join('\r\n');
 }
 

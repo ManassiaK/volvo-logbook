@@ -13,11 +13,15 @@ export const fmtMpg = (n) => (ok(n) ? n.toFixed(1) : DASH);
 export const fmtGallons = (n) =>
   ok(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 3 }) : DASH;
 
+// Making a date formatter is slow, and a long history asks for thousands of
+// dates, so this one is made once and used for every date.
+const SHORT_DATE = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
 /** "Dec 3, 2026" */
 export function fmtDate(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return DASH;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return SHORT_DATE.format(d);
 }
 
 /**
@@ -47,10 +51,16 @@ export function partWay(text, share) {
   return text.slice(0, found.index) + shown + text.slice(found.index + number.length);
 }
 
-/** Reads a typed number. Allows "123,456" and "$41.20". Empty or junk gives NaN. */
+/**
+ * Reads a typed number. Allows "123,456" and "$41.20". Empty or junk gives NaN.
+ * A comma has to sit between thousands, so "12,5" (a decimal comma, as some
+ * keyboards type it) gives NaN, which the form questions, rather than 125.
+ */
 export function parseNumber(text) {
-  const cleaned = String(text).replace(/[,$\s]/g, '');
-  return cleaned === '' ? NaN : Number(cleaned);
+  const cleaned = String(text).replace(/[$\s]/g, '');
+  if (cleaned.includes(',') && !/^-?\d{1,3}(,\d{3})+(\.\d*)?$/.test(cleaned)) return NaN;
+  const digits = cleaned.replace(/,/g, '');
+  return digits === '' ? NaN : Number(digits);
 }
 
 /** A date in the shape a date-and-time field wants: "2026-12-03T14:05", local time. */

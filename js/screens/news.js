@@ -16,7 +16,7 @@ export async function render(root) {
   await setSetting(SEEN_KEY, VERSION); // reading it here counts, so the card goes
   root.append(...CHANGES.map(({ version, date, items }) =>
     el('div', { class: 'card news' },
-      el('div', { class: 'chart-head' },
+      el('div', { class: 'news-head' },
         el('h2', {}, `Version ${version}`),
         el('span', { class: 'small muted' }, fmtDate(`${date}T12:00:00`))),
       el('ul', {}, items.map(([name, text]) =>

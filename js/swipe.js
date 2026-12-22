@@ -14,6 +14,7 @@
 import { el } from './ui.js';
 import { picture } from './icons.js';
 import { tick } from './haptics.js';
+import { play } from './sound.js';
 import { hasMoved, isSwipe, swipeActs } from './gestures.js';
 
 const EDGE = 28; // a touch starting this close to the side is the phone's own "go back"
@@ -36,6 +37,16 @@ export function swipeable({ icon, words, kind, leaves = false, act, front: name 
   let swipedAt = 0;  // when a swipe last ended, so that a click after it can be ignored
 
   const move = (dx) => { front.style.transform = dx ? `translateX(${dx}px)` : ''; };
+  // If what the swipe asked for did not work (the database refused), the row
+  // comes back, so that it does not look deleted when it is not.
+  function failed(err) {
+    console.error(err);
+    play('error');
+    const row = front.parentElement;
+    row.getAnimations().forEach((movement) => movement.cancel());
+    row.style.overflow = '';
+    springBack();
+  }
   function springBack() {
     front.classList.remove('held');
     move(0);
@@ -82,12 +93,16 @@ export function swipeable({ icon, words, kind, leaves = false, act, front: name 
     const acts = swipeActs({ dx, width: front.offsetWidth, speed });
     behind.classList.toggle('ready', acts);
     if (acts && leaves) {
-      slideOff(front, Math.sign(dx)).then(act);
+      slideOff(front, Math.sign(dx)).then(act).catch(failed);
     } else {
       springBack();
       if (acts) {
         swipedAt = 0; // `act` may press a button in this very row
-        act();
+        try {
+          Promise.resolve(act()).catch(failed);
+        } catch (err) {
+          failed(err);
+        }
       }
     }
   });

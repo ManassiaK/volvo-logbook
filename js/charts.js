@@ -13,6 +13,7 @@
 // Each chart shows exact values when you hover, tap, or use the arrow keys.
 
 import { el, svg } from './ui.js';
+import { niceTicks } from './ranges.js';
 
 // The drawing is laid out on a fixed 340 x 230 grid and scaled to fit.
 const W = 340;
@@ -21,18 +22,6 @@ const RIGHT = 8;   // just enough that the last dot is not cut in half
 const TOP = 12;
 const BOTTOM = 24;
 const PLOT_H = H - TOP - BOTTOM;
-
-/** Round axis values that cover min..max, e.g. 24, 26, 28, 30. */
-export function niceTicks(min, max, target = 4) {
-  if (min === max) { min -= 1; max += 1; }
-  const rough = (max - min) / target;
-  const power = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
-  const first = Math.floor(min / step) * step;
-  const ticks = [];
-  for (let v = first; v < max + step * 0.999; v += step) ticks.push(Number(v.toFixed(6)));
-  return ticks;
-}
 
 // The numbers up the side, as text. If every one is a whole number, the ".0"
 // or ".00" is left off.

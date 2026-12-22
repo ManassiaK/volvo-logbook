@@ -72,9 +72,10 @@ export async function render(root, ctx) {
   // Draws the screen again after an action, with a one-line message at the top.
   async function reload(message) {
     notice = message;
-    await redraw(root, (box) => render(box, ctx));
+    const drawn = await redraw(root, (box) => render(box, ctx));
     // The message is at the top of the screen, so go there to see it.
-    if (message) document.getElementById('scroller').scrollTop = 0;
+    // (Not if Settings was left meanwhile: that would move the next screen.)
+    if (message && drawn) document.getElementById('scroller').scrollTop = 0;
   }
 
   // ----- import -----

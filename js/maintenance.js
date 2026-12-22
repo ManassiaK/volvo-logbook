@@ -5,7 +5,7 @@
 import { DEFAULT_VEHICLE_ID, get, getAll, save, putRaw, remove, getSetting, setSetting } from './db.js';
 import { DEFAULT_SCHEDULE, scheduleCorrections } from './schedule.js';
 import {
-  DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, sortByDate, openProblems,
+  DEFAULT_DAILY_MILES, collectReadings, estimateOdometer, dueStatus, sortDue, openProblems, lastDoneUpdate,
 } from './calc.js';
 
 /**
@@ -97,35 +97,14 @@ export async function deleteService(service) {
 }
 
 /**
- * Keeps a schedule item's "last done" in step with its service records.
- *
- * Normally the newest service record wins. `changed` is a record that was
- * just edited or deleted: if the item's "last done" came from it, the item
- * falls back to the newest record that remains, or to "unknown" if none do.
- * A "last done" entered during setup (with no service record behind it) is
- * left alone unless a newer service is logged.
+ * Keeps a schedule item's "last done" in step with its service records
+ * (lastDoneUpdate in calc.js has the rules). `changed` is the record as it
+ * was before an edit or deletion. The item is only saved if it changes.
  */
 async function refreshLastDone(itemId, changed) {
   const item = await get('scheduleItems', itemId);
   if (!item || item.deletedAt) return;
-
   const services = (await getAll('services')).filter((s) => s.scheduleItemId === itemId);
-  const latest = services.length ? sortByDate(services)[services.length - 1] : null;
-  const cameFromChanged = Boolean(changed) && item.lastDoneDate === changed.date;
-
-  if (latest) {
-    const isNewer = !item.lastDoneDate || Date.parse(latest.date) >= Date.parse(item.lastDoneDate);
-    if (item.historyUnknown || cameFromChanged || isNewer) {
-      await save('scheduleItems', {
-        ...item,
-        lastDoneDate: latest.date,
-        lastDoneOdometer: latest.odometer,
-        historyUnknown: false,
-      });
-    }
-  } else if (cameFromChanged) {
-    await save('scheduleItems', {
-      ...item, lastDoneDate: null, lastDoneOdometer: null, historyUnknown: true,
-    });
-  }
+  const next = lastDoneUpdate(item, services, changed);
+  if (next) await save('scheduleItems', { ...item, ...next });
 }

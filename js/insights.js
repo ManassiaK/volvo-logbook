@@ -60,9 +60,11 @@ export function bestTank(fillups) {
 /** The last three tanks against all those before. Needs five before, and a 5% difference. */
 export function economy(fillups) {
   const tanks = mpgSegments(fillups).filter((s) => s.valid);
-  const recent = averageMpg(tanks.slice(-3));
-  const before = averageMpg(tanks.slice(0, -3));
   if (tanks.length < 8) return null;
+  // Rounded as they are printed, so the percentage agrees with the two
+  // figures shown beside it.
+  const recent = Number(fmtMpg(averageMpg(tanks.slice(-3))));
+  const before = Number(fmtMpg(averageMpg(tanks.slice(0, -3))));
   const change = recent / before - 1;
   if (Math.abs(change) < 0.05) return null;
   const up = change > 0;

@@ -16,7 +16,7 @@ import { tick } from './haptics.js';
 import { startRipples } from './ripple.js';
 import { startTitle, setTitleKind, placeTitle } from './title.js';
 import { cardOf, cardLeadingTo, lookOf, setCuts } from './grow.js';
-import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack } from './nav.js';
+import { depthOf, arrivalStyle, arrive, cameFrom, leadsBack, arrowStepsBack } from './nav.js';
 import { startBadges } from './badges.js';
 import { countUp } from './ui.js';
 import { startKeyboardBar } from './keyboard.js';
@@ -62,6 +62,13 @@ function currentRoute() {
   return { name, param, address: param ? `${name}/${param}` : name };
 }
 
+// How far in the screen at an address is (see depthOf in nav.js).
+function depthAt(address) {
+  const [name, ...rest] = address.split('/');
+  const screen = SCREENS[name] ?? SCREENS[HOME];
+  return depthOf({ ownTab: !screen.tab, param: rest.join('/') });
+}
+
 function setTitle(text) {
   titleEl.textContent = text;
   document.title = `${text} · Volvo Logbook`;
@@ -81,14 +88,26 @@ let tabTapped = false;
 let lastTap = null;
 // When a touch last began at the very edge of the screen (see watchTaps).
 let edgeTouchAt = 0;
+// True while a screen that was moved to is still being drawn or moving in.
+let navigating = false;
+// A redraw asked for while that was going on, to be done once it is over.
+let redrawWanted = false;
 
 // `keepScroll` is for redrawing the screen you are already on (new entries
 // arrived from the other device): the page stays where you had scrolled to.
 // A tap on a tab or link starts the new screen at the top.
 async function showScreen({ keepScroll = false } = {}) {
+  // A redraw that arrives while another screen is on its way in would take
+  // its place half-made (no movement, the wrong scroll position, no + button).
+  // It waits until that screen has settled instead.
+  if (keepScroll && (navigating || afterSwap)) {
+    redrawWanted = true;
+    return;
+  }
   const { name, param, address } = currentRoute();
   const screen = SCREENS[name];
   const thisShow = ++latestShow;
+  if (!keepScroll) navigating = true;
 
   // Which way is this move going, and so how should the screen arrive?
   // (nav.js has the rules.) Drawing the same screen again goes nowhere.
@@ -134,7 +153,8 @@ async function showScreen({ keepScroll = false } = {}) {
   }
   if (thisShow !== latestShow) return;
   landed = true;
-  endSwap(); // in case the last move is still going
+  navigating = false;
+  endSwap({ settle: false }); // in case the last move is still going
 
   // Remember how far down the screen being left was, then work out where the
   // new one starts: where you left it if this is a step back, else the top.
@@ -185,6 +205,14 @@ async function showScreen({ keepScroll = false } = {}) {
   // means anything the screen draws later (the form after a save) just appears.
   setTimeout(() => box.classList.remove('screen-in', 'arriving'), 900);
   shown = { address, depth };
+  if (!afterSwap) settled(); // a screen that moves in settles when the move ends
+}
+
+// Once a screen has arrived, does the redraw that was asked for meanwhile.
+function settled() {
+  if (!redrawWanted) return;
+  redrawWanted = false;
+  redrawIfSafe();
 }
 
 // ----- one screen growing out of another, or shrinking back into it -----
@@ -194,11 +222,16 @@ let afterSwap = null;
 
 // Finishes the movement at once: the old screen is thrown away and everything
 // goes back to normal. Called when a movement runs out, and before starting
-// anything new in case one is still going.
-function endSwap() {
+// anything new in case one is still going (`settle: false`: the new screen
+// settles when it has arrived, not now).
+function endSwap({ settle = true } = {}) {
   clearTimeout(swapTimer);
-  if (afterSwap) afterSwap();
+  const finish = afterSwap;
   afterSwap = null;
+  if (finish) {
+    finish();
+    if (settle) settled();
+  }
 }
 
 // Puts `box` on the page while the screen already there leaves.
@@ -292,6 +325,11 @@ async function start() {
     history.replaceState(null, '', '#setup');
     firstRun = true;
   }
+  // Opened from the home screen, the address has no # at all. Give it the
+  // Fill-up screen's, so that a tap on the Fill-up tab is seen as going
+  // nowhere, rather than as a move that would draw the form afresh and lose
+  // what was typed into it.
+  if (!location.hash) history.replaceState(null, '', `#${HOME}`);
   window.addEventListener('hashchange', () => showScreen());
   startTitle();
   watchTaps();
@@ -326,13 +364,20 @@ function watchTaps() {
     // Leave alone anything that is not a plain tap on one of the app's own links.
     const link = event.target instanceof Element && event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (link.closest('.tab-bar')) tabTapped = true;
+    const href = link.getAttribute('href');
+    // (A tab tapped while already on it goes nowhere, so it is not noted:
+    // the note would be left over for the next move.)
+    if (link.closest('.tab-bar') && href !== location.hash) tabTapped = true;
 
     // A link to the screen you just came from (Cancel, "Back to Settings",
     // the back arrow) steps back to it rather than opening a second copy on
-    // top. The back arrow always steps back if there is anything behind; its
-    // own address is only for when the app was opened straight onto this screen.
-    const back = link === backEl ? cameFrom() != null : leadsBack(link.getAttribute('href'));
+    // top. The back arrow also steps back to any screen further out than this
+    // one (nav.js has the rule); its own address is for when there is none,
+    // as when the app was opened or reloaded straight onto this screen.
+    const behind = cameFrom();
+    const back = link === backEl
+      ? arrowStepsBack({ behind, behindDepth: behind == null ? null : depthAt(behind), depth: shown ? shown.depth : 0, href })
+      : leadsBack(href);
     if (back) {
       event.preventDefault();
       history.back();
@@ -342,13 +387,22 @@ function watchTaps() {
   // Note when a touch starts at the very edge of the screen, and again when
   // it ends: that is how an iPhone's "swipe to go back" begins. showScreen
   // uses it to leave the moving to the phone.
-  let fromEdge = false;
+  // A finger that lifts where it went down was a tap (on the back arrow,
+  // say), not a swipe, so the app's own movement goes ahead as usual.
+  let fromEdge = null; // where a touch at the edge began
   document.addEventListener('touchstart', (event) => {
-    const x = event.touches[0].clientX;
-    fromEdge = x < 28 || x > window.innerWidth - 28;
+    const { clientX: x, clientY: y } = event.touches[0];
+    fromEdge = x < 28 || x > window.innerWidth - 28 ? { x, y } : null;
     if (fromEdge) edgeTouchAt = Date.now();
   }, { passive: true });
-  document.addEventListener('touchend', () => { if (fromEdge) edgeTouchAt = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', (event) => {
+    if (!fromEdge) return;
+    const { clientX: x, clientY: y } = event.changedTouches[0];
+    const moved = Math.hypot(x - fromEdge.x, y - fromEdge.y) > 10;
+    edgeTouchAt = moved ? Date.now() : 0;
+  }, { passive: true });
+  // The phone taking the touch over for its own swipe ends it this way instead.
+  document.addEventListener('touchcancel', () => { if (fromEdge) edgeTouchAt = Date.now(); }, { passive: true });
 }
 
 // Small things that make a press feel like a press. The app works the same
@@ -384,9 +438,13 @@ function redrawIfSafe({ afterUndo = false } = {}) {
     input.type === 'checkbox' ? input.checked === input.defaultChecked : input.value === input.defaultValue);
   const blankForm = untouched && !screenEl.querySelector('.hero.saved') &&
     (name === 'fillup' || (afterUndo && name === 'settings'));
-  // News from the other device can wait until you have finished searching.
-  const searching = !afterUndo && document.activeElement && document.activeElement.id === 'history-search';
-  const list = ['due', 'summary', 'chart', 'inbox', 'schedule', 'car'].includes(name) && !searching;
+  // News from the other device can wait while you are typing (a search, or
+  // a fill-up you have just put the cursor in): drawing the screen again
+  // would take the box away from under you, and the keyboard with it.
+  const typing = !afterUndo && screenEl.contains(document.activeElement) &&
+    document.activeElement.matches('input:not([type="checkbox"]), textarea, select');
+  if (typing) return;
+  const list = ['due', 'summary', 'chart', 'inbox', 'schedule', 'car'].includes(name);
   if (list || blankForm) showScreen({ keepScroll: true });
 }
 

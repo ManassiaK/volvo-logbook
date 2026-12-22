@@ -7,6 +7,12 @@
 # It does nothing until a secret called GIST_TOKEN is added under
 # Settings > Secrets and variables > Actions: an access token with only the
 # "gist" permission, the same kind the app's automatic sync uses.
+#
+# A second secret there, TIME_ZONE, is optional: the owner's time zone, such
+# as America/Chicago, so that the dates in the emails are the days the app
+# shows. Without it they are worked out in UTC, and something logged in the
+# evening can come out a day late. (A secret rather than a plain variable,
+# because the log of a public repo can be read by anyone.)
 name: Reminders
 
 on:
@@ -17,6 +23,7 @@ on:
 permissions:
   contents: read
   issues: write
+  actions: write   # only for the last step, which keeps this job switched on
 
 jobs:
   remind:
@@ -30,3 +37,14 @@ jobs:
         env:
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TZ: ${{ secrets.TIME_ZONE }}
+      # GitHub switches off a scheduled job in a public repo after 60 days
+      # with no activity on the repo, and once the app is finished there may
+      # be none. Switching it on again through GitHub's API, which is what the
+      # usual keep-alive tools do, starts the 60 days afresh; it is done every
+      # day, and no commit is made.
+      - name: Keep the daily job switched on
+        if: always()
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/reminders.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

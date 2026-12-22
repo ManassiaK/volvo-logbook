@@ -107,9 +107,27 @@ export function photoPicker(onPhoto, onProblem, { camera = false } = {}) {
   return input;
 }
 
+// A picture is shown through a temporary address the browser makes for it,
+// and each address holds its picture in memory until the app is closed. So
+// one is made per picture and used again on every redraw, rather than a new
+// one each time a screen is drawn.
+const addresses = new Map();   // 'id:updatedAt' -> address, for stored pictures
+const unsaved = new WeakMap(); // a picture just taken and not saved yet -> address
+
+/** The address to show a picture at: a stored photo record, or { blob }. */
+export function pictureUrl(photo) {
+  if (!photo.id) {
+    if (!unsaved.has(photo.blob)) unsaved.set(photo.blob, URL.createObjectURL(photo.blob));
+    return unsaved.get(photo.blob);
+  }
+  const key = `${photo.id}:${photo.updatedAt}`;
+  if (!addresses.has(key)) addresses.set(key, URL.createObjectURL(photo.blob));
+  return addresses.get(key);
+}
+
 /** A small picture that opens full-size when tapped. */
 export function thumbnail(photo, label = 'Photo') {
-  const url = URL.createObjectURL(photo.blob);
+  const url = pictureUrl(photo);
   const big = el('dialog', { class: 'photo-view', onclick: () => big.close() },
     el('img', { src: url, alt: label }),
     el('div', { class: 'small' }, 'Tap anywhere to close'));

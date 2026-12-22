@@ -83,6 +83,25 @@ export function leadsBack(hash) {
 }
 
 /**
+ * Does the back arrow step back to the screen behind (true), or follow its
+ * own link (false)?
+ *
+ *   behind       the address of the screen behind, or null if there is none
+ *   behindDepth  how far in that screen is
+ *   depth        how far in this one is
+ *   href         where the arrow's own link leads
+ *
+ * It steps back if the screen behind is the one its link names, or is
+ * further out than this one. A screen further in is not "back", even though
+ * it came first: after a reload on an item, the arrow leads out to the list,
+ * and the list's arrow must then lead on out, not back into the item again.
+ */
+export function arrowStepsBack({ behind, behindDepth, depth, href }) {
+  if (behind == null) return false;
+  return behind === addressOf(href) || behindDepth < depth;
+}
+
+/**
  * Where a form goes when it is done, if it can be opened from more than one
  * tab: the one it was opened from. If that is none of `tabs` (the app was
  * opened straight onto the form, say), the first of them.

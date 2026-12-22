@@ -51,6 +51,7 @@ export async function turnOff() {
   // itself is really gone from this device.
   for (const key of [TOKEN_KEY, GIST_KEY, LAST_SYNC_KEY]) await setSetting(key, null);
   problem = null;
+  lastRead = null;
 }
 
 class CloudError extends Error {}
@@ -65,11 +66,13 @@ async function github(token, path, options = {}) {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
         ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...options.headers,
       },
     });
   } catch {
     throw new CloudError('offline');
   }
+  if (response.status === 304 && options.allowUnchanged) return response;
   if (response.status === 401) throw new CloudError('refused');
   if (response.status === 403 || response.status === 404) throw new CloudError(`status ${response.status}`);
   if (!response.ok) throw new CloudError(`GitHub answered with an error (${response.status}).`);
@@ -86,8 +89,24 @@ async function findGist(token) {
   return found ? found.id : null;
 }
 
+// The file as it was last read, and GitHub's tag for that version of it.
+// Asking with the tag, GitHub answers "not changed" without sending the
+// file again, which saves downloading the whole logbook on every sync.
+// Kept only while the app is open.
+let lastRead = null; // { id, etag, text }
+
 async function readGist(token, id) {
-  const gist = await (await github(token, `/gists/${id}`)).json();
+  const known = lastRead && lastRead.id === id ? lastRead : null;
+  const response = await github(token, `/gists/${id}`,
+    known ? { allowUnchanged: true, headers: { 'If-None-Match': known.etag } } : {});
+  if (response.status === 304) return known.text;
+  const etag = response.headers.get('ETag');
+  const text = await fileFrom(await response.json());
+  lastRead = etag ? { id, etag, text } : null;
+  return text;
+}
+
+async function fileFrom(gist) {
   const file = gist.files && gist.files[FILE_NAME];
   if (!file) return null;
   // GitHub cuts long files short in this answer and gives a link to the rest.
@@ -125,11 +144,17 @@ export function syncNow() {
   }
   running = (async () => {
     let result;
+    let received = false; // true if any of the runs brought something new
+    let runs = 0;
     do {
       again = false;
       result = await syncOnce();
-    } while (again && result.ok);
-    return result;
+      received = received || Boolean(result.received);
+      runs += 1;
+      // A few runs in a row at most. Anything still waiting after that goes
+      // with the next sync, rather than keeping this one going for ever.
+    } while (again && result.ok && runs < 4);
+    return { ...result, received };
   })().finally(() => { running = null; });
   return running;
 }
@@ -148,17 +173,29 @@ async function syncOnce() {
         text = await readGist(token, id);
       } catch (err) {
         if (err.message !== 'status 404') throw err;
-        text = null; // the file was deleted on GitHub: start a new one below
-        id = null;
+        // The file was deleted on GitHub. The other device may have made a
+        // new one already, so look for that before making another: two
+        // files would leave each device syncing with only itself.
+        const gone = id;
         await setSetting(GIST_KEY, null);
+        id = await findGist(token);
+        if (id === gone) { // GitHub's list has not caught up yet
+          await setSetting(GIST_KEY, null);
+          id = null;
+        }
+        text = id ? await readGist(token, id) : null;
       }
       if (text) {
         const incoming = readBackup(text, STORES);
         if (!incoming.ok) throw new CloudError(`The file on GitHub could not be read. ${incoming.error}`);
         remote = incoming;
-        const { writes } = mergeAll(await localStores(), incoming.stores, STORES);
+        const before = await localStores();
+        const { writes } = mergeAll(before, incoming.stores, STORES);
         if (hasNews(writes)) {
-          await putMany(writes);
+          // A save made on this device while the merge was being worked out
+          // is not overwritten: that record is left for the next run.
+          const { skipped } = await putMany(writes, { unlessChangedSince: before });
+          if (skipped > 0) again = true;
           received = true;
         }
       }
@@ -179,6 +216,7 @@ async function syncOnce() {
         const made = await (await github(token, '/gists', { method: 'POST', body })).json();
         await setSetting(GIST_KEY, made.id);
       }
+      lastRead = null; // the file has changed, so the next read fetches it whole
     }
 
     const now = new Date().toISOString();

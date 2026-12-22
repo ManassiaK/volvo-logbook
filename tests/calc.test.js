@@ -157,6 +157,8 @@ import {
   addMonths,
   dueStatus,
   sortDue,
+  lastDoneUpdate,
+  calendarDaysBetween,
   overdueCount,
   dueProgress,
 } from '../js/calc.js';
@@ -276,11 +278,36 @@ test('coming up: within 30 days by the calendar', () => {
   assert.equal(Math.round(due.timeDaysLeft), 20);
 });
 
-test('overdue by miles', () => {
+test('overdue by miles: the due date is the day the miles ran out', () => {
   const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 92000 }), car);
   assert.equal(due.milesLeft, -500);
   assert.equal(due.status, 'overdue');
+  assert.equal(+due.dueDate, +NOW - 12.5 * DAY); // 500 miles at 40 a day
+});
+
+test('overdue by miles with no daily rate to go on is due today', () => {
+  const due = dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 92000 }), { ...car, dailyRate: 0 });
   assert.equal(+due.dueDate, +NOW);
+});
+
+test('far over by miles sorts ahead of just over by date', () => {
+  const belt = { item: { name: 'belt', sortOrder: 2 }, due: dueStatus(sched({ intervalMiles: 7500, lastDoneOdometer: 87500 }), car) };
+  const wipers = { item: { name: 'wipers', sortOrder: 1 }, due: dueStatus(sched({ intervalMonths: 12, lastDoneDate: addMonths(new Date(+NOW - DAY), -12).toISOString() }), car) };
+  assert.equal(belt.due.status, 'overdue');
+  assert.equal(wipers.due.status, 'overdue');
+  assert.deepEqual(sortDue([wipers, belt]).map((row) => row.item.name), ['belt', 'wipers']);
+});
+
+test('an item is due all through its due day, and overdue from the next', () => {
+  const lastDone = new Date(2025, 5, 15, 12).toISOString(); // a year before NOW, at midday
+  const morning = dueStatus(sched({ intervalMonths: 12, lastDoneDate: lastDone }), { ...car, now: new Date(2026, 5, 15, 9) });
+  const evening = dueStatus(sched({ intervalMonths: 12, lastDoneDate: lastDone }), { ...car, now: new Date(2026, 5, 15, 21) });
+  const nextDay = dueStatus(sched({ intervalMonths: 12, lastDoneDate: lastDone }), { ...car, now: new Date(2026, 5, 16, 9) });
+  assert.equal(morning.status, 'soon');
+  assert.equal(evening.status, 'soon');
+  assert.equal(evening.timeDaysLeft, 0);
+  assert.equal(nextDay.status, 'overdue');
+  assert.equal(nextDay.timeDaysLeft, -1);
 });
 
 test('overdue by date even with miles to spare', () => {
@@ -709,4 +736,50 @@ test('only urgent problems are counted for the badge', () => {
 
 test('every urgency has a name to show', () => {
   assert.deepEqual(Object.keys(URGENCY_LABEL), URGENCIES);
+});
+
+// ---------------------------------------------------------------------
+// lastDoneUpdate: keeping an item's "last done" in step with its services
+// ---------------------------------------------------------------------
+
+const oilJan = { id: 'jan', date: new Date(2026, 0, 10, 12).toISOString(), odometer: 90000 };
+const oilMar = { id: 'mar', date: new Date(2026, 2, 10, 12).toISOString(), odometer: 93000 };
+const oilItem = (extra) => ({ id: 'sched-oil', historyUnknown: false, lastDoneDate: oilMar.date, lastDoneOdometer: 93000, ...extra });
+
+test('lastDoneUpdate changes nothing when the item already matches its newest service', () => {
+  // Editing the cost of the older oil change must not touch the item: an
+  // empty save would beat a real change to it from the other device.
+  assert.equal(lastDoneUpdate(oilItem(), [oilJan, oilMar], oilJan), null);
+  assert.equal(lastDoneUpdate(oilItem(), [oilJan, oilMar], null), null);
+});
+
+test('lastDoneUpdate moves up to a newer service', () => {
+  const item = oilItem({ lastDoneDate: oilJan.date, lastDoneOdometer: 90000 });
+  assert.deepEqual(lastDoneUpdate(item, [oilJan, oilMar]),
+    { lastDoneDate: oilMar.date, lastDoneOdometer: 93000, historyUnknown: false });
+});
+
+test('lastDoneUpdate falls back when the service it came from is deleted', () => {
+  assert.deepEqual(lastDoneUpdate(oilItem(), [oilJan], oilMar),
+    { lastDoneDate: oilJan.date, lastDoneOdometer: 90000, historyUnknown: false });
+  assert.deepEqual(lastDoneUpdate(oilItem(), [], oilMar),
+    { lastDoneDate: null, lastDoneOdometer: null, historyUnknown: true });
+});
+
+test('lastDoneUpdate leaves a date entered in setup alone unless a newer service comes', () => {
+  const fromSetup = oilItem({ lastDoneDate: new Date(2026, 4, 1, 12).toISOString(), lastDoneOdometer: 95000 });
+  assert.equal(lastDoneUpdate(fromSetup, [oilJan, oilMar], oilJan), null);
+});
+
+test('lastDoneUpdate picks up a changed odometer on the newest service', () => {
+  const edited = { ...oilMar, odometer: 93100 };
+  assert.deepEqual(lastDoneUpdate(oilItem(), [oilJan, edited], oilMar),
+    { lastDoneDate: oilMar.date, lastDoneOdometer: 93100, historyUnknown: false });
+});
+
+test('calendarDaysBetween counts days on the calendar, not hours', () => {
+  assert.equal(calendarDaysBetween(new Date(2026, 5, 15, 23), new Date(2026, 5, 16, 1)), 1);
+  assert.equal(calendarDaysBetween(new Date(2026, 5, 15, 1), new Date(2026, 5, 15, 23)), 0);
+  assert.equal(calendarDaysBetween(new Date(2026, 5, 15, 12), new Date(2026, 5, 14, 12)), -1);
+  assert.equal(calendarDaysBetween(new Date(2026, 2, 1, 12), new Date(2026, 3, 1, 12)), 31); // across a clock change
 });

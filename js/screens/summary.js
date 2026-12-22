@@ -42,11 +42,24 @@ export const addButton = true; // the floating + (addmenu.js)
 // A section that folds away. Which ones are open is remembered, so coming
 // back from editing an entry returns you to the list you were looking at.
 const openFolds = new Set();
-function fold(name, hint, ...children) {
+
+// What is inside a folded section is made by `fill`, and only when it is
+// opened: a long history is many hundreds of rows, and most visits never
+// look at them.
+function fold(name, hint, fill) {
   const box = el('details', { class: 'more', open: openFolds.has(name) },
-    el('summary', {}, name, hint && el('span', { class: 'small muted' }, ` · ${hint}`)),
-    children);
-  box.addEventListener('toggle', () => { openFolds[box.open ? 'add' : 'delete'](name); });
+    el('summary', {}, name, hint && el('span', { class: 'small muted' }, ` · ${hint}`)));
+  let filled = false;
+  const fillOnce = () => {
+    if (filled) return;
+    filled = true;
+    box.append(...[fill()].flat().filter(Boolean));
+  };
+  if (box.open) fillOnce();
+  box.addEventListener('toggle', () => {
+    openFolds[box.open ? 'add' : 'delete'](name);
+    if (box.open) fillOnce();
+  });
   return box;
 }
 
@@ -80,7 +93,7 @@ export async function render(root) {
       worthKnowing.length > 0 && el('div', { class: 'card insights' }, insightRows(worthKnowing)),
       await quietNotes([...fillups, ...services, ...manual])),
     fold('History', countOf(fillups.length, 'fill-up') + ', ' + countOf(services.length, 'service'),
-      historySection(fillups, services))
+      () => historySection(fillups, services))
   );
 }
 

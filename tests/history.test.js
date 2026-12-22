@@ -64,3 +64,11 @@ test('the total says so when some costs are missing', () => {
   assert.equal(historyTotal({ fillups: [], services: [services[0]] }), '1 entry, $310.00');
   assert.equal(historyTotal({ fillups: [], services: [services[1]] }), '1 entry, no cost recorded');
 });
+
+test('a cost can be searched for with or without its comma', () => {
+  const big = [{ id: 'big', date: on(2026, 4, 1), odometer: 116000, title: 'Timing belt', notes: '', kind: 'maintenance', doneBy: 'shop', cost: 1250 }];
+  const search = (text) => filterHistory({ fillups: [], services: big }, { ...NO_FILTER, text }, NOW).services.length;
+  assert.equal(search('1250'), 1);
+  assert.equal(search('1,250'), 1);
+  assert.equal(search('$1,250.00'), 1);
+});

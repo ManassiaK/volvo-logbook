@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL, RANGES, startOf, firstMonthOf, rangesToOffer, pickRange } from '../js/ranges.js';
+import { ALL, RANGES, startOf, firstMonthOf, rangesToOffer, pickRange, niceTicks } from '../js/ranges.js';
 
 const [THREE, SIX, YEAR] = RANGES;
 const day = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].join('-');
@@ -45,4 +45,23 @@ test('a choice that is no longer on offer falls back to All', () => {
   assert.equal(pickRange(RANGES, '6m'), SIX);
   assert.equal(pickRange([THREE, ALL], '1y'), ALL);
   assert.equal(pickRange([], '3m'), ALL);
+});
+
+test('niceTicks gives round steps that cover the values', () => {
+  assert.deepEqual(niceTicks(24.3, 30.8), [24, 26, 28, 30, 32]);
+  assert.deepEqual(niceTicks(0, 400), [0, 100, 200, 300, 400]);
+});
+
+test('niceTicks finishes, with a band either side, when every value is the same', () => {
+  // Three identical tanks, and their average worked out from the totals,
+  // which differs only in the last few digits.
+  const tank = 312 / 8.022;
+  const average = (312 * 3) / (8.022 * 3);
+  assert.notEqual(tank, average);
+  for (const [lo, hi] of [[30, 30], [30, 30.000000000000004], [30, 30.0000001], [Math.min(tank, average), Math.max(tank, average)]]) {
+    const ticks = niceTicks(lo, hi);
+    assert.ok(ticks.length >= 2 && ticks.length <= 10, String(ticks));
+    assert.ok(ticks[0] < lo && ticks[ticks.length - 1] > hi, String(ticks));
+    assert.equal(new Set(ticks).size, ticks.length); // no two the same
+  }
 });

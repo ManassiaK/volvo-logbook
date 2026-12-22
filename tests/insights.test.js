@@ -45,7 +45,17 @@ test('a small change in MPG, or too few tanks, is not mentioned', () => {
 test('a tank spoiled by a missed fill-up does not count towards any of it', () => {
   const list = tanks([25, 25, 25, 25, 25, 40, 25, 25, 25], (i) => ({ missedPrevious: i === 6 }));
   assert.equal(economy(list), null);
-  assert.equal(bestTank(list), null);
+  // The 40 would be the best tank yet, if it counted.
+  const record = tanks([25, 25, 25, 25, 25, 25, 40]);
+  assert.equal(bestTank(record).title, 'Best tank yet');
+  assert.equal(bestTank(tanks([25, 25, 25, 25, 25, 25, 40], (i) => ({ missedPrevious: i === 7 }))), null);
+});
+
+test('the percentage agrees with the two averages printed beside it', () => {
+  // Averages of 25.64 and 23.96 read as 25.6 and 24.0: 6.25% apart, not 6.55%.
+  const said = economy(tanks([25.64, 25.64, 25.64, 25.64, 25.64, 23.96, 23.96, 23.96]));
+  assert.match(said.detail, /averaged 24\.0\. The ones before averaged 25\.6\./);
+  assert.equal(said.title, 'MPG is down 6%');
 });
 
 test('the best tank has to beat at least five others, visibly', () => {

@@ -9,6 +9,7 @@ import { lastReading } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
+import { withUndo } from '../undo.js';
 import { go } from '../nav.js';
 import { jobTile } from '../icons.js';
 
@@ -77,24 +78,28 @@ export async function render(root) {
       lacking.odo.focus();
       return;
     }
-    // Only store a reading if it is new information.
-    if (reading > 0 && (!last || reading !== last.odometer)) {
-      await save('odometerReadings', { date: new Date().toISOString(), odometer: reading });
-    }
+    // All of it inside withUndo, so one tap on Undo puts every item back as
+    // it was (going through setup again can untick items that had a history).
+    await withUndo('Setup saved', async () => {
+      // Only store a reading if it is new information.
+      if (reading > 0 && (!last || reading !== last.odometer)) {
+        await save('odometerReadings', { date: new Date().toISOString(), odometer: reading });
+      }
 
-    for (const { item, known, date, odo } of blocks) {
-      const doneDate = fromDateField(date.value, item.lastDoneDate);
-      const doneOdo = parseNumber(odo.value);
-      const hasInfo = known.checked && (doneDate || doneOdo > 0);
-      const next = hasInfo
-        ? { historyUnknown: false, lastDoneDate: doneDate, lastDoneOdometer: doneOdo > 0 ? doneOdo : null }
-        : { historyUnknown: true, lastDoneDate: null, lastDoneOdometer: null };
-      const changed =
-        next.historyUnknown !== item.historyUnknown ||
-        next.lastDoneDate !== item.lastDoneDate ||
-        next.lastDoneOdometer !== item.lastDoneOdometer;
-      if (changed) await save('scheduleItems', { ...item, ...next });
-    }
+      for (const { item, known, date, odo } of blocks) {
+        const doneDate = fromDateField(date.value, item.lastDoneDate);
+        const doneOdo = parseNumber(odo.value);
+        const hasInfo = known.checked && (doneDate || doneOdo > 0);
+        const next = hasInfo
+          ? { historyUnknown: false, lastDoneDate: doneDate, lastDoneOdometer: doneOdo > 0 ? doneOdo : null }
+          : { historyUnknown: true, lastDoneDate: null, lastDoneOdometer: null };
+        const changed =
+          next.historyUnknown !== item.historyUnknown ||
+          next.lastDoneDate !== item.lastDoneDate ||
+          next.lastDoneOdometer !== item.lastDoneOdometer;
+        if (changed) await save('scheduleItems', { ...item, ...next });
+      }
+    });
 
     await setSetting('setupDone', true);
     play('done');

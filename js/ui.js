@@ -96,26 +96,46 @@ export function segmented(name, options, current, onPick) {
 
 // Wraps a form's submit handler so a double tap cannot save the same thing
 // twice: further submits are ignored until the first one has finished.
+//
+// After a save the form is still on the page for a moment (the next screen
+// is being drawn, or the panel is sliding away), and a second tap would save
+// it all again. So after a save it stays deaf for a second more. After a
+// refusal (a message in its "problem" line) it listens again at once.
 export function once(handler) {
   let busy = false;
   return async (event) => {
     event.preventDefault();
     if (busy) return;
     busy = true;
+    const form = event.target;
+    let saved = false;
     try {
       await handler(event);
       // If the form refused the entry, it has written why in its red
       // "problem" line. That is the moment for the error sound.
-      const said = [...event.target.querySelectorAll('.problem')].filter((p) => p.textContent.trim());
-      if (said.length > 0 && event.target.isConnected) {
+      const said = [...form.querySelectorAll('.problem')].filter((p) => p.textContent.trim());
+      if (said.length > 0 && form.isConnected) {
         play('error');
         // ...and for the message, and the box the cursor was sent to, to shake.
         said.forEach(shake);
         const box = document.activeElement && document.activeElement.closest('.field-row, .minor-field');
-        if (box && event.target.contains(box)) shake(box);
+        if (box && form.contains(box)) shake(box);
+      } else {
+        saved = true;
+      }
+    } catch (err) {
+      // The database refused (a full or broken storage). Say so, rather than
+      // look as if nothing happened.
+      console.error(err);
+      play('error');
+      const line = form.querySelector('.problem');
+      if (line && form.isConnected) {
+        line.textContent = `That could not be saved. ${err.message || ''}`.trim();
+        shake(line);
       }
     } finally {
-      busy = false;
+      if (saved) setTimeout(() => { busy = false; }, 1000);
+      else busy = false;
     }
   };
 }
@@ -243,9 +263,15 @@ export function countUp(node, ms = 800) {
  *
  *   root    the box the screen was drawn in
  *   render  draws the screen into the box it is given
+ *
+ * Returns false, and changes nothing, if the screen was left meanwhile.
  */
 export async function redraw(root, render) {
   const fresh = document.createElement('div');
   await render(fresh);
+  // The owner may have moved to another screen while this was being drawn.
+  // The old one is then leaving (or gone), and must not be put back.
+  if (!root.isConnected || root.closest('.leaving')) return false;
   root.replaceWith(fresh);
+  return true;
 }

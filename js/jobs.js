@@ -35,6 +35,7 @@ const BY_WORDS = [
   [/\b(winter|snow)\b/i, 'snowflake', 'blue'],
   [/\b(tyres?|tires?|wheels?|puncture|alignment)\b/i, 'tyre', 'grey'],
   [/\bbrake fluid\b/i, 'brakefluid', 'red'],
+  [/\bbrake ?(lights?|lamps?|bulbs?)\b/i, 'bulb', 'orange'],
   [/\b(brakes?|rotors?|calipers?)\b/i, 'disc', 'red'],
   [/\btiming\b/i, 'belt', 'indigo'],
   [/\bbelts?\b/i, 'belt3', 'indigo'],

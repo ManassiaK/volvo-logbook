@@ -244,6 +244,20 @@ export function estimateOdometer(readings, now) {
 export const SOON_MILES = 500;
 export const SOON_DAYS = 30;
 
+/**
+ * Whole days on the calendar from one date to another: 1 from any time
+ * today to any time tomorrow, -1 to yesterday. (Rounding takes care of the
+ * days when the clocks change, which are 23 or 25 hours long.)
+ */
+export function calendarDaysBetween(from, to) {
+  const midnight = (date) => {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    return +d;
+  };
+  return Math.round((midnight(to) - midnight(from)) / DAY);
+}
+
 /** The same day of the month, `months` later. 31 Jan + 1 month gives 28 Feb. */
 export function addMonths(date, months) {
   const d = new Date(date);
@@ -288,14 +302,20 @@ export function dueStatus(item, { odometer, dailyRate: rate, now }) {
     result.dueOdometer = item.lastDoneOdometer + item.intervalMiles;
     if (Number.isFinite(odometer)) {
       result.milesLeft = result.dueOdometer - odometer;
-      if (result.milesLeft <= 0) milesDate = nowTime;
-      else if (rate > 0) milesDate = nowTime + (result.milesLeft / rate) * DAY;
+      // At the usual miles a day, when do (or did) the miles run out? For an
+      // item already over, that is in the past, so one that is far over sorts
+      // ahead of one that is only just over. With no daily rate to go on, an
+      // item that is over is simply due today.
+      if (rate > 0) milesDate = nowTime + (result.milesLeft / rate) * DAY;
+      else if (result.milesLeft <= 0) milesDate = nowTime;
     }
   }
 
   if (item.intervalMonths && item.lastDoneDate && !Number.isNaN(Date.parse(item.lastDoneDate))) {
     result.timeDate = addMonths(item.lastDoneDate, item.intervalMonths);
-    result.timeDaysLeft = (+result.timeDate - nowTime) / DAY;
+    // Counted in whole days on the calendar, not hours: an item is due all
+    // through its due day, and only overdue from the day after.
+    result.timeDaysLeft = calendarDaysBetween(nowTime, result.timeDate);
   }
 
   if (result.milesLeft == null && result.timeDate == null) return result; // still unknown
@@ -367,6 +387,43 @@ export function dueProgress(item, due) {
  */
 export function overdueCount(rows) {
   return rows.filter((row) => row.due.status === 'overdue').length;
+}
+
+/**
+ * Keeps a schedule item's "last done" in step with its service records,
+ * after one of them was saved, edited or deleted.
+ *
+ *   item      the schedule item
+ *   services  its live service records
+ *   changed   the record as it was before an edit or deletion, or null
+ *
+ * Normally the newest service record wins. If the item's "last done" came
+ * from `changed`, the item falls back to the newest record that remains, or
+ * to "unknown" if none do. A "last done" entered during setup (with no
+ * service record behind it) is left alone unless a newer service is logged.
+ *
+ * Returns the fields to save, or null when nothing would change. Saving an
+ * item that has not really changed would still give it a newer time, and in
+ * a sync the newer time wins: it would beat a real change to the same item
+ * made on the other device.
+ */
+export function lastDoneUpdate(item, services, changed = null) {
+  const latest = services.length ? sortByDate(services)[services.length - 1] : null;
+  const cameFromChanged = Boolean(changed) && item.lastDoneDate === changed.date;
+  let next = null;
+  if (latest) {
+    const isNewer = !item.lastDoneDate || Date.parse(latest.date) >= Date.parse(item.lastDoneDate);
+    if (item.historyUnknown || cameFromChanged || isNewer) {
+      next = { lastDoneDate: latest.date, lastDoneOdometer: latest.odometer ?? null, historyUnknown: false };
+    }
+  } else if (cameFromChanged) {
+    next = { lastDoneDate: null, lastDoneOdometer: null, historyUnknown: true };
+  }
+  if (!next) return null;
+  const same = next.lastDoneDate === (item.lastDoneDate ?? null) &&
+    next.lastDoneOdometer === (item.lastDoneOdometer ?? null) &&
+    next.historyUnknown === Boolean(item.historyUnknown);
+  return same ? null : next;
 }
 
 // =====================================================================
