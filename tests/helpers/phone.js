@@ -51,7 +51,10 @@ const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 
 let browser = null;
 const servers = new Set();
-async function startBrowser() {
+// GitHub's computers are sometimes so slow that a browser is not up in time.
+// So a start that takes too long is given up, and tried once more.
+const startBrowser = () => tryToStart().catch(tryToStart);
+async function tryToStart() {
   if (!program) throw new Error('No Chrome or Edge found. Set CHROME to where it is.');
   const folder = mkdtempSync(join(tmpdir(), 'logbook-phone-'));
   const running = spawn(program, [
@@ -68,11 +71,16 @@ async function startBrowser() {
 
   // It writes down which door it opened.
   let door = null;
-  for (let tries = 0; !door && tries < 200; tries++) {
+  const giveUp = Date.now() + 20000;
+  while (!door && Date.now() < giveUp) {
     await wait(50);
     try { door = readFileSync(join(folder, 'DevToolsActivePort'), 'utf8').split('\n'); } catch { /* not yet */ }
   }
-  if (!door) throw new Error('The browser did not start.');
+  if (!door) {
+    running.stop(); // left running, it would keep the tests from ever ending
+    process.off('exit', running.stop);
+    throw new Error('The browser did not start.');
+  }
   const line = new WebSocket(`ws://127.0.0.1:${door[0]}${door[1]}`);
   await new Promise((open, failed) => { line.onopen = open; line.onerror = () => failed(new Error('The browser did not answer.')); });
 
@@ -101,8 +109,11 @@ async function startBrowser() {
 /** Closes the browser. Call it once, after the last test. */
 export async function closePhones() {
   if (!browser) return;
-  const { ask, running, folder, line } = await browser;
+  const started = await browser.catch(() => null);
+  if (!started) return; // it never ran, and the tests have said so
+  const { ask, running, folder, line } = started;
   const gone = new Promise((done) => { running.once('exit', done); });
+  setTimeout(running.stop, 10000).unref(); // if it does not go when asked
   process.off('exit', running.stop);
   await ask('Browser.close').catch(() => {});
   await gone;
