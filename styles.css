@@ -850,7 +850,9 @@ form .check { padding-left: 4px; }   /* in line with the labels over the boxes *
 .history { list-style: none; margin: 0 -16px; padding: 0; }
 .history li { position: relative; }
 .history li + li { border-top: 2px solid var(--bg); }
-.history a, .row-button {
+/* A link dressed as a button is left out, or its words would lose their place in
+   the middle. (":where" adds the exception without making the rule stronger.) */
+.history a:where(:not(.button-link)), .row-button {
   position: relative;
   display: block;
   padding: 13px 16px;
@@ -918,7 +920,7 @@ li.detail { padding: 10px 16px; }
 
 /* A list row that leads to another screen: the small arrow at the right says so. */
 .history a.nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.nav-row > div { flex: 1; min-width: 0; }
+.nav-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* A number at the end of such a row ("2 photos waiting"). */
 .count-pill {
   flex: none;
@@ -976,7 +978,7 @@ li.detail { padding: 10px 16px; }
 .card h2.titled { margin-bottom: 10px; }
 /* A row with a circle in front: the words take up all the room that is left. */
 .with-tile, .history a.with-tile { display: flex; align-items: center; gap: 14px; }
-.with-tile > :not(.tile) { flex: 1; min-width: 0; }
+.with-tile > :not(.tile) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* An item switched off in the schedule keeps its picture, but loses its colour. */
 .switched-off .tile { filter: grayscale(1); opacity: 0.6; }
 .switched-off .nav-row > div { color: var(--muted); }
@@ -1154,7 +1156,8 @@ a.hero::after {
 .minor-field input { flex: 1; min-height: 46px; padding-top: 10px; padding-bottom: 10px; }
 .snap-area { margin-bottom: 12px; }
 .snap-area button.wide { margin-top: 0; }
-.inbox-link { display: block; text-align: center; padding: 12px 0 0; }
+/* Small words, but as tall to tap as a button. */
+.inbox-link { display: flex; justify-content: center; align-items: center; min-height: 44px; }
 
 /* ----- Due -----
    An item that is overdue or coming up is a card of its own (.due-row). One
@@ -1182,7 +1185,7 @@ a.hero::after {
   color: inherit;
   font-weight: 400;
 }
-.due-text { flex: 1; min-width: 0; }
+.due-text { flex: 1; min-width: 0; overflow-wrap: anywhere; } /* a very long word breaks rather than push the label off the card */
 /* The card's circle is larger than the one in a slim row. */
 .due-row .tile, .next-due .tile { width: 46px; height: 46px; }
 .due-row .tile .picture, .next-due .tile .picture { width: 27px; height: 27px; }
@@ -1205,7 +1208,6 @@ a.hero::after {
 /* "static" lets its ripple spread over the whole row, under the button. */
 .history .fix-row .due-main { position: static; }
 .fix-row > button { flex: none; min-height: 44px; margin-right: 14px; padding: 0 18px; font-size: 0.9375rem; }
-.fix-row strong { overflow-wrap: anywhere; }
 .fix-urgency { font-weight: 500; color: var(--urgency, var(--muted)); }
 .urgency-urgent { --urgency: var(--overdue); }
 .urgency-soon { --urgency: var(--soon); }

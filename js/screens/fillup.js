@@ -49,7 +49,7 @@ export async function render(root, ctx) {
     root.append(
       el('div', { class: 'card' },
         el('p', {}, 'That fill-up is no longer here.'),
-        el('a', { href: '#summary' }, 'Back to history'))
+        el('a', { href: '#summary', class: 'button-link' }, 'Back to history'))
     );
     return;
   }

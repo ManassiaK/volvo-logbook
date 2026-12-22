@@ -23,7 +23,7 @@ export async function render(root, ctx) {
   const item = ctx.param === 'new' ? null : await get('scheduleItems', ctx.param);
   if (ctx.param !== 'new' && (!item || item.deletedAt)) {
     root.append(el('div', { class: 'card' },
-      el('p', {}, 'That item is no longer here.'), el('a', { href: '#schedule' }, 'Back')));
+      el('p', {}, 'That item is no longer here.'), el('a', { href: '#schedule', class: 'button-link' }, 'Back')));
     return;
   }
   ctx.setTitle(item ? 'Edit item' : 'Add item');

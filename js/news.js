@@ -15,6 +15,10 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 29, date: '2026-12-22', items: [
+    ['Small things put straight', 'The words sit in the middle of the "Enter fill-up" button in the photo inbox. The link to waiting photos on Fill-up, and "Back" where an entry is no longer here, are easier to tap. A very long word in the name of a job no longer pushes its label off the card.'],
+    ['Large sums fit', 'Once a month or year reaches $10,000, the spending table shows whole dollars, so it fits a small phone.'],
+  ] },
   { version: 28, date: '2026-12-22', items: [
     ['Forgotten fill-ups get caught', 'A tank far above your usual MPG is left blank, and the app asks whether you forgot to log one. You can also say the figure is right.'],
     ['Odometer updates in the history', 'They are listed there now, so a mistyped one can be corrected or deleted.'],

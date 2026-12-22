@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  fmtMoney, fmtMiles, fmtMpg, fmtGallons, fmtDate, fmtMonths, fmtInterval, fmtDue, odometerWarning,
+  fmtMoney, spendingCells, fmtMiles, fmtMpg, fmtGallons, fmtDate, fmtMonths, fmtInterval, fmtDue, odometerWarning,
   partWay, parseNumber, toDateField, fromDateField, STATUS_LABEL, URGENCY_LABEL,
 } from '../js/format.js';
 import { URGENCIES, dueStatus } from '../js/calc.js';
@@ -140,4 +140,11 @@ test('parseNumber refuses a decimal comma rather than reading it ten times too b
   assert.ok(Number.isNaN(parseNumber('1,2,3')));
   assert.ok(Number.isNaN(parseNumber('')));
   assert.ok(Number.isNaN(parseNumber('abc')));
+});
+
+test('the spending table shows cents until a total reaches five figures, and then every row still adds up', () => {
+  assert.deepEqual(spendingCells([{ fuel: 45.5, other: 310 }]), [['$45.50', '$310.00', '$355.50']]);
+  assert.deepEqual(spendingCells([{ fuel: 45.5, other: 9954.49 }]), [['$45.50', '$9,954.49', '$9,999.99']]);
+  assert.deepEqual(spendingCells([{ fuel: 100.4, other: 9900.4 }, { fuel: 45.5, other: 0 }]),
+    [['$100', '$9,901', '$10,001'], ['$46', '$0', '$46']]);
 });

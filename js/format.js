@@ -10,6 +10,21 @@ const ok = (n) => typeof n === 'number' && Number.isFinite(n);
 export const fmtMoney = (n) => (ok(n)
   ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   : DASH);
+export const fmtDollars = (n) => (ok(n) ? `$${Math.round(n).toLocaleString('en-US')}` : DASH);
+
+/**
+ * The spending table: fuel, other and total of each month or year, as text.
+ * From five figures on, cents say nothing and the columns no longer fit a small
+ * phone, so then the whole table is in dollars. The total is the figure printed
+ * above the chart, and "other" is what is left of it, so that each row adds up.
+ */
+export function spendingCells(columns) {
+  const large = columns.some((m) => m.fuel + m.other >= 10000);
+  return columns.map(({ fuel, other }) => (large
+    ? [fmtDollars(fuel), fmtDollars(Math.round(fuel + other) - Math.round(fuel)), fmtDollars(fuel + other)]
+    : [fmtMoney(fuel), fmtMoney(other), fmtMoney(fuel + other)]));
+}
+
 export const fmtMiles = (n) => (ok(n) ? Math.round(n).toLocaleString('en-US') : DASH);
 export const fmtMpg = (n) => (ok(n) ? n.toFixed(1) : DASH);
 export const fmtGallons = (n) =>

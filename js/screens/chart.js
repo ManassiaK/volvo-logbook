@@ -18,7 +18,7 @@ import { startOf, firstMonthOf, rangesToOffer, pickRange } from '../ranges.js';
 import { emptyState } from '../drawings.js';
 import { insights } from '../insights.js';
 import { insightRows } from '../insightrows.js';
-import { fmtDate, fmtMoney, fmtMpg } from '../format.js';
+import { fmtDate, fmtMoney, fmtDollars, spendingCells, fmtMpg } from '../format.js';
 
 export const title = 'Chart';
 export const tab = 'summary';
@@ -105,8 +105,6 @@ const chartTop = (label, value, unit, detail) => [
   detail && el('div', { class: 'hero-detail' }, detail),
 ];
 
-const wholeDollars = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
-
 // The words for one month's column. With more than a year on show the same
 // month comes round twice, so the year goes with it ("Nov 26").
 function nameMonth(m, withYear) {
@@ -157,13 +155,14 @@ const CHARTS = {
           ? yearlySpending(months).map((y) => ({ ...y, label: y.year, longLabel: y.year }))
           : months.map((m) => nameMonth(m, months.length > 12));
         const latest = columns[columns.length - 1];
+        const cells = spendingCells(columns);
         return {
           chart: [
-            ...chartTop(latest ? latest.longLabel : 'Spending', latest ? wholeDollars(latest.fuel + latest.other) : '—'),
-            columnChart({ months: columns, format: wholeDollars, name: `Spending by ${unit}` }),
+            ...chartTop(latest ? latest.longLabel : 'Spending', latest ? fmtDollars(latest.fuel + latest.other) : '—'),
+            columnChart({ months: columns, format: fmtDollars, name: `Spending by ${unit}` }),
           ],
           table: dataTable([unit === 'year' ? 'Year' : 'Month', 'Fuel', 'Other', 'Total'],
-            columns.map((m) => [m.longLabel, fmtMoney(m.fuel), fmtMoney(m.other), fmtMoney(m.fuel + m.other)]).reverse()),
+            columns.map((m, i) => [m.longLabel, ...cells[i]]).reverse()),
         };
       },
     };

@@ -36,7 +36,7 @@ import { deleteEntry } from './service.js';
 import { deleteReading } from './reading.js';
 import { PAPERS_ID } from '../cardetails.js';
 import {
-  fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtMpg, toDateField, STATUS_LABEL,
+  fmtDate, fmtDue, fmtGallons, fmtMiles, fmtMoney, fmtDollars, fmtMpg, toDateField, STATUS_LABEL,
 } from '../format.js';
 
 export const title = 'Summary';
@@ -237,7 +237,7 @@ function numberCards(fillups, services, { fuelOnly, allIn, totalMiles }) {
   return el('div', { class: 'headline' },
     numberCard({
       label: 'Spending', href: month && '#chart/spending',
-      value: month ? `$${Math.round(total(month)).toLocaleString('en-US')}` : '—',
+      value: month ? fmtDollars(total(month)) : '—',
       detail: month ? [`in ${monthName}`, gapThisMonth].filter(Boolean).join(' · ') : 'Nothing yet.',
       sketch: months.length > 1 && columnSketch(months.slice(-8).map(total), 140, 44),
     }),

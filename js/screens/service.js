@@ -260,6 +260,6 @@ function notFound(root, backTo, message = 'That record is no longer here.') {
   root.append(
     el('div', { class: 'card' },
       el('p', {}, message),
-      el('a', { href: backTo }, 'Back'))
+      el('a', { href: backTo, class: 'button-link' }, 'Back'))
   );
 }

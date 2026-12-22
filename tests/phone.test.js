@@ -33,17 +33,7 @@ async function phoneWith(logbook, options) {
 
 // Faults that are known and not put right yet, so that a new one stands out.
 // A line here that no longer happens fails the test too: take it out.
-const KNOWN = [
-  // The words are fine to read, only a small target for a thumb.
-  /^fillup: the button "\d photos? waiting in the inbox" is too small to tap/,
-  /^[\w/]+: the button "Back( to history)?" is too small to tap/, // on the "no longer here" pages
-  // Its words sit at the top of the button: ".history a" in styles.css undoes what centres them.
-  /^inbox: "Enter fill-up" is 13 pixels too high in its button/,
-  // One very long word with no space in it, as the name of a job on the schedule.
-  /^(due|setup|schedule): "(Lambdasonden\w+|Overdue|every [\w, ]+)" (sticks out|is cut off at the side)/,
-  // Spending of five figures in one month, on the smallest phone.
-  /^chart\/spending: "(Total|\$[\d,.]+)" is cut off at the side/,
-];
+const KNOWN = [];
 const seenKnown = new Set();
 
 async function sweep(which, logbook, options) {

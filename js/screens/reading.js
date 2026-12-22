@@ -24,7 +24,7 @@ export async function render(root, ctx) {
   if (!reading || reading.deletedAt) {
     root.append(el('div', { class: 'card' },
       el('p', {}, 'That odometer update is no longer here.'),
-      el('a', { href: '#summary' }, 'Back to history')));
+      el('a', { href: '#summary', class: 'button-link' }, 'Back to history')));
     return;
   }
   const others = (await loadReadings()).filter((r) => r.id !== reading.id);

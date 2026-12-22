@@ -97,5 +97,5 @@ export function openProblemSheet() {
 
 /** Shown instead of the form when there is nothing left to edit. */
 function gone(root, message, href, label) {
-  root.append(el('div', { class: 'card' }, el('p', {}, message), el('a', { href }, label)));
+  root.append(el('div', { class: 'card' }, el('p', {}, message), el('a', { href, class: 'button-link' }, label)));
 }
