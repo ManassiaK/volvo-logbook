@@ -886,18 +886,20 @@ form .check { padding-left: 4px; }   /* in line with the labels over the boxes *
    off, so the corners are painted over in the page's colour instead: this is
    an empty box over the row, with a thick shadow that is cut off at the row's
    edges, so that only the four corners of it are left to see. The corners at
-   the two ends of a list belong to the card. */
+   the two ends of a list belong to the card.
+   Towards a gap it is cut off one pixel late. Rows do not always start on a
+   whole pixel, and cut off exactly at the edge a faint line was left there. */
 .history li::after {
   content: "";
   position: absolute;
   inset: 0;
   box-shadow: 0 0 0 20px var(--bg);
-  clip-path: inset(0);
+  clip-path: inset(var(--above, 0px) 0 var(--below, 0px));
   pointer-events: none;
   transition: border-radius 0.35s var(--spring);
 }
-.history li + li::after { border-top-left-radius: var(--corner); border-top-right-radius: var(--corner); }
-.history li:not(:last-child)::after { border-bottom-left-radius: var(--corner); border-bottom-right-radius: var(--corner); }
+.history li + li::after { --above: -1px; border-top-left-radius: var(--corner); border-top-right-radius: var(--corner); }
+.history li:not(:last-child)::after { --below: -1px; border-bottom-left-radius: var(--corner); border-bottom-right-radius: var(--corner); }
 .history li:has(a.pressed:not(.button-link), .row-button.pressed) { --corner: 16px; }
 /* A link dressed as a button is left out, or its words would lose their place in
    the middle. (":where" adds the exception without making the rule stronger.) */

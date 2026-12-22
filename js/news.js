@@ -15,6 +15,9 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 32, date: '2026-12-22', items: [
+    ['Cleaner corners', 'A pressed row in a list no longer shows a faint line at its corners.'],
+  ] },
   { version: 31, date: '2026-12-22', items: [
     ['Buttons react to your finger', 'A button turns squarer while you press it and springs back when you let go. A row in a list turns rounder. If your phone is set to reduce motion, they keep their shape.'],
   ] },

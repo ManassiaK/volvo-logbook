@@ -186,13 +186,19 @@ look('with movement on, screens end up exactly where they do without', async () 
 look('a pressed button turns squarer and a pressed row rounder, and both change back', async () => {
   const phone = await phoneWith('fillLogbook', { moving: true });
   const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
-  // How round the top left corner of something is, in pixels.
-  const corner = (what, part = null) => phone.run((selector, pseudo) =>
-    Math.round(parseFloat(getComputedStyle(document.querySelector(selector), pseudo).borderTopLeftRadius)), what, part);
+  // How round the top left corner of something is, in pixels, once it has
+  // stopped moving. It springs a little too far first, so it passes the right
+  // number on its way.
+  const corner = (what, part = null) => phone.run((selector, pseudo) => {
+    const el = document.querySelector(selector);
+    if (el.getAnimations({ subtree: true }).some((move) => move.transitionProperty?.startsWith('border-'))) return 'moving';
+    return Math.round(parseFloat(getComputedStyle(el, pseudo).borderTopLeftRadius));
+  }, what, part);
   const settles = async (at, ...what) => {
     const until = Date.now() + 3000;
-    while (await corner(...what) !== at && Date.now() < until) await pause(30);
-    assert.equal(await corner(...what), at, what[0]);
+    let is = await corner(...what);
+    while (is !== at && Date.now() < until) { await pause(30); is = await corner(...what); }
+    assert.equal(is, at, what[0]);
   };
 
   await phone.go('fillup');
