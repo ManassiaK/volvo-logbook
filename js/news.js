@@ -15,6 +15,9 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 37, date: '2026-12-22', items: [
+    ['The page stays put while you type', 'Tapping Gallons or Total paid no longer pushes the screen up, so you can watch the dial move. A page only moves now if the box you tapped would be behind the keyboard.'],
+  ] },
   { version: 36, date: '2026-12-22', items: [
     ['A dial that comes alive', 'The dial on Fill-up is much larger. Open the app and the needle sweeps right across, like the gauges in a car when you turn the key.'],
     ['Your MPG while you type', 'Type the odometer and the gallons, and the needle swings to this tank\'s MPG and says how it compares with your usual. It waits until the numbers make sense.'],

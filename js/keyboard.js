@@ -7,6 +7,13 @@
 // until its Save button is clear of the keys. It also makes sure that the box
 // being typed in, and a red message if the form has one, are not behind them.
 //
+// Otherwise nothing should move. Left to itself, an iPhone slides the whole
+// page, title and all, until the box you tapped is in the middle of what is
+// left above the keyboard, even if it was in plain sight already. On Fill-up
+// that pushed the dial off the top. It leaves the page alone if the app puts
+// the cursor in the box itself and says "preventScroll", so for a form that is
+// what happens here. Should the page slide all the same, it is put back.
+//
 // How it knows where the keyboard is: the browser reports the part of the
 // page that can really be seen (the "visual viewport"). When a keyboard
 // slides up, that part gets shorter.
@@ -41,6 +48,12 @@ export function keyboardState({ pageHeight, viewHeight, viewTop = 0, scale = 1 }
   return { up, height: up ? hidden : 0, edge: viewTop + viewHeight };
 }
 
+// The boxes that bring up the keyboard, on a form of the screen itself. A panel
+// rises above the keyboard on its own (sheet.js), and a search box has no Save
+// button to reach.
+const isFormBox = (node) => node instanceof Element && Boolean(node.form) && !node.closest('.sheet') &&
+  node.matches('input[type="text"], input[type="password"], textarea');
+
 /** Called once by app.js. Does nothing in a browser that cannot say where the keyboard is. */
 export function startKeyboardRoom() {
   const view = window.visualViewport;
@@ -50,20 +63,27 @@ export function startKeyboardRoom() {
   const header = document.querySelector('.app-header');
 
   let shown = []; // the box and the message that were last brought into sight
+  let finger = null; // where and when the finger now on the screen came down
 
   // Runs whenever the keyboard, the cursor or the page may have moved.
   function update() {
     const { up, height, edge } = keyboardState({
       pageHeight: window.innerHeight, viewHeight: view.height, viewTop: view.offsetTop, scale: view.scale,
     });
-    // Only for a form on the screen itself. A panel rises above the keyboard
-    // on its own (sheet.js), and a search box has no Save button to reach.
     const field = document.activeElement;
     const form = up && field && !field.closest('.sheet') ? field.form : null;
     // styles.css uses these two to make the room.
     page.classList.toggle('keyboard-up', Boolean(form));
     if (!form) { shown = []; return; }
     page.style.setProperty('--keyboard', `${Math.round(height)}px`);
+
+    // The phone slid the page: put it back. That counts as a "scroll" of the
+    // view, so this function runs again, and then finds the page in its place.
+    if (view.offsetTop > 1 && !finger) {
+      shown = [];
+      window.scrollTo(0, 0);
+      return;
+    }
 
     // Bring the box and the message into sight, but only once for each, so
     // that the page can still be dragged about by hand afterwards.
@@ -77,6 +97,35 @@ export function startKeyboardRoom() {
     const spare = box.getBoundingClientRect().top - bottomOf(header) - 10;
     scroller.scrollTop += Math.min(hidden, spare);
   }
+
+  // A tap on a box: the app puts the cursor in it, so that the page stays put.
+  document.addEventListener('touchstart', (event) => {
+    const { clientX: x, clientY: y } = event.touches[0];
+    finger = { x, y, at: event.timeStamp, alone: event.touches.length === 1 };
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { finger = null; });
+  document.addEventListener('touchend', (event) => {
+    const began = finger;
+    finger = null;
+    const box = event.target;
+    if (!began?.alone || !event.cancelable || !isFormBox(box)) return;
+    // A drag, or a finger held down to select something, is not a tap.
+    const { clientX, clientY } = event.changedTouches[0];
+    if (Math.hypot(clientX - began.x, clientY - began.y) > 10 || event.timeStamp - began.at > 400) return;
+    // Two cases are left to the phone, which puts the cursor where the finger
+    // was: the box you are typing in already, and one with words in it. In a
+    // number the end is the best place, as the last digits are what change.
+    if (box === document.activeElement && page.classList.contains('keyboard-up')) return;
+    if (box.value && !box.inputMode) return;
+    event.preventDefault();
+    box.focus({ preventScroll: true });
+    box.setSelectionRange(box.value.length, box.value.length);
+  });
+  // The same for the arrows above the keyboard, which go from box to box.
+  document.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    if (page.classList.contains('keyboard-up') && isFormBox(next)) next.focus({ preventScroll: true });
+  });
 
   view.addEventListener('resize', update);
   view.addEventListener('scroll', update);

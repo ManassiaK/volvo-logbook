@@ -72,11 +72,16 @@ export function placeOf(what) {
   el ??= [...layer.querySelectorAll('button, a, label, summary')]
     .find((node) => isShown(node) && (node.innerText.replace(/\s+/g, ' ').trim() === what || node.getAttribute('aria-label') === what));
   if (!el) throw new Error(`There is no "${what}" to tap.`);
-  el.scrollIntoView({ block: 'center' });
-  const box = el.getBoundingClientRect();
-  const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
-  const hit = document.elementFromPoint(x, y);
-  if (!hit || !(el.contains(hit) || hit.contains(el))) throw new Error(`"${what}" cannot be tapped: ${hit ? `"${wordsOf(hit)}"` : 'nothing'} is there.`);
+  const middle = () => {
+    const box = el.getBoundingClientRect();
+    const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+    return { x, y, hit: document.elementFromPoint(x, y) };
+  };
+  const free = ({ hit }) => hit && (el.contains(hit) || hit.contains(el));
+  // What is in sight is tapped where it is. Otherwise the page is scrolled first.
+  if (!free(middle())) el.scrollIntoView({ block: 'center' });
+  const { x, y, hit } = middle();
+  if (!free({ hit })) throw new Error(`"${what}" cannot be tapped: ${hit ? `"${wordsOf(hit)}"` : 'nothing'} is there.`);
   return { x, y };
 }
 

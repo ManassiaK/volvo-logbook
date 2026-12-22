@@ -34,6 +34,47 @@ const CLOCK = `{
   };
 }`;
 
+// What Safari does when a box gets the cursor: it slides the whole page until
+// the box is in the middle of what is left above the keyboard, unless it got
+// the cursor from focus({ preventScroll: true }). Chrome does not, so this
+// pretends. (Read from WebKit's own code: _zoomToRevealFocusedElement.) The
+// page is only told that it has been moved; nothing is drawn differently.
+// Panels are left out, as they go by where the keyboard is, wherever that is.
+const SLIDING = `{
+  const keys = globalThis.pretendKeyboard = { height: 0, slides: 0 };
+  let calm = false; // did the box with the cursor get it without a slide?
+  let asked = false;
+  const tell = (what, value) => Object.defineProperty(visualViewport, what, { value, configurable: true });
+  const move = (to) => { tell('offsetTop', to); visualViewport.dispatchEvent(new Event('scroll')); };
+  const slide = () => {
+    const box = document.activeElement;
+    if (calm || !keys.height || !box.matches('input, textarea') || box.closest('.sheet')) return;
+    const { top, bottom } = box.getBoundingClientRect();
+    const to = Math.min(keys.height, Math.max(0, (top + bottom) / 2 - (innerHeight - keys.height) / 2));
+    if (to < 1) return;
+    keys.slides += 1;
+    move(to);
+  };
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (options) {
+    asked = Boolean(options?.preventScroll);
+    if (this === document.activeElement) calm = asked;
+    focus.call(this, options);
+    asked = false;
+  };
+  addEventListener('focusin', () => { calm = asked; slide(); }, true);
+  // A tap the app leaves to the phone, on a box that has the cursor already.
+  addEventListener('mousedown', (event) => { if (event.target === document.activeElement && !keys.height) calm = false; }, true);
+  globalThis.scrollTo = () => { if (visualViewport.offsetTop) move(0); };
+  keys.show = (height) => {
+    keys.height = height;
+    tell('height', innerHeight - height);
+    tell('offsetTop', 0);
+    visualViewport.dispatchEvent(new Event('resize'));
+    slide();
+  };
+}`;
+
 const PLACES = [
   process.env.CHROME,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -172,6 +213,7 @@ export async function openPhone({ size = IPHONE, dark = false, moving = false } 
       { name: 'prefers-reduced-motion', value: moving ? 'no-preference' : 'reduce' }, // still, so that nothing is caught half way
     ] }),
     ask('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK }),
+    ask('Page.addScriptToEvaluateOnNewDocument', { source: SLIDING }),
   ]);
 
   /** Runs a function on the page. It sees only what it is handed. */
@@ -225,6 +267,7 @@ export async function openPhone({ size = IPHONE, dark = false, moving = false } 
     /**
      * Brings up a pretend keyboard: the page is told that this much of it is
      * covered, as a phone does, and a grey box shows where. 0 puts it away.
+     * SLIDING, above, is what else a phone does then.
      */
     async keyboard(tall) {
       await run((height) => {
@@ -235,8 +278,7 @@ export async function openPhone({ size = IPHONE, dark = false, moving = false } 
           keys.style = `position:fixed;inset:auto 0 0;height:${height}px;background:#c8ccd4;z-index:99`;
           document.body.append(keys);
         }
-        Object.defineProperty(visualViewport, 'height', { value: innerHeight - height, configurable: true });
-        visualViewport.dispatchEvent(new Event('resize'));
+        window.pretendKeyboard.show(height);
       }, tall);
       await eyes('settled');
     },

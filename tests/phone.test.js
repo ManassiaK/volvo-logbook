@@ -145,6 +145,55 @@ look('a fill-up by thumb: nothing that matters stays behind the keyboard', async
   await phone.close();
 });
 
+look('typing a fill-up never moves the page, so the dial stays in sight', async () => {
+  await Promise.all([336, 400].map(async (keys) => { // the keyboard alone, and with a tall strip on top
+    const phone = await phoneWith('fillLogbook');
+    await phone.go('fillup');
+    const now = () => phone.run(() => ({
+      dial: document.querySelector('.dial').getBoundingClientRect().top,
+      slides: window.pretendKeyboard.slides,
+      cursor: `${document.activeElement.id} ${document.activeElement.selectionStart}`,
+    }));
+    const { dial } = await now();
+    const still = async (cursor) => assert.deepEqual(await now(), { dial, slides: 0, cursor });
+
+    // Each box as the first one tapped. Odometer has the cursor already then,
+    // but no keyboard yet, and its cursor goes to the end of the number.
+    for (const box of ['odometer', 'gallons', 'total']) {
+      await phone.tap(`#${box}`);
+      await phone.keyboard(keys);
+      await still(box === 'odometer' ? 'odometer 6' : `${box} 0`);
+      await phone.keyboard(0);
+      await phone.run(() => document.activeElement.blur()); // as the checkmark does
+    }
+
+    // From box to box: by tapping, and with the arrows above the keyboard.
+    await phone.tap('#odometer');
+    await phone.keyboard(keys);
+    await phone.tap('#total');
+    await still('total 0');
+    await phone.run(() => document.querySelector('#gallons').focus());
+    await still('gallons 0');
+    await phone.close();
+  }));
+});
+
+look('if the phone slides the page all the same, it is put back, and the box is still in sight', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.go('service/new');
+  await phone.run(() => document.querySelector('#cost').focus()); // not a tap, so nothing stops it
+  await phone.keyboard(400);
+  const { slides, offset, bottom } = await phone.run(() => ({
+    slides: window.pretendKeyboard.slides,
+    offset: visualViewport.offsetTop,
+    bottom: document.querySelector('#cost').getBoundingClientRect().bottom,
+  }));
+  assert.ok(slides > 0, 'the pretend phone did not slide the page, so this proves nothing');
+  assert.equal(offset, 0);
+  assert.ok(bottom < IPHONE.height - 400);
+  await phone.close();
+});
+
 look('a box low on a form comes up above the keyboard, and so does its message', async () => {
   const phone = await phoneWith('fillLogbook');
   const KEYS = 400;

@@ -20,7 +20,7 @@ Logging must take about ten seconds, and forgetting to log must never break anyt
 
 ## Screens
 
-Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a count, in the app's colour, of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, a chart, the schedule, the inbox) grows out of the row or card that was tapped, shows a back arrow beside its title, and shrinks into its place again on the way back, returning to where the list had been scrolled to. Nothing is added on top of the keyboard, whose own checkmark puts it away; while it is up, a form can be scrolled until its Save button is clear of it.
+Four tabs. The Due tab carries a red count of overdue items plus urgent problems, and the Settings tab a count, in the app's colour, of photos waiting in the inbox; neither shows at zero. A screen reached from inside another (an entry, a chart, the schedule, the inbox) grows out of the row or card that was tapped, shows a back arrow beside its title, and shrinks into its place again on the way back, returning to where the list had been scrolled to. Nothing is added on top of the keyboard, whose own checkmark puts it away. Tapping a box moves the page only if the keyboard would cover it. While the keyboard is up, a form can be scrolled until its Save button is clear of it.
 
 Lists and overviews open with a large title that shrinks into a slim bar as they scroll. Fill-up and the other forms keep the slim one, so that Save stays within reach.
 
