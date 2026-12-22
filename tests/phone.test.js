@@ -1,0 +1,280 @@
+// Tests that look at the app: it is opened in a real browser shaped like the
+// owner's phone (helpers/phone.js), and every screen is checked for what a
+// person would notice (helpers/eyes.js). Words cut off, things on top of each
+// other, buttons too small for a thumb, pale text, and pictures that are no
+// longer the same as the approved ones in tests/pictures/.
+//
+// After changing how something looks on purpose:
+//
+//   npm run pictures      takes the approved pictures again
+//
+// and look through them before committing: they are the only thing that says
+// what the app should look like.
+
+import { describe, test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { ADDRESSES } from './helpers/logbook.js';
+import { openPhone, closePhones, noBrowser, IPHONE, SMALL_PHONE } from './helpers/phone.js';
+
+// Several phones at a time, or this would take a minute.
+const LOOKS = []; // run at the end of this file
+const look = (name, work) => { LOOKS.push([name, work]); };
+
+/** Opens a phone with a logbook on it. */
+async function phoneWith(logbook, options) {
+  const phone = await openPhone(options);
+  if (logbook) await phone.fill(logbook);
+  return phone;
+}
+
+// ---------- every screen ----------
+
+// Faults that are known and not put right yet, so that a new one stands out.
+// A line here that no longer happens fails the test too: take it out.
+const KNOWN = [
+  // The words are fine to read, only a small target for a thumb.
+  /^fillup: the button "\d photos? waiting in the inbox" is too small to tap/,
+  /^[\w/]+: the button "Back( to history)?" is too small to tap/, // on the "no longer here" pages
+  // Its words sit at the top of the button: ".history a" in styles.css undoes what centres them.
+  /^inbox: "Enter fill-up" is 13 pixels too high in its button/,
+  // One very long word with no space in it, as the name of a job on the schedule.
+  /^(due|setup|schedule): "(Lambdasonden\w+|Overdue|every [\w, ]+)" (sticks out|is cut off at the side)/,
+  // Spending of five figures in one month, on the smallest phone.
+  /^chart\/spending: "(Total|\$[\d,.]+)" is cut off at the side/,
+];
+const seenKnown = new Set();
+
+async function sweep(which, logbook, options) {
+  const phone = await phoneWith(logbook, options);
+  const found = [];
+  for (const address of ADDRESSES) {
+    await phone.go(address);
+    for (const fault of await phone.faults()) {
+      const known = KNOWN.findIndex((words) => words.test(`${address}: ${fault}`));
+      if (known >= 0) seenKnown.add(known);
+      else found.push(`${which}, ${address}: ${fault}`);
+    }
+  }
+  await phone.close();
+  assert.deepEqual(found, []);
+  assert.deepEqual(phone.complaints, []); // nothing went wrong behind the scenes either
+}
+
+look('nothing is cut off, covered or too small, on any screen', async () => {
+  await Promise.all([
+    sweep('with an empty logbook', null),
+    sweep('with a full one', 'fillLogbook'),
+    sweep('with awkwardly long words and large figures', 'fillAwkwardly'),
+    sweep('on the smallest iPhone', 'fillLogbook', { size: SMALL_PHONE }),
+    sweep('on the smallest iPhone, with awkward words', 'fillAwkwardly', { size: SMALL_PHONE }),
+  ]);
+  assert.deepEqual(KNOWN.filter((_, i) => !seenKnown.has(i)), [], 'these are put right: take them out of KNOWN');
+});
+
+look('all text can be read, in every colour, light and dark', async () => {
+  const found = [];
+  await Promise.all(['light', 'dark'].map(async (theme) => {
+    const phone = await phoneWith('fillLogbook');
+    for (const colour of await phone.run(() => window.look.colours.map(([key]) => key))) {
+      await phone.run((t, c) => { window.look.setTheme(t); window.look.setColour(c); }, theme, colour);
+      for (const address of ['fillup', 'due', 'summary', 'settings', 'chart/mpg', 'chart/spending', 'service/s1']) {
+        await phone.go(address);
+        const picture = (await phone.picture({ scale: 3 })).toString('base64');
+        for (const fault of await phone.eyes('hardToRead', picture, 3)) found.push(`${theme} ${colour}, ${address}: ${fault}`);
+      }
+    }
+    await phone.close();
+  }));
+  assert.deepEqual(found, []);
+});
+
+look('the blank Fill-up screen fits without scrolling, notch and all', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.go('fillup');
+  assert.equal(await phone.eyes('wholeHeight'), IPHONE.height);
+  await phone.close();
+});
+
+look('the app\'s own lettering is what is on the screen', async () => {
+  const phone = await phoneWith(null);
+  const { root } = await phone.ask('DOM.getDocument');
+  await phone.ask('CSS.enable');
+  const { nodeId } = await phone.ask('DOM.querySelector', { nodeId: root.nodeId, selector: '#screen-title' });
+  const { fonts } = await phone.ask('CSS.getPlatformFontsForNode', { nodeId });
+  assert.equal(fonts.length, 1);
+  assert.match(fonts[0].familyName, /^Google Sans Flex/);
+  assert.equal(fonts[0].isCustomFont, true); // the file that comes with the app
+  await phone.close();
+});
+
+// ---------- by touch ----------
+
+look('a fill-up by thumb: the Save bar sits on the keyboard, and saves', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.go('fillup');
+  await phone.tap('#odometer');
+  await phone.run(() => document.activeElement.select());
+  await phone.type('111650');
+  await phone.tap('#total');
+  await phone.type('36.5');
+  const KEYS = 336;
+  await phone.keyboard(KEYS);
+  const where = (what) => phone.run((selector) => {
+    const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+    return { top, bottom };
+  }, what);
+  const bar = await where('.keyboard-bar');
+  assert.equal(Math.round(bar.bottom), IPHONE.height - KEYS); // no gap, and not under the keys
+  assert.ok((await where('#total')).bottom <= bar.top, 'the box being typed in is behind the bar');
+
+  // Gallons were forgotten. The bar says so, where the form's own message is out of sight.
+  await phone.tap('.keyboard-bar button');
+  assert.match(await phone.run(() => document.querySelector('.keyboard-bar').innerText), /Enter the gallons/);
+  assert.equal(await phone.run(() => document.activeElement.id), 'gallons');
+  await phone.type('10.2');
+  await phone.tap('.keyboard-bar button');
+  await phone.keyboard(0);
+  await phone.sees(/Saved .*\$3\.58\/gal/);
+  await phone.close();
+});
+
+look('a panel slides up above the keyboard, and closes after saving', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.go('due');
+  await phone.tap('Update');
+  assert.deepEqual(await phone.faults(), []);
+  await phone.keyboard(336);
+  const bottom = await phone.run(() => document.querySelector('dialog button[type="submit"]').getBoundingClientRect().bottom);
+  assert.ok(bottom <= IPHONE.height - 336, 'Save is behind the keyboard');
+  await phone.run(() => document.activeElement.select());
+  await phone.type('111555');
+  await phone.tap('dialog button[type="submit"]');
+  await phone.keyboard(0);
+  assert.equal(await phone.run(() => document.querySelector('dialog')), null);
+  await phone.sees(/Odometer: 111,555 mi, read Jun 15, 2026/);
+  await phone.close();
+});
+
+look('swiping a row away deletes it, and Undo brings it back', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.go('summary');
+  await phone.tap('details summary');
+  const there = () => phone.run(() => Boolean(document.querySelector('a[href="#fillup/part"]')));
+  assert.equal(await there(), true);
+  await phone.swipe('a[href="#fillup/part"]', -40);
+  assert.equal(await there(), true); // not far enough
+  await phone.swipe('a[href="#fillup/part"]', -260);
+  await phone.sees(/7 fill-ups/);
+  assert.equal(await there(), false);
+  await phone.tap('Undo');
+  await phone.sees(/8 fill-ups/);
+  assert.equal(await there(), true);
+  await phone.close();
+});
+
+look('with movement on, screens end up exactly where they do without', async () => {
+  const phone = await phoneWith('fillLogbook', { moving: true });
+  const still = await phoneWith('fillLogbook');
+  const places = [['fillup', null], ['due', '.tab-bar a[href="#due"]'], ['service/done/sched-oil', 'a[href="#service/done/sched-oil"]'], ['due', '#back'], ['settings', '.tab-bar a[href="#settings"]']];
+  for (const [address, tap] of places) {
+    if (tap) { await phone.tap(tap); await still.tap(tap); } else { await phone.go(address); await still.go(address); }
+    await phone.run(() => new Promise((done) => { setTimeout(done, 1000); })); // figures have counted up
+    const pictures = [];
+    for (const one of [phone, still]) {
+      assert.equal(await one.run(() => location.hash), `#${address}`);
+      await one.eyes('pose');
+      pictures.push((await one.picture()).toString('base64'));
+    }
+    const { changed } = await phone.eyes('compare', ...pictures);
+    assert.ok(changed < 10, `${address}: ${changed} squares differ`);
+  }
+  await Promise.all([phone.close(), still.close()]);
+});
+
+look('once opened, the app opens again with no signal', async () => {
+  const phone = await phoneWith('fillLogbook');
+  await phone.run(async () => { await navigator.serviceWorker.ready; }); // everything is saved
+  await phone.go('due');
+  phone.loseSignal();
+  await phone.ask('Network.clearBrowserCache');
+  await phone.load({ again: true });
+  await phone.sees(/Coolant leak/);
+  await phone.go('chart/price');
+  await phone.sees(/Last paid/);
+  await phone.close();
+});
+
+// ---------- pictures ----------
+
+const APPROVED = new URL('pictures/', import.meta.url);
+const CHANGED = new URL('pictures/changed/', import.meta.url);
+const approving = process.argv.includes('approve');
+// Squares of 4 by 4 that may differ. Two computers never draw letters quite alike.
+const ALLOWED = 12;
+
+// Which logbook, light or dark, which screen, and anything to do there first.
+const PICTURES = [
+  ...ADDRESSES.filter((address) => address !== 'news').map((address) => ({ address })), // What's new is new every time
+  ...['fillup', 'due', 'summary', 'settings', 'chart/spending', 'service/s1'].map((address) => ({ address, dark: true })),
+  ...['fillup', 'due', 'summary', 'inbox', 'chart/mpg'].map((address) => ({ address, empty: true })),
+  { address: 'due', name: 'panel', first: async (phone) => { await phone.tap('Update'); await phone.keyboard(336); }, whole: false },
+  { address: 'due', name: 'add menu', first: (phone) => phone.tap('.add-button'), whole: false },
+  { address: 'fillup', name: 'keyboard', first: async (phone) => { await phone.tap('#total'); await phone.keyboard(336); }, whole: false },
+];
+const nameOf = ({ address, dark, empty, name }) => [address.replaceAll('/', '-'), name, empty && 'empty', dark && 'dark'].filter(Boolean).join(' ');
+
+look('every screen looks like its approved picture', async (t) => {
+  // Windows, Linux and a Mac each draw letters a little thicker or thinner, so
+  // pictures only say anything on the kind of computer that took them.
+  const takenOn = new URL('taken-on.txt', APPROVED);
+  if (!approving && readFileSync(takenOn, 'utf8').trim() !== process.platform) {
+    t.skip('the approved pictures were taken on another kind of computer');
+    return;
+  }
+  rmSync(CHANGED, { recursive: true, force: true });
+  mkdirSync(approving ? APPROVED : CHANGED, { recursive: true });
+  const have = readdirSync(APPROVED).filter((file) => file.endsWith('.webp'));
+  if (approving) {
+    for (const file of have) rmSync(new URL(file, APPROVED));
+    writeFileSync(takenOn, `${process.platform}\n`);
+  }
+  const different = [];
+
+  // Three phones share the work: light, dark, and one with nothing on it.
+  await Promise.all([{}, { dark: true }, { empty: true }].map(async ({ dark = false, empty = false }) => {
+    const phone = await phoneWith(empty ? null : 'fillLogbook', { dark });
+    for (const picture of PICTURES.filter((one) => Boolean(one.dark) === dark && Boolean(one.empty) === empty)) {
+      const name = nameOf(picture);
+      await phone.go(picture.address);
+      if (picture.first) await picture.first(phone);
+      await phone.eyes('pose');
+      const file = new URL(`${name}.webp`, APPROVED);
+      const now = await phone.picture({ whole: picture.whole ?? true, format: approving ? 'webp' : 'png' });
+      if (approving) {
+        writeFileSync(file, now);
+      } else if (!have.includes(`${name}.webp`)) {
+        different.push(`${name}: has no approved picture`);
+      } else {
+        const { changed, sheet } = await phone.eyes('compare', readFileSync(file, 'base64'), now.toString('base64'), ALLOWED);
+        if (sheet) {
+          writeFileSync(new URL(`${name}.png`, CHANGED), Buffer.from(sheet, 'base64'));
+          different.push(`${name}: ${changed} squares differ`);
+        }
+      }
+      if (picture.first) await phone.load(); // whatever was opened is shut again
+    }
+    await phone.close();
+  }));
+  if (approving) return;
+  for (const file of have) if (!PICTURES.some((one) => `${nameOf(one)}.webp` === file)) different.push(`${file}: no such picture any more`);
+  if (different.length === 0) rmSync(CHANGED, { recursive: true, force: true });
+  assert.deepEqual(different, [],
+    `\nBefore, after and where, side by side, in ${fileURLToPath(CHANGED)}\nIf it was meant to change: npm run pictures\n`);
+});
+
+describe('looking at the app', { skip: noBrowser, concurrency: 4 }, () => {
+  after(closePhones);
+  for (const [name, work] of LOOKS) test(name, work);
+});

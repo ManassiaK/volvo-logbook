@@ -4,7 +4,8 @@
 // Why it exists: browsers refuse to load JavaScript modules (and, later, the
 // service worker) from a file opened by double-clicking. They need a real
 // http:// address. This serves the project folder at one, using nothing but
-// what ships with Node. It is not part of the app and is never uploaded.
+// what ships with Node. It is not part of the app. The tests that open the app
+// in a browser use it too (tests/helpers/phone.js).
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -12,7 +13,6 @@ import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const PORT = Number(process.env.PORT) || 8000;
 
 // Tells the browser what kind of file it is receiving.
 const TYPES = {
@@ -28,7 +28,7 @@ const TYPES = {
   '.ics': 'text/calendar',
 };
 
-createServer(async (req, res) => {
+async function answer(req, res) {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if (path.endsWith('/')) path += 'index.html';
@@ -50,6 +50,20 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
   }
-}).listen(PORT, () => {
-  console.log(`Volvo Logbook running at http://localhost:${PORT}`);
+}
+
+/** Starts one at a port, or at any free one for 0. Gives its address, and a way to stop it. */
+export const serve = (port) => new Promise((ready, failed) => {
+  const server = createServer(answer);
+  server.once('error', failed);
+  server.listen(port, () => ready({
+    address: `http://localhost:${server.address().port}`,
+    stop: () => { server.closeAllConnections(); server.close(); },
+  }));
 });
+
+// Only when run by hand, not when a test borrows it.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { address } = await serve(Number(process.env.PORT) || 8000);
+  console.log(`Volvo Logbook running at ${address}`);
+}

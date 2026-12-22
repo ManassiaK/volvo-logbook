@@ -13,7 +13,8 @@ Still learning HTML, CSS and JS. Explain what you built and why in plain terms. 
 
 ```
 npm start     dev server at http://localhost:8000 (tools/serve.js)
-npm test      node --test, must pass before every commit
+npm test      node --test, must pass before every commit (about 15 seconds)
+npm run pictures   takes the approved pictures of every screen again (tests/pictures)
 ```
 
 In Claude Code, start the server with the `volvo-logbook` entry in `.claude/launch.json`, not by hand.
@@ -87,7 +88,8 @@ js/schedule.js             the starter maintenance schedule
 js/format.js, js/ui.js     number/date formatting, small DOM helpers
 js/screens/                one file per screen
 tests/                     node --test, one file per part of the app
-tests/helpers/             pretend database, page and GitHub, for the tests that need one
+tests/helpers/             pretend database, page and GitHub, and the phone-shaped browser
+tests/pictures/            what every screen should look like
 tools/                     dev server, icon and launch screen generator, daily reminder job (not part of the app)
 .github/workflows/         tests that GitHub runs on every push and pull request
 ```
@@ -172,9 +174,15 @@ tools/                     dev server, icon and launch screen generator, daily r
 
 ## Checking a change
 
-Tests cover the maths, storage, sync, the reminder job, offline opening and what each screen says and saves. They see nothing: no layout, colour, movement, touch or real keyboard. So after changing a screen, open it in the browser at phone width and try it.
+Tests cover the maths, storage, sync, the reminder job, offline opening, what each screen says and saves, and what it looks like. Still open a changed screen in the browser and look: tests know what is broken, not what is ugly.
 
-There is no test library. `tests/helpers/` has a pretend IndexedDB (`database.js`), page (`page.js`, whose `open('fillup/<id>')` draws a screen to type in and tap) and GitHub (`github.js`). Each is only as complete as the app needs, and says so when asked for something it lacks: add to it then. A new screen goes in `ADDRESSES` in `tests/screens.test.js`, which fails until it is there, and a new form in the test that saves every entry untouched. A test earns its place by failing when the code is broken, so break the code on purpose once and see it fail. Dates are worked out from today, never written in, where the code uses the real clock.
+**Seeing the app.** `tests/phone.test.js`, part of `npm test`, opens the real app in the computer's own Chrome or Edge, shaped like an iPhone 16 Pro Max (`helpers/phone.js`: size, notch, touch, a clock that always says June 15, 2026). `helpers/eyes.js` looks for what a person would notice: words cut off, covered or on top of each other, buttons under 40 pixels, words not in the middle of their button, pale text (measured from the picture itself, in every colour). It also taps, types and swipes, and compares every screen with its approved picture. Flaws that are known and not put right are in `KNOWN`; one that no longer happens fails the test until it is taken out.
+
+It is Chrome in the shape of an iPhone, not an iPhone: Safari, the real keyboard and the home screen are still only seen on the owner's phone. Apple's simulator on GitHub's Macs was tried in December 2026 and dropped, because the owner did not want to wait for it (12 to 20 minutes a visit, and some days no Mac to be had). Do not bring it back unless asked.
+
+When a screen is meant to look different, the picture test fails and puts before, after and the difference side by side in `tests/pictures/changed/`. Look at those, then `npm run pictures`, look through the new ones, and commit them with the change. Pictures are only compared on the kind of computer that took them (`taken-on.txt`), because Windows and Linux draw letters differently; GitHub runs all the other checks. A big update of Chrome can also change them all a little: check that nothing else did, and take them again.
+
+There is no test library. `tests/helpers/` has a pretend IndexedDB (`database.js`), page (`page.js`, whose `open('fillup/<id>')` draws a screen to type in and tap) and GitHub (`github.js`). Each is only as complete as the app needs, and says so when asked for something it lacks: add to it then. A new screen goes in `ADDRESSES` in `tests/helpers/logbook.js` (`tests/screens.test.js` fails until it is there), and a new form in the test that saves every entry untouched. A test earns its place by failing when the code is broken, so break the code on purpose once and see it fail. Dates are worked out from today, never written in, where the code uses the real clock.
 
 Changing only tests or this file needs no new version. To clear test data: `indexedDB.deleteDatabase('volvo-logbook')` in the console, then reload.
 

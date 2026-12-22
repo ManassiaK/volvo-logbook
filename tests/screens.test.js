@@ -8,14 +8,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { database } from './helpers/database.js';
 import { open, press, type, tick, forget, fire, textOf, undoBar, browser } from './helpers/page.js';
 import './helpers/github.js';
+import { fillLogbook, fillup, ago, ADDRESSES } from './helpers/logbook.js';
 import { save, get, getAll, remove, setSetting, ensureVehicle } from '../js/db.js';
 import { seedSchedule } from '../js/maintenance.js';
 import { toDateField } from '../js/format.js';
 
-const DAY = 24 * 60 * 60 * 1000;
-const ago = (days) => new Date(Date.now() - days * DAY).toISOString();
-const fillup = (id, days, odometer, extra = {}) => save('fillups',
-  { id, date: ago(days), odometer, gallons: 10, totalCost: 35, isPartial: false, missedPrevious: false, ...extra });
 const newest = async (store) => (await getAll(store)).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).at(-1);
 
 beforeEach(async () => {
@@ -25,35 +22,8 @@ beforeEach(async () => {
   await seedSchedule();
 });
 
-/** A logbook with some of everything in it. */
-async function fillLogbook() {
-  await fillup('f1', 400, 100000);
-  for (let i = 0; i < 6; i++) await fillup(`t${i}`, 60 - i * 10, 110000 + i * 250);
-  await fillup('part', 4, 111300, { gallons: 3, isPartial: true, photoId: 'pic' });
-  await save('photos', { id: 'pic', takenAt: ago(4), linkedTo: { store: 'fillups', id: 'part' }, blob: new Blob(['x']) });
-  await save('photos', { id: 'waiting', takenAt: ago(1), linkedTo: null, blob: new Blob(['x']) });
-  await save('services', { id: 's1', date: ago(30), odometer: 110700, title: 'Front brakes', kind: 'repair', cost: 310, doneBy: 'shop', notes: 'Squeal' });
-  await save('services', { id: 's2', date: ago(20), odometer: null, title: 'Wax', kind: 'other', cost: null, doneBy: null, notes: '' });
-  await save('odometerReadings', { id: 'r1', date: ago(2), odometer: 111400 });
-  await save('problems', { id: 'p1', title: 'Coolant leak', urgency: 'urgent', date: ago(3), notes: 'Left side' });
-  await save('carDetails', { id: 'facts', pressureFront: '38' });
-  await save('carDetails', { id: 'papers', vin: 'TESTVIN', insurerPhone: '555 0100' });
-  const oil = await get('scheduleItems', 'sched-oil');
-  await save('scheduleItems', { ...oil, historyUnknown: false, lastDoneDate: ago(500), lastDoneOdometer: 100500, calendarDate: ago(90), calendarRound: ago(500) });
-  const wipers = await get('scheduleItems', 'sched-wipers');
-  await save('scheduleItems', { ...wipers, historyUnknown: false, lastDoneDate: ago(345) });
-  const belt = await get('scheduleItems', 'sched-timing-belt');
-  await save('scheduleItems', { ...belt, historyUnknown: false, lastDoneDate: ago(200), lastDoneOdometer: 105000 });
-}
-
 // ---------- every screen ----------
 
-const ADDRESSES = [
-  'fillup', 'due', 'summary', 'settings', 'setup', 'schedule', 'schedule/new', 'service/new', 'service/done/sched-oil',
-  'problem/new', 'car', 'car/edit', 'inbox', 'news', 'chart/mpg', 'chart/spending', 'chart/price',
-  // These need an entry to show. In an empty logbook they say it is gone.
-  'fillup/part', 'fillup/from/waiting', 'schedule/sched-oil', 'service/s1', 'service/s2', 'service/fix/p1', 'problem/p1', 'reading/r1',
-];
 // The address book in app.js, which cannot be loaded here: it needs the real page.
 const inApp = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8')
   .match(/const SCREENS = \{([^}]+)\}/)[1].split(',').map((name) => name.trim());
