@@ -261,36 +261,45 @@ export function columnChart({ months, format, name }) {
 }
 
 /**
- * The small dial on the Fill-up screen, drawn like the one on the app's icon:
- * an arc with a needle.
+ * The dial on the Fill-up screen, like a gauge on a dashboard: a ring of ticks
+ * that light up as far as the needle.
  *   position:  where the needle points, 0 (far left) to 1 (far right), or
  *              null for no needle. calc.js dialPosition() works it out.
  *
- * It is laid out on a 64 x 50 grid. The arc is part of a circle centred at
- * (32, 32): it starts at the lower left, goes over the top and ends at the
- * lower right, 240 degrees in all. The colours, and the sweep the needle
- * makes when the dial appears, are in styles.css.
+ * It is laid out on a 64 x 50 grid, round the point (32, 32). The ticks start
+ * at the lower left, go over the top and end at the lower right, 240 degrees
+ * in all. The one at the very top is the longest: that is where your average is.
+ *
+ * One number says how far the needle has got, 0 to 100: --fill, on the drawing
+ * itself. styles.css turns the needle and lights the ticks from it, so moving
+ * that one number moves everything (pointDial does, and so do the animations).
  */
 export function dial(position) {
-  const ARC = 'M9.48 45A26 26 0 1 1 54.52 45';
-  const START = 150; // degrees, measured clockwise from "pointing right"
-  const SWEEP = 240;
-  const shown = position != null;
-  return svg('svg', { class: 'dial', viewBox: '0 0 64 50', 'aria-hidden': 'true' },
-    svg('path', { class: 'dial-track', d: ARC }),
-    // The bright part of the arc, from the left-hand end up to the needle.
-    // pathLength makes the whole arc count as 100, so --fill is a percentage.
-    shown && svg('path', {
-      class: 'dial-value', d: ARC, pathLength: 100, style: `--fill: ${(position * 100).toFixed(1)}`,
-    }),
-    // A notch at the very top: that is where your average sits.
-    svg('line', { class: 'dial-mark', x1: 32, y1: 2.5, x2: 32, y2: 9.5 }),
-    // The needle is drawn pointing right, then turned to its place.
-    shown && svg('line', {
-      class: 'dial-needle', x1: 32, y1: 32, x2: 51, y2: 32,
-      style: `--to: ${(START + position * SWEEP).toFixed(1)}deg`,
-    }),
+  const TICKS = 31;
+  const ticks = Array.from({ length: TICKS }, (_, i) => {
+    const angle = ((150 + (240 * i) / (TICKS - 1)) * Math.PI) / 180; // clockwise from "pointing right"
+    const [across, down] = [Math.cos(angle), Math.sin(angle)];
+    const inner = i === (TICKS - 1) / 2 ? 20.5 : i % 5 === 0 ? 22.5 : 24.5;
+    const at = (from) => [(32 + across * from).toFixed(2), (32 + down * from).toFixed(2)];
+    const [[x1, y1], [x2, y2]] = [at(inner), at(29)];
+    return svg('line', {
+      class: i % 5 === 0 ? 'dial-tick strong' : 'dial-tick', x1, y1, x2, y2,
+      style: `--at: ${((100 * i) / (TICKS - 1)).toFixed(1)}`,
+    });
+  });
+  const drawing = svg('svg', { class: 'dial', viewBox: '0 0 64 50', 'aria-hidden': 'true' },
+    ticks,
+    // Drawn pointing right, then turned to its place.
+    svg('path', { class: 'dial-needle', d: 'M32 29.7L50 31.1A.9 .9 0 0 1 50 32.9L32 34.3Z' }),
     svg('circle', { class: 'dial-hub', cx: 32, cy: 32, r: 4.5 }));
+  pointDial(drawing, position);
+  return drawing;
+}
+
+/** Points a dial somewhere else. The needle swings there from where it is. */
+export function pointDial(drawing, position) {
+  drawing.classList.toggle('no-needle', position == null);
+  drawing.style.setProperty('--fill', ((position ?? 0) * 100).toFixed(1));
 }
 
 /** The numbers behind a chart as a plain table. */

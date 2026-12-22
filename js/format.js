@@ -48,18 +48,19 @@ export function fmtDate(iso) {
  *   partWay('$1,250.00', 0.5)  ->  '$625.00'
  *   partWay('25.6', 0)         ->  '0.0'
  *
- * `share` runs from 0 (the start) to 1 (the figure itself). Whatever is
+ * `share` runs from 0 (the start) to 1 (the figure itself). It counts up from
+ * zero, or from another number if `from` gives one. Whatever is
  * round the number is kept, and so are its decimal places and commas, so the
  * text keeps its shape as it counts. Text with no number in it (the dash for
  * a missing value) comes back unchanged, and so does any text once share
  * reaches 1: the finished figure is always exactly the text that was given.
  */
-export function partWay(text, share) {
+export function partWay(text, share, from = 0) {
   // The first number in the text: digits and commas, then perhaps a decimal part.
   const found = /\d[\d,]*(?:\.(\d+))?/.exec(text);
   if (!found || share >= 1) return text;
   const [number, decimals = ''] = found;
-  const value = Number(number.replace(/,/g, '')) * Math.max(0, share);
+  const value = from + (Number(number.replace(/,/g, '')) - from) * Math.max(0, share);
   const shown = value.toLocaleString('en-US', {
     minimumFractionDigits: decimals.length,
     maximumFractionDigits: decimals.length,
@@ -67,6 +68,9 @@ export function partWay(text, share) {
   });
   return text.slice(0, found.index) + shown + text.slice(found.index + number.length);
 }
+
+/** The first number in a text that was made by the functions above, or 0: 25.6 for "25.6 MPG". */
+export const firstNumber = (text) => Number((/\d[\d,]*(?:\.\d+)?/.exec(text)?.[0] ?? '0').replace(/,/g, ''));
 
 /**
  * Reads a typed number. Allows "123,456" and "$41.20". Empty or junk gives NaN.

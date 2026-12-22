@@ -362,8 +362,13 @@ async function start() {
   startCloudSync();
   // An installed app can stay open for days. Coming back to it on another day,
   // what is due may have changed since the screen was drawn.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && drawnOn !== new Date().toDateString()) redrawIfSafe({ newDay: true });
+  let leftAt = Date.now();
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') { leftAt = Date.now(); return; }
+    const longAway = Date.now() - leftAt > 60 * 1000;
+    // Waited for, or the new card would take the place of the one waking up.
+    if (drawnOn !== new Date().toDateString()) await redrawIfSafe({ newDay: true });
+    if (longAway) fillup.wakeDial(); // as if the app had been opened afresh
   });
 }
 
@@ -454,7 +459,7 @@ function feelTaps() {
 // another day (when a cursor left in a box is no sign of typing). Only screens
 // that list things are redrawn, and a form nobody has touched. A form with
 // something typed into it is left alone, so that nothing is lost.
-function redrawIfSafe({ afterUndo = false, newDay = false } = {}) {
+async function redrawIfSafe({ afterUndo = false, newDay = false } = {}) {
   const { name, param } = currentRoute();
   if (param && name !== 'chart') return; // a form being filled in is left alone
   const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
@@ -468,7 +473,7 @@ function redrawIfSafe({ afterUndo = false, newDay = false } = {}) {
     document.activeElement.matches('input:not([type="checkbox"]), textarea, select');
   if (typing) return;
   const list = ['due', 'summary', 'chart', 'inbox', 'schedule', 'car'].includes(name);
-  if (list || blankForm) showScreen({ keepScroll: true });
+  if (list || blankForm) await showScreen({ keepScroll: true });
 }
 
 // Automatic sync (see cloud.js). It does nothing unless it has been turned

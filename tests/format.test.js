@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   fmtMoney, spendingCells, fmtMiles, fmtMpg, fmtGallons, fmtDate, fmtMonths, fmtInterval, fmtDue, odometerWarning,
-  partWay, parseNumber, toDateField, fromDateField, STATUS_LABEL, URGENCY_LABEL,
+  partWay, firstNumber, parseNumber, toDateField, fromDateField, STATUS_LABEL, URGENCY_LABEL,
 } from '../js/format.js';
 import { URGENCIES, dueStatus } from '../js/calc.js';
 
@@ -99,6 +99,15 @@ test('partWay: half way is half the figure, in the same shape', () => {
 test('partWay: commas appear as the number grows, only if the figure has them', () => {
   assert.equal(partWay('122,010', 0.5), '61,005');
   assert.equal(partWay('122010', 0.5), '61005');
+});
+
+test('partWay: can start from another number, above or below', () => {
+  assert.deepEqual([0, 0.5, 1].map((share) => partWay('30.0', share, 25)), ['25.0', '27.5', '30.0']);
+  assert.deepEqual([0, 0.5, 1].map((share) => partWay('20.0', share, 25)), ['25.0', '22.5', '20.0']);
+});
+
+test('firstNumber reads a figure back, and a dash as nothing', () => {
+  assert.deepEqual(['25.6 MPG', '$1,250.50', '122,010', '—'].map(firstNumber), [25.6, 1250.5, 122010, 0]);
 });
 
 test('partWay: only the first number moves; the text round it stays', () => {

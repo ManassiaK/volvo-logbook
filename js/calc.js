@@ -196,6 +196,31 @@ export function noMpgReason(fillup, fillups) {
 }
 
 /**
+ * The MPG a fill-up would get if it were saved as it stands now, for the dial
+ * that follows along while you type. It is put through mpgSegments() with the
+ * rest, so it can never disagree with the figure that Save then gives.
+ *
+ *   draft    { odometer, gallons, date, isPartial, missedPrevious }
+ *   fillups  every saved fill-up
+ *
+ * Returns { mpg, average, segments }, the last being the tanks up to and
+ * including this one. Null means "nothing to say yet": something is not filled
+ * in, there is no honest MPG, or the figure is far above the usual. The last is
+ * what a number half way through being typed looks like: the "1" of "10.2"
+ * gallons gives ten times the MPG.
+ */
+export function mpgIfSaved(draft, fillups) {
+  if (!(draft.odometer > 0) || !(draft.gallons > 0)) return null;
+  const id = 'being typed';
+  const all = mpgSegments([...fillups, { totalCost: 0, ...draft, id }]);
+  const at = all.findIndex((s) => s.endId === id);
+  if (at < 0 || !all[at].valid) return null;
+  const others = all.filter((s, i) => s.valid && i !== at).map((s) => s.mpg);
+  if (others.length > 0 && all[at].mpg >= SUSPECT_TIMES * middleOf(others)) return null;
+  return { mpg: all[at].mpg, average: averageMpg(all), segments: all.slice(0, at + 1) };
+}
+
+/**
  * MPG to show beside each fill-up: a Map from fill-up id to the MPG of the
  * segment that fill-up completed. Fill-ups with no honest MPG are absent.
  */

@@ -27,17 +27,36 @@ export function insights(fillups, now, most = 2) {
     .filter(Boolean).slice(0, most);
 }
 
+// The last tank against the average of the ones before it: 0.1 is a tenth
+// better. Null until there are three before it to go by.
+function changeFromUsual(segments) {
+  const tanks = segments.filter((s) => s.valid);
+  const last = tanks.pop();
+  return tanks.length < 3 ? null : last.mpg / averageMpg(tanks) - 1;
+}
+const SAME = 0.02; // a smaller difference than this is no difference
+const SAME_WORDS = 'About the same as usual';
+
+/**
+ * The same comparison in per cent, for the dial on Fill-up while you type:
+ * "11% better than usual".
+ */
+export function percentVersusUsual(segments) {
+  const change = changeFromUsual(segments);
+  if (change == null) return null;
+  if (Math.abs(change) < SAME) return SAME_WORDS;
+  return `${Math.round(Math.abs(change) * 100)}% ${change > 0 ? 'better' : 'worse'} than usual`;
+}
+
 /**
  * How the last tank compares with the ones before it, as a short sentence for
  * under the big MPG figure. Null until there are three before it to go by.
  */
 export function versusUsual(segments) {
-  const tanks = segments.filter((s) => s.valid);
-  const last = tanks.pop();
-  if (tanks.length < 3) return null;
-  const change = last.mpg / averageMpg(tanks) - 1;
+  const change = changeFromUsual(segments);
+  if (change == null) return null;
   const size = Math.abs(change);
-  if (size < 0.02) return 'About the same as usual';
+  if (size < SAME) return SAME_WORDS;
   const word = change > 0 ? 'better' : 'worse';
   if (size < 0.06) return `A little ${word} than usual`;
   return size < 0.15 ? `${change > 0 ? 'Better' : 'Worse'} than usual` : `Much ${word} than usual`;

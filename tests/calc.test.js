@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   // fuel
-  pricePerGallon, priceLooksWrong, mpgSegments, noMpgReason, mpgByFillup, averageMpg, averagePrice, lastMpg, dialPosition,
+  pricePerGallon, priceLooksWrong, mpgSegments, noMpgReason, mpgByFillup, averageMpg, averagePrice, lastMpg, dialPosition, mpgIfSaved,
   // odometer
   sortByDate, isReading, lastReading, readingBefore, odometerDoubt, collectReadings, dailyRate, estimateOdometer,
   DEFAULT_DAILY_MILES, FAR_JUMP_MILES,
@@ -246,6 +246,42 @@ test('the dial has no needle when a figure is missing', () => {
   assert.equal(dialPosition(24, null), null);
   assert.equal(dialPosition(24, 0), null);
   assert.equal(dialPosition(NaN, 24), null);
+});
+
+// Four honest tanks of 25 MPG, 250 miles each, up to 2,000 miles.
+const steady = [0, 1, 2, 3, 4].map((i) => fill(`t${i}`, 1 + i * 7, 1000 + i * 250, 10));
+const typed = (odometer, gallons, extra = {}) => ({ odometer, gallons, date: day(40).toISOString(), ...extra });
+
+test('mpgIfSaved gives the very figure that saving would', () => {
+  for (const [draft, before] of [
+    [typed(2250, 9), steady],
+    [typed(2250, 12.5), steady],
+    [typed(2250, 7), [...steady, fill('part', 33, 2100, 3, { isPartial: true })]], // a top-up in between counts
+    [typed(1300, 10), [fill('only', 1, 1000, 10)]],                              // the first figure ever
+    [{ ...typed(1600, 5), date: day(17).toISOString() }, steady],               // one that was forgotten, dated in the past
+  ]) {
+    const saved = [...before, { ...draft, id: 'new', totalCost: 30 }];
+    const shown = mpgIfSaved(draft, before);
+    assert.equal(shown.mpg, mpgByFillup(saved).get('new'));
+    assert.equal(shown.average, averageMpg(mpgSegments(saved)));
+    assert.equal(shown.segments.at(-1).mpg, shown.mpg); // the ones after it are left out
+  }
+});
+
+test('mpgIfSaved says nothing when there is no honest figure, or it is only half typed', () => {
+  assert.ok(mpgIfSaved(typed(2250, 10), steady));
+  for (const [why, draft, before = steady] of [
+    ['no gallons yet', typed(2250, NaN)],
+    ['no gallons yet', typed(2250, 0)],
+    ['no odometer yet', typed(NaN, 10)],
+    ['odometer not changed yet', typed(2000, 10)],
+    ['odometer half typed', typed(22, 10)],
+    ['the 1 of 10.2 gallons', typed(2250, 1)],
+    ['the 1 of 10.2 gallons, with one tank to go by', typed(1500, 5), steady.slice(0, 2)],
+    ['not filled to full', typed(2250, 10, { isPartial: true })],
+    ['a fill-up was missed', typed(2250, 10, { missedPrevious: true })],
+    ['nothing before it', typed(2250, 10), []],
+  ]) assert.equal(mpgIfSaved(draft, before), null, why);
 });
 
 // ---------- odometer readings ----------

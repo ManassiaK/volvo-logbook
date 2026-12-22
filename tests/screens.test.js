@@ -121,6 +121,41 @@ test('a fill-up is three numbers and Save, and the card shows its MPG', async ()
   assert.equal(screen.box('gallons').value, ''); // ready for the next
 });
 
+test('the card follows along while you type, and goes back when there is nothing honest to show', async () => {
+  for (let i = 0; i < 5; i++) await fillup(`t${i}`, 50 - i * 7, 1000 + i * 250); // 25 MPG each
+  const screen = await open('fillup');
+  const card = () => textOf(screen.find('.hero'));
+  const needle = () => Number(screen.find('.dial').style.values['--fill']);
+  const resting = card();
+  assert.match(resting, /Last tank 25\.0 MPG Average 25\.0 Last paid \$3\.50\/gal/);
+  assert.equal(needle(), 50); // straight up: the average
+
+  await type(screen.box('odometer'), '2250');
+  assert.equal(card(), resting);
+  await type(screen.box('gallons'), '1'); // on the way to "10"
+  assert.equal(card(), resting);
+  await type(screen.box('gallons'), '9');
+  assert.match(card(), /This tank 27\.8 MPG 11% better than usual Average 25\.0/);
+  assert.ok(needle() > 60);
+  await tick(screen.box('partial'));
+  assert.equal(card(), resting);
+  assert.equal(needle(), 50);
+  await tick(screen.box('partial'), false);
+  const before = needle();
+
+  // What it showed is what Save gives, and the needle does not have to move.
+  await type(screen.box('total'), '31.50');
+  await screen.save();
+  assert.match(card(), /Saved 27\.8 MPG \$3\.50\/gal Average 25\.5 Edit/);
+  assert.equal(needle(), before);
+
+  // A second one straight after it: "Saved" makes way once there is something to say.
+  await type(screen.box('odometer'), '2500');
+  assert.match(card(), /^Saved/);
+  await type(screen.box('gallons'), '10');
+  assert.match(card(), /This tank 25\.0 MPG/);
+});
+
 test('a fill-up with something missing is refused, and says what', async () => {
   const screen = await open('fillup');
   const refused = async (words) => {

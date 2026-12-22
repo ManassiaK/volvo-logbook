@@ -1,8 +1,9 @@
 // Draws the app icon and the launch screens, and saves them as picture files.
 // Run with:  node tools/make-icons.js
 //
-// The icon is the dial from the app's Fill-up screen: flat, one dark shade on
-// a pale one, with the arc lit up as far as the needle.
+// The icon is the dial from the app's Fill-up screen, with a plain arc in place
+// of its ticks, which would be too fine at this size: flat, one dark shade on a
+// pale one, lit up as far as the needle.
 // It is drawn by maths, one pixel at a time, so no image editor or extra
 // software is needed. You only need to run this again if you change the design.
 //

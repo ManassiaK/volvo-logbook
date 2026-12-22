@@ -15,6 +15,11 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 36, date: '2026-12-22', items: [
+    ['A dial that comes alive', 'The dial on Fill-up is much larger. Open the app and the needle sweeps right across, like the gauges in a car when you turn the key.'],
+    ['Your MPG while you type', 'Type the odometer and the gallons, and the needle swings to this tank\'s MPG and says how it compares with your usual. It waits until the numbers make sense.'],
+    ['Saved, in color', 'After a save, your color spreads across the card from the dial.'],
+  ] },
   { version: 35, date: '2026-12-22', items: [
     ['Tidied up', 'A thin stray line at the ends of some lists is gone, and a pressed or swiped row fills its card right to the edge. The spending table keeps each month on one line.'],
     ['Fill-up says it in place', 'If something is missing, the message is right under the box it is about.'],

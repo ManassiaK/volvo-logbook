@@ -8,7 +8,7 @@
 // the page. svg(...) does the same for the pieces of a drawing.
 
 import { play } from './sound.js';
-import { partWay } from './format.js';
+import { firstNumber, partWay } from './format.js';
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -230,8 +230,8 @@ export function figure(text) {
 const counting = new WeakMap();
 
 /**
- * Rolls the number in `node` up from zero to what it says, over `ms`
- * thousandths of a second: fast at first, slowing as it gets there.
+ * Rolls the number in `node` up from zero (or from `from`) to what it says, over
+ * `ms` thousandths of a second: fast at first, slowing as it gets there.
  *
  * The figure it ends on is always the element's own text, put back exactly:
  *  - a dash, or any text with no number in it, is left alone;
@@ -240,10 +240,10 @@ const counting = new WeakMap();
  *  - starting a second count on the same element takes over from the first
  *    and still ends on the real figure, not on wherever the first had got to.
  */
-export function countUp(node, ms = 800) {
+export function countUp(node, { ms = 800, from = 0 } = {}) {
   const before = counting.get(node);
   const final = before ? before.final : node.textContent;
-  if (partWay(final, 0) === final) return; // nothing to count
+  if (partWay(final, 0, from) === final) return; // nothing to count
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const run = { final };
@@ -258,12 +258,21 @@ export function countUp(node, ms = 800) {
     if (counting.get(node) !== run) return;
     const share = (now - start) / ms;
     if (share >= 1) return finish();
-    node.textContent = partWay(final, 1 - (1 - share) ** 3); // the "slowing down" curve
+    node.textContent = partWay(final, 1 - (1 - share) ** 3, from); // the "slowing down" curve
     requestAnimationFrame(frame);
   };
-  node.textContent = partWay(final, 0);
+  node.textContent = partWay(final, 0, from);
   requestAnimationFrame(frame);
   setTimeout(finish, ms + 200);
+}
+
+/** Changes a figure to another one, rolling from whatever number it shows now. */
+export function rollTo(node, text) {
+  if ((counting.get(node)?.final ?? node.textContent) === text) return; // it says so already
+  const from = firstNumber(node.textContent);
+  counting.delete(node); // stops a count that is still going
+  node.textContent = text;
+  countUp(node, { ms: 500, from });
 }
 
 /**

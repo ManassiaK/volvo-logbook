@@ -303,6 +303,68 @@ look('a pressed button turns squarer and a pressed row rounder, and both change 
   await phone.close();
 });
 
+look('the dial wakes up with the app, follows what is typed, and never moves the form', async () => {
+  const phone = await phoneWith('fillLogbook', { moving: true });
+  const moving = () => phone.run(() => document.querySelector('.dial').getAnimations().map((a) => a.animationName ?? a.transitionProperty));
+  const needle = () => phone.run(() => Number(getComputedStyle(document.querySelector('.dial')).getPropertyValue('--fill')));
+  const formTop = () => phone.run(() => document.querySelector('#screen form').getBoundingClientRect().top);
+  const still = () => phone.run(() => Promise.all(document.querySelector('.hero').getAnimations({ subtree: true }).map((a) => a.finished)));
+
+  const arrival = () => phone.run(() => getComputedStyle(document.querySelector('.dial')).animationName); // by now it is over
+
+  // Right across when the app opens; only up to its place from another tab.
+  await phone.load();
+  assert.equal(await arrival(), 'dial-wake');
+  await phone.go('due');
+  await phone.go('fillup');
+  assert.equal(await arrival(), 'dial-swing');
+
+  // Back after a minute somewhere else, it wakes up again. After a moment, not.
+  const away = (seconds) => phone.run((ms) => {
+    const show = (state) => {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const Before = Date;
+    show('hidden');
+    globalThis.Date = class extends Before {
+      constructor(...given) { if (given.length) super(...given); else super(Before.now() + ms); }
+      static now() { return Before.now() + ms; }
+    };
+    show('visible');
+  }, seconds * 1000);
+  await away(20);
+  assert.deepEqual(await moving(), []);
+  await away(90);
+  assert.deepEqual(await moving(), ['dial-wake']);
+  await still();
+
+  // On another day the screen is drawn again as well, and it is the new card that wakes up.
+  await phone.run(() => { document.querySelector('.hero').id = 'yesterday'; });
+  await away(24 * 60 * 60);
+  assert.equal(await phone.run(async () => {
+    const card = () => document.querySelector('.hero:not(#yesterday)');
+    for (let i = 0; i < 60 && !card()?.matches('.waking'); i++) await new Promise((done) => { setTimeout(done, 20); });
+    return card()?.className;
+  }), 'hero waking');
+  await still();
+
+  // It glides to the new figure, and the form under it stays where it is.
+  const [from, top] = [await needle(), await formTop()];
+  const put = async (box, words) => {
+    await phone.run((id) => { const it = document.getElementById(id); it.focus(); it.select(); }, box);
+    await phone.type(words);
+  };
+  await put('odometer', '111650');
+  await put('gallons', '11.1');
+  assert.deepEqual(await moving(), ['--fill']);
+  await still();
+  assert.ok(await needle() > from + 10);
+  await phone.sees(/This tank 28\.4/);
+  assert.equal(await formTop(), top);
+  await phone.close();
+});
+
 look('once opened, the app opens again with no signal', async () => {
   const phone = await phoneWith('fillLogbook');
   await phone.run(async () => { await navigator.serviceWorker.ready; }); // everything is saved
@@ -332,7 +394,19 @@ const PICTURES = [
   { address: 'due', name: 'panel', first: async (phone) => { await phone.tap('Update'); await phone.keyboard(336); }, whole: false },
   { address: 'due', name: 'add menu', first: (phone) => phone.tap('.add-button'), whole: false },
   { address: 'fillup', name: 'keyboard', first: async (phone) => { await phone.tap('#total'); await phone.keyboard(336); }, whole: false },
+  // These two come last, because they leave one more fill-up behind.
+  { address: 'fillup', name: 'saved', first: logOne, whole: false },
+  { address: 'fillup', name: 'saved', first: logOne, whole: false, dark: true },
 ];
+async function logOne(phone) {
+  for (const [box, words] of [['#odometer', '111650'], ['#gallons', '11.1'], ['#total', '38']]) {
+    await phone.tap(box);
+    if (box === '#odometer') await phone.run(() => document.activeElement.select());
+    await phone.type(words);
+  }
+  await phone.tap('#screen form button[type="submit"]');
+  await phone.sees(/Saved .*28\.4/);
+}
 const nameOf = ({ address, dark, empty, name }) => [address.replaceAll('/', '-'), name, empty && 'empty', dark && 'dark'].filter(Boolean).join(' ');
 
 look('every screen looks like its approved picture', async (t) => {

@@ -8,17 +8,19 @@
 // The form is three numbers and one tap. Everything else has a default.
 //
 // Above the blank form sits one card with a dial: the last tank's MPG, your
-// average, and what you last paid. Straight after a save the same card turns
-// into the confirmation for that entry.
+// average, and what you last paid. Once the odometer and gallons are typed it
+// shows the MPG of this tank instead, and straight after a save it turns into
+// the confirmation for that entry.
 
-import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp, redraw } from '../ui.js';
+import { el, numberInput, field, checkRow, deleteButton, once, figure, countUp, rollTo, redraw } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
 import {
   pricePerGallon, priceLooksWrong, readingBefore, mpgByFillup, noMpgReason,
-  sortByDate, mpgSegments, averageMpg, lastMpg, dialPosition,
+  sortByDate, mpgSegments, averageMpg, lastMpg, dialPosition, mpgIfSaved,
 } from '../calc.js';
-import { dial } from '../charts.js';
-import { fmtMoney, fmtMpg, odometerWarning, parseNumber, toDateTimeField } from '../format.js';
+import { percentVersusUsual } from '../insights.js';
+import { dial, pointDial } from '../charts.js';
+import { firstNumber, fmtMoney, fmtMpg, odometerWarning, parseNumber, toDateTimeField } from '../format.js';
 import { addPhoto, inboxPhotos, getPhoto, linkPhoto, deletePhoto, photoPicker, thumbnail, pictureUrl } from '../photos.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
@@ -26,7 +28,7 @@ import { go, backToTab } from '../nav.js';
 
 export const title = 'Fill-up';
 
-// The result of the last save ({ id, mpg, price, note }), shown once in the
+// The result of the last save ({ id, mpg, price, note, from }), shown once in the
 // card above the next blank form.
 let flash = null;
 
@@ -117,6 +119,28 @@ export async function render(root, ctx) {
   const paidProblem = problemLine(); // gallons and total, which are side by side
   const whenProblem = problemLine();
 
+  // The card with the dial, once it is on the page (only above the blank form).
+  let card = null;
+  let following = false; // is it showing the tank being typed?
+  function followAlong() {
+    if (!card) return;
+    const date = entryDate();
+    const tank = Number.isNaN(date.getTime()) ? null : mpgIfSaved({
+      odometer: parseNumber(odometer.value), gallons: parseNumber(gallons.value),
+      date: date.toISOString(), isPartial: partial.checked, missedPrevious: missed.checked,
+    }, fillups);
+    if (!tank && !following) return; // nothing to say, and nothing to take back
+    // The card still says "Saved" if this is the second one in a row.
+    if (card.classList.contains('saved')) {
+      const next = lastTankCard(fillups);
+      card.replaceWith(next);
+      card = next;
+    }
+    following = Boolean(tank);
+    showOn(card, tank ? thisTank(tank) : lastTank(fillups));
+  }
+  for (const box of [partial, missed]) box.addEventListener('change', followAlong);
+
   // Recalculate the price and the "lower than last time" hint on every keystroke.
   function refresh() {
     const price = pricePerGallon(parseNumber(total.value), parseNumber(gallons.value));
@@ -137,6 +161,7 @@ export async function render(root, ctx) {
       sameToo: gallons.value.trim() !== '',
     });
     for (const line of [odometerProblem, paidProblem, whenProblem]) line.textContent = '';
+    followAlong();
   }
   for (const input of [odometer, gallons, total]) input.addEventListener('input', refresh);
   when.addEventListener('input', () => { whenTouched = true; refresh(); });
@@ -202,6 +227,7 @@ export async function render(root, ctx) {
       mpg,
       price: pricePerGallon(saved.totalCost, saved.gallons),
       note: WHY_NO_MPG[why] ?? '',
+      from: card ? firstNumber(card.querySelector('.count-up').textContent) : 0, // what the card says now
       // Kept for the question under the card, if there is one to ask.
       asks: why === 'suspect' ? mpgSegments(everyFillup).find((s) => s.endId === saved.id) : null,
     };
@@ -243,7 +269,8 @@ export async function render(root, ctx) {
   // save once, then goes back to showing the last tank.
   const justSaved = Boolean(flash);
   if (!editing && !fromPhoto) {
-    root.append(flash ? savedCard(flash, fillups) : lastTankCard(fillups));
+    card = flash ? savedCard(flash, fillups) : lastTankCard(fillups);
+    root.append(card);
     if (flash && flash.asks) root.append(missedQuestion(flash, () => redraw(root, (box) => render(box, ctx))));
     flash = null;
   }
@@ -313,63 +340,99 @@ export async function deleteFillup(fillup) {
 // ----- the dial card -----
 
 // The pieces every version of the card shares: the dial on the left, then a
-// small label, a big figure with its unit, and a line of detail.
-// The figure counts up while the needle swings. app.js starts that when the
-// screen opens; `countNow` is for a card drawn at any other time.
-function dialCard({ tag, attrs, position, label, value, unit, detail, extra, countNow = false }) {
-  const number = figure(value);
-  if (countNow) countUp(number);
-  return el(tag, attrs,
-    dial(position),
+// small label, a big figure with its unit, and a line or two of detail.
+// `shows` is what they say (see showOn); `extra` goes at the end.
+function dialCard(tag, attrs, shows, extra) {
+  const card = el(tag, attrs,
+    dial(null),
     el('div', { class: 'hero-text' },
-      el('div', { class: 'hero-label' }, label),
-      el('div', { class: 'hero-value' }, number, unit && el('span', { class: 'hero-unit' }, unit)),
-      detail && el('div', { class: 'hero-detail' }, detail)),
+      el('div', { class: 'hero-label' }),
+      el('div', { class: 'hero-value' }, figure(shows.value), el('span', { class: 'hero-unit' }, shows.unit ?? 'MPG')),
+      el('div', { class: 'hero-detail' })),
     extra);
+  showOn(card, shows);
+  return card;
 }
 
-// What the card shows normally: the last tank with an honest MPG, where it
-// sits against your average, and the price you last paid. Tapping it opens
-// Summary. With nothing to go on, the figure is a dash and the dial has no needle.
-function lastTankCard(fillups) {
+// Writes on the card. On one that is already on the screen the needle swings
+// and the number rolls from what they showed before.
+function showOn(card, { position, label, value, details }) {
+  pointDial(card.querySelector('.dial'), position);
+  card.querySelector('.hero-label').textContent = label;
+  rollTo(card.querySelector('.count-up'), value);
+  card.querySelector('.hero-detail').replaceChildren(...details.filter(Boolean).map((line) => el('span', {}, line)));
+}
+
+// What the card says normally: the last tank with an honest MPG, where it
+// sits against your average, and the price you last paid. With nothing to go
+// on, the figure is a dash and the dial has no needle.
+function lastTank(fillups) {
   const segments = mpgSegments(fillups);
   const tanks = segments.filter((s) => s.valid).length;
   const last = lastMpg(segments);
   const average = averageMpg(segments);
   const newest = sortByDate(fillups).pop();
   const paid = newest && pricePerGallon(newest.totalCost, newest.gallons);
-  const detail = last == null
-    ? 'MPG appears after two full fill-ups in a row.'
-    : [tanks >= 2 && `Average ${fmtMpg(average)}`, paid != null && `last paid ${fmtMoney(paid)}/gal`]
-        .filter(Boolean).join(' · ');
-  return dialCard({
-    tag: 'a',
-    attrs: { class: 'hero', href: '#summary' },
+  return {
     position: dialPosition(last, average),
     label: 'Last tank',
     value: fmtMpg(last),
-    unit: 'MPG',
-    detail,
-  });
+    details: last == null
+      ? ['MPG appears after two full fill-ups in a row.']
+      : [tanks >= 2 && `Average ${fmtMpg(average)}`, paid != null && `Last paid ${fmtMoney(paid)}/gal`],
+  };
+}
+
+// What it says while a fill-up is being typed, once the numbers make sense:
+// the MPG this tank would get. `tank` comes from mpgIfSaved() in calc.js. The
+// average in words is the one before this tank, which is what the percentage
+// goes by. The needle already stands where it will after Save.
+function thisTank({ mpg, average, segments }) {
+  const first = segments.filter((s) => s.valid).length === 1;
+  return {
+    position: dialPosition(mpg, average),
+    label: 'This tank',
+    value: fmtMpg(mpg),
+    details: first ? ['Your first MPG figure'] : [percentVersusUsual(segments), `Average ${fmtMpg(averageMpg(segments.slice(0, -1)))}`],
+  };
+}
+
+// Tapping the card opens Summary. The first time it is drawn the app has just
+// been opened, and the needle sweeps right across, as in a car when the key is
+// turned ("waking" in styles.css). After that it only swings up to its place.
+let awake = false;
+function lastTankCard(fillups) {
+  const card = dialCard('a', { class: awake ? 'hero' : 'hero waking', href: '#summary' }, lastTank(fillups));
+  awake = true;
+  return card;
+}
+
+/** Plays the sweep again. app.js calls it when you come back to the app after a while. */
+export function wakeDial() {
+  const card = document.querySelector('a.hero');
+  if (!card) return;
+  card.classList.remove('waking');
+  void card.offsetWidth; // makes the browser notice, or it would not start again
+  card.classList.add('waking');
+  countUp(card.querySelector('.count-up'));
 }
 
 // What the card shows once, straight after a save: that entry's MPG (or its
 // price, if it has no MPG yet, with the reason) and a way back in to edit it.
+// The number rolls on from the one that was showing, if that was an MPG too.
 function savedCard(saved, fillups) {
   const average = averageMpg(mpgSegments(fillups));
   const price = `${fmtMoney(saved.price)}/gal`;
   const hasMpg = saved.mpg != null;
-  return dialCard({
-    tag: 'div',
-    attrs: { class: 'hero saved', role: 'status' },
+  const card = dialCard('div', { class: hasMpg ? 'hero saved' : 'hero saved wordy', role: 'status' }, {
     position: dialPosition(saved.mpg, average),
     label: 'Saved',
     value: hasMpg ? fmtMpg(saved.mpg) : fmtMoney(saved.price),
     unit: hasMpg ? 'MPG' : '/gal',
-    detail: hasMpg ? `${price} · average ${fmtMpg(average)}` : saved.note,
-    extra: el('a', { href: `#fillup/${saved.id}`, class: 'hero-edit' }, 'Edit'),
-    countNow: true, // this card appears after a save, not when the screen opens
-  });
+    details: hasMpg ? [price, `Average ${fmtMpg(average)}`] : [saved.note],
+  }, el('a', { href: `#fillup/${saved.id}`, class: 'hero-edit' }, 'Edit'));
+  countUp(card.querySelector('.count-up'), { from: hasMpg ? saved.from : 0 });
+  return card;
 }
 
 // Asked straight after a save whose MPG came out far above the usual. Until it

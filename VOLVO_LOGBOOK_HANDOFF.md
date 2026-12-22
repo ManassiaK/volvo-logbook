@@ -35,7 +35,8 @@ After an update, Summary opens with a "What's new" card and its tab has a dot, u
 Delete takes one tap. After a delete, or a change to an entry, a dark bar above the tabs offers Undo for eight seconds. Undo brings back everything that went with it: the photo, and the "last done" of a maintenance item.
 
 **Fill-up** (the app opens here)
-- A card with a dial sits above the blank form: the last tank's MPG, the average, and the price last paid. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
+- A card with a large dial sits above the blank form: the last tank's MPG, the average, and the price last paid. When the app is opened, or come back to after more than a minute, the needle sweeps right across before it settles. The needle points straight up at the average and leans left or right as the last tank was worse or better (full swing is 25% either way). No honest MPG means a dash and no needle. Tapping the card opens Summary.
+- Once the odometer and gallons are typed, the card shows the MPG of this tank instead, by the same sum as a saved one, with how it compares ("11% better than usual", once there are three tanks to go by). It goes back to the last tank while there is nothing honest to show: a number half typed (150% of the usual or more), not filled to full, a missed fill-up.
 - Odometer (prefilled with the last reading), then gallons and total paid side by side. Price per gallon is calculated, never typed.
 - Date defaults to now. Two tucked-away switches: "Didn't fill to full" and "Missed a fill-up before this one".
 - A gentle hint, never a block, if the odometer went down, did not move, or jumped more than 3,000 miles from the reading before it.

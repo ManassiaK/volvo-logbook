@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { insights, bestTank, economy, fuelMonth, price, versusUsual } from '../js/insights.js';
+import { insights, bestTank, economy, fuelMonth, price, versusUsual, percentVersusUsual } from '../js/insights.js';
 
 const NOW = new Date(2026, 11, 16, 12);
 const at = (month, day) => new Date(2026, month - 1, day, 12).toISOString();
@@ -146,6 +146,14 @@ test('versusUsual compares the last tank with the ones before it', () => {
   assert.equal(says(22.5), 'Worse than usual');
   assert.equal(says(30), 'Much better than usual');
   assert.equal(says(20), 'Much worse than usual');
+});
+
+test('percentVersusUsual says the same in per cent', () => {
+  const says = (mpg) => percentVersusUsual([tank(25), tank(25), tank(25), tank(mpg)]);
+  assert.equal(says(25.2), 'About the same as usual');
+  assert.equal(says(27.5), '10% better than usual');
+  assert.equal(says(22.5), '10% worse than usual');
+  assert.equal(percentVersusUsual([tank(25), tank(25), tank(30)]), null);
 });
 
 test('versusUsual says nothing until there are three honest tanks before the last', () => {

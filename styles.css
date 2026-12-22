@@ -1119,7 +1119,7 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
   gap: 16px;
   min-height: 92px;
   margin-bottom: 12px;
-  padding: 10px 20px;
+  padding: 10px 18px;
 }
 /* The MPG card on Summary (.panel) wears the same colours. */
 .hero, .panel {
@@ -1131,13 +1131,15 @@ details[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
 .hero-text { flex: 1; min-width: 0; }
 .hero-label { font-size: 13px; font-weight: 500; line-height: 17px; }
 .hero-value {
-  font-size: 30px;
+  font-size: var(--figure, 42px);
   font-weight: 500;
-  line-height: 33px;
+  line-height: 1.1;
 }
 /* line-height 1 stops the smaller unit from making its line taller. */
 .hero-unit { margin-left: 5px; font-size: 15px; font-weight: 400; line-height: 1; }
 .hero-detail { margin-top: 1px; font-size: 13px; line-height: 18px; }
+.hero .hero-detail > span { display: block; }
+.hero .hero-detail { min-height: 36px; }   /* two lines, even with only one to say: the form below must not jump */
 /* The arrow that says the card can be tapped. */
 a.hero::after {
   content: "";
@@ -1149,7 +1151,19 @@ a.hero::after {
   transform: rotate(45deg);
   opacity: 0.6;
 }
-/* Straight after a save: a tick by the label, and an Edit button. */
+/* Straight after a save the card is filled with the app's own colour, which
+   spreads out from the middle of the dial. There is a tick by the label, and an
+   Edit button. ("isolation" keeps the layer of colour behind the words but in
+   front of the card.) */
+.hero.saved { isolation: isolate; background: var(--accent); color: var(--accent-text); }
+.hero.saved::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent);
+}
 .hero.saved .hero-label::before {
   content: "\2713";
   display: inline-grid;
@@ -1157,8 +1171,8 @@ a.hero::after {
   width: 16px; height: 16px;
   margin-right: 6px;
   border-radius: 50%;
-  background: var(--on-container);
-  color: var(--container);
+  background: var(--accent-text);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 700;
   vertical-align: 1px;
@@ -1169,26 +1183,39 @@ a.hero::after {
   align-self: center;
   padding: 10px 18px;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-text);
+  color: var(--accent);
   font-size: 0.9375rem;
   transition: border-radius 0.35s var(--spring);
 }
 
-/* The dial itself (drawn by dial() in charts.js). */
-.dial { flex: none; width: 74px; height: auto; overflow: visible; }
-.dial path, .dial line { fill: none; stroke: currentColor; stroke-linecap: round; }
-.dial-track { stroke-opacity: 0.2; stroke-width: 6; }
-/* --fill is how much of the arc is lit, out of 100. */
-.dial-value { stroke-width: 6; stroke-dasharray: var(--fill) 100; }
-.dial .dial-mark { stroke: var(--container); stroke-width: 1.6; stroke-linecap: butt; }
-/* --to is the angle the needle ends up at. It turns about the dial's centre. */
-.dial-needle {
-  stroke-width: 3.5;
-  transform: rotate(var(--to));
-  transform-origin: 32px 32px;
+/* The dial itself (drawn by dial() in charts.js). One number moves all of it:
+   --fill, how far the needle has got, from 0 to 100. "@property" tells the
+   browser that it is a number, so that it can glide from one to another. */
+@property --fill { syntax: "<number>"; inherits: true; initial-value: 0; }
+.dial { flex: none; width: var(--dial, 124px); height: auto; overflow: visible; transition: --fill 0.6s var(--spring); }
+/* --at is where a tick stands on the same scale. It is lit (1) once the needle
+   has got there, and faint until then. */
+.dial-tick {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: clamp(0.22, (var(--fill) - var(--at)) * 100 + 1, 1);
 }
+.dial-tick.strong { stroke-width: 1.9; }
+/* It turns about the dial's centre, and stops at a pin just past either end. */
+.dial-needle {
+  fill: currentColor;
+  transform: rotate(calc(150deg + 2.4deg * clamp(-2, var(--fill), 102)));
+  transform-origin: 32px 32px;
+  transition: opacity 0.2s;
+}
+.dial.no-needle .dial-needle { opacity: 0; }
+.dial.no-needle .dial-tick { opacity: 0.22; }
 .dial-hub { fill: currentColor; }
+/* A smaller card where there is a sentence to fit in, or on a small phone. */
+.hero.wordy { --dial: 74px; --figure: 30px; }
+@media (max-width: 380px), (max-height: 830px) { .hero { --dial: 74px; --figure: 30px; } }
 
 /* Gallons and total paid share a row. */
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -1769,11 +1796,16 @@ a.headline-row.preview::after { top: 24px; }
 .title-row.new-title { animation: fade-in 0.3s backwards; }
 
 /* ----- good news and bad news -----
-   A confirmation ("Saved") pops in rather than just appearing, and the tick
-   beside it lands a beat later. */
+   Colour floods the card on Fill-up after a save, and the tick beside "Saved"
+   lands a beat later. Other confirmations pop in rather than just appearing. */
 @keyframes pop-in { from { opacity: 0; transform: scale(0.92); } }
 @keyframes bump { from { transform: scale(0.85); } }
-.hero.saved, .flash { animation: pop-in 0.5s var(--spring) backwards; }
+@keyframes flood { from { clip-path: circle(16% at 80px 60%); } to { clip-path: circle(150% at 80px 60%); } }
+@keyframes not-yet { from, to { background-color: var(--container); } }  /* the card behind it, until then */
+.flash { animation: pop-in 0.5s var(--spring) backwards; }
+.hero.saved { animation: not-yet 0.55s; }
+.hero.saved::before { animation: flood 0.55s cubic-bezier(0.3, 0, 0.3, 1); }
+.hero.saved .hero-text { animation: fade-in 0.3s 0.12s backwards; }
 .hero.saved .hero-label::before { animation: bump 0.45s var(--spring) 0.25s backwards; }
 /* A count on a tab that has just appeared or changed (badges.js adds "pop"). */
 @keyframes badge-in { from { transform: scale(0); } }
@@ -1820,12 +1852,24 @@ details.opened-by-tap[open] > :not(summary) { animation: fold-in 0.3s cubic-bezi
 }
 
 /* ----- the dial -----
-   Each time the dial on the Fill-up screen is drawn, the needle swings up
-   from the left-hand end to its place and the arc lights up behind it. */
-@keyframes dial-swing { from { transform: rotate(150deg); } }
-@keyframes dial-fill { from { stroke-dasharray: 0 100; } }
-.dial-needle { animation: dial-swing 0.9s cubic-bezier(0.3, 1.25, 0.5, 1) 0.1s backwards; }
-.dial-value { animation: dial-fill 0.9s cubic-bezier(0.3, 1, 0.5, 1) 0.1s backwards; }
+   Each time the dial on the Fill-up screen is drawn, the needle swings up from
+   the left-hand end to its place. When the app has just been opened it goes
+   right across first, like the gauges in a car when the key is turned. After a
+   save it kicks to the end and falls back. In all three the ticks light up
+   behind it, because they go by the same number. */
+@keyframes dial-swing { from { --fill: 0; } }
+@keyframes dial-wake {
+  from { --fill: 0; animation-timing-function: cubic-bezier(0.4, 0, 0.4, 1); }
+  48% { --fill: 104; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1.15); }
+}
+@keyframes dial-kick {
+  from { animation-timing-function: cubic-bezier(0.2, 0, 0.3, 1); }
+  35% { --fill: 104; animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1.15); }
+}
+.dial { animation: dial-swing 0.8s cubic-bezier(0.3, 1.2, 0.5, 1) 0.1s backwards; }
+.waking .dial { animation: dial-wake 0.85s 0.05s backwards; }
+.saved .dial { animation: dial-kick 0.8s; }
+.dial.no-needle { animation: none; }
 
 /* ----- changing colour -----
    Backgrounds and edges fade from the old colour to the new one. Words change
