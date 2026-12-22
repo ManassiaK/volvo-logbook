@@ -6,7 +6,7 @@
 // Each section starts with a small coloured circle (tile(), from icons.js),
 // the way a phone's own Settings does, so a section can be found by colour.
 
-import { el, field, checkRow, confirmButton, segmented, once, redraw } from '../ui.js';
+import { el, field, checkRow, confirmButton, segmented, once, redraw, sayFailed } from '../ui.js';
 import { DEFAULT_VEHICLE_ID, get, getSetting } from '../db.js';
 import { odometerForm } from '../odometer.js';
 import { monthlyNudge } from '../ics.js';
@@ -78,6 +78,18 @@ export async function render(root, ctx) {
     if (message && drawn) document.getElementById('scroller').scrollTop = 0;
   }
 
+  // Saving and reading files can fail part-way (no room left, a file that has
+  // gone). This runs `work` and says so in the red `line` if it does.
+  async function attempt(line, work) {
+    line.textContent = '';
+    try {
+      await work();
+    } catch (err) {
+      sayFailed(line, err, 'That did not work, and nothing was changed.');
+    }
+  }
+  const backupProblem = el('div', { class: 'small problem', role: 'alert' });
+
   // ----- import -----
   // Picking a file only checks it and shows what is inside. Nothing on the
   // device changes until the two-tap "Replace everything" button.
@@ -114,10 +126,10 @@ export async function render(root, ctx) {
         'will come back at the next sync.'),
       el('div', { class: 'button-row' },
         el('button', { type: 'button', class: 'plain', onclick: () => importArea.replaceChildren() }, 'Cancel'),
-        confirmButton('Replace everything', async () => {
+        confirmButton('Replace everything', () => attempt(backupProblem, async () => {
           await restoreBackup(backup);
           await reload('Backup restored.');
-        })));
+        }))));
   });
 
   // ----- automatic sync -----
@@ -203,17 +215,17 @@ export async function render(root, ctx) {
     const file = syncInput.files[0];
     syncInput.value = '';
     if (!file) return;
-    const result = await receiveSync(file);
-    if (!result.ok) {
-      syncProblem.textContent = result.error;
-      return;
-    }
-    await reload(`Received. ${result.summary}`);
+    await attempt(syncProblem, async () => {
+      const result = await receiveSync(file);
+      if (result.ok) await reload(`Received. ${result.summary}`);
+      else syncProblem.textContent = result.error;
+    });
   });
 
   // ----- sounds -----
   const sounds = el('input', { type: 'checkbox', id: 'sounds', checked: soundsOn() });
   sounds.addEventListener('change', async () => {
+    sounds.defaultChecked = sounds.checked; // already saved, so it does not count as a form half filled in (app.js)
     await setSoundsOn(sounds.checked);
     play('save'); // a taste of what was just switched on (silent if switched off)
   });
@@ -287,7 +299,7 @@ export async function render(root, ctx) {
         'Send from one device, receive on the other. The two logbooks are merged, so nothing is lost on either side. ',
         'To bring both fully up to date, do it once in each direction.'),
       el('ul', { class: 'history' },
-        action('Send', 'Makes a sync file to pass to the other device', send),
+        action('Send', 'Makes a sync file to pass to the other device', () => attempt(syncProblem, send)),
         action('Receive', 'Pick a sync file from the other device and merge it in', () => syncInput.click())),
       checkRow(withPhotos, 'Include photos when sending (bigger file)'),
       syncInput,
@@ -301,12 +313,16 @@ export async function render(root, ctx) {
         lastBackup ? `Last backup or sync sent: ${fmtDate(lastBackup)}.` : 'No backup made yet.'),
       el('ul', { class: 'history' },
         action('Export everything', 'One backup file with all your data',
-          async () => { await exportEverything(); await reload('Backup file saved. Keep it somewhere off this device.'); }),
-        action('Export fill-ups as CSV', 'For a spreadsheet', exportFillupsCsv),
-        action('Export services as CSV', 'For a spreadsheet', exportServicesCsv),
+          () => attempt(backupProblem, async () => {
+            await exportEverything();
+            await reload('Backup file saved. Keep it somewhere off this device.');
+          })),
+        action('Export fill-ups as CSV', 'For a spreadsheet', () => attempt(backupProblem, exportFillupsCsv)),
+        action('Export services as CSV', 'For a spreadsheet', () => attempt(backupProblem, exportServicesCsv)),
         action('Import a backup', 'Replaces everything on this device', () => fileInput.click())),
       fileInput,
-      importArea),
+      importArea,
+      backupProblem),
 
     // So you can tell whether this device has picked up the latest update.
     // Tapping it opens the list of what changed.

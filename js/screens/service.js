@@ -145,7 +145,11 @@ export async function render(root, ctx) {
     const message = editing ? 'Changes saved' : item ? 'Marked as done' : fixing ? 'Marked as fixed' : 'Added to history';
     await withUndo(message, async () => {
       // Work out the photo first: keep the stored one, save a new one, or none.
-      let photoId = receipt?.photo ? receipt.photo.id : null;
+      // Automatic sync leaves photos out, so this entry's receipt may be on the
+      // other device only. It is not on show here, so it cannot have been
+      // removed here either, and the entry stays linked to it.
+      const elsewhere = stored ? null : editing?.photoId ?? null;
+      let photoId = receipt?.photo ? receipt.photo.id : elsewhere;
       const fresh = receipt?.blob ? await addPhoto(receipt.blob) : null;
       if (fresh) photoId = fresh.id;
 

@@ -55,3 +55,53 @@ test('the manifest only points at icons that exist', () => {
   const manifest = JSON.parse(read('manifest.webmanifest'));
   for (const icon of manifest.icons) assert.doesNotThrow(() => readFileSync(new URL(icon.src, root)));
 });
+
+// ---------- answering from the saved files ----------
+
+// Runs the real sw.js against a pretend browser: a set of saved files, and a
+// web server whose files can change or go out of reach.
+async function pretendPhone(saved, server) {
+  const handlers = {};
+  const cache = {
+    match: async (request) => saved.get(request.url),
+    put: async (request, response) => { saved.set(request.url, response); },
+  };
+  const sandbox = {
+    URL, Promise,
+    self: { location: new URL('https://example.com/sw.js'), addEventListener: (name, run) => { handlers[name] = run; } },
+    caches: { open: async () => cache },
+    fetch: async (request) => {
+      if (!server.has(request.url)) throw new TypeError('no signal');
+      const body = server.get(request.url);
+      return { ok: true, body, clone: () => ({ ok: true, body }) };
+    },
+  };
+  const { runInNewContext } = await import('node:vm');
+  runInNewContext(read('sw.js'), sandbox);
+  return async (url) => {
+    const waits = [];
+    let answer;
+    handlers.fetch({
+      request: { url, method: 'GET' },
+      respondWith: (promise) => { answer = promise; },
+      waitUntil: (promise) => waits.push(promise),
+    });
+    const response = await answer;
+    await Promise.all(waits);
+    return response.body;
+  };
+}
+
+test('a signal that drops part-way through an update never mixes old files with new', async () => {
+  const [a, b] = ['https://example.com/js/a.js', 'https://example.com/js/b.js'];
+  const saved = new Map([[a, { body: 'old a' }], [b, { body: 'old b' }]]);
+  const open = await pretendPhone(saved, new Map([[a, 'new a']])); // a.js got through, b.js did not
+  assert.deepEqual([await open(a), await open(b)], ['old a', 'old b']);
+  assert.deepEqual([await open(a), await open(b)], ['old a', 'old b'], 'the next time the app is opened');
+});
+
+test('a file that is not saved still comes from the network', async () => {
+  const url = 'https://example.com/js/a.js';
+  const open = await pretendPhone(new Map(), new Map([[url, 'a']]));
+  assert.equal(await open(url), 'a');
+});

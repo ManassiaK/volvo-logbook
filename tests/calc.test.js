@@ -783,3 +783,20 @@ test('calendarDaysBetween counts days on the calendar, not hours', () => {
   assert.equal(calendarDaysBetween(new Date(2026, 5, 15, 12), new Date(2026, 5, 14, 12)), -1);
   assert.equal(calendarDaysBetween(new Date(2026, 2, 1, 12), new Date(2026, 3, 1, 12)), 31); // across a clock change
 });
+
+// ---------------------------------------------------------------------
+// historyGap: is what was filled in enough to work out when it is next due?
+// ---------------------------------------------------------------------
+
+test('historyGap says what is missing, and nothing once there is enough', async () => {
+  const { historyGap } = await import('../js/calc.js');
+  const nothing = { date: null, odometer: NaN };
+  const date = { date: '2026-05-01', odometer: NaN };
+  const odometer = { date: '', odometer: 90000 };
+  const miles = { intervalMiles: 7500, intervalMonths: null };
+  const months = { intervalMiles: NaN, intervalMonths: 12 };
+  const both = { intervalMiles: 7500, intervalMonths: 12 };
+  assert.deepEqual([nothing, date, odometer].map((known) => historyGap(miles, known)), ['odometer', 'odometer', null]);
+  assert.deepEqual([nothing, date, odometer].map((known) => historyGap(months, known)), ['date', null, 'date']);
+  assert.deepEqual([nothing, date, odometer].map((known) => historyGap(both, known)), ['either', null, null]);
+});

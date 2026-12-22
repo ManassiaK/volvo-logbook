@@ -5,6 +5,7 @@
 
 import { el, numberInput, textInput, dateInput, field, checkRow, deleteButton, once } from '../ui.js';
 import { get, getAll, save, remove } from '../db.js';
+import { historyGap } from '../calc.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
 import { withUndo } from '../undo.js';
@@ -91,9 +92,14 @@ function renderForm(root, item) {
 
     const when = fromDateField(doneDate.value, item?.lastDoneDate);
     const odo = parseNumber(doneOdo.value);
-    if (known.checked && everyMiles > 0 && !(everyMonths > 0) && !(odo > 0)) {
-      problem.textContent = 'This item goes by mileage. Enter the odometer from when it was done, or untick the box.';
-      doneOdo.focus();
+    const gap = known.checked &&
+      historyGap({ intervalMiles: everyMiles, intervalMonths: everyMonths }, { date: when, odometer: odo });
+    if (gap) {
+      problem.textContent =
+        gap === 'odometer' ? 'This item goes by mileage. Enter the odometer from when it was done, or untick the box.' :
+        gap === 'date' ? 'This item goes by time. Enter the date it was done, or untick the box.' :
+        'Enter the date it was done or the odometer then, or untick the box.';
+      (gap === 'odometer' ? doneOdo : doneDate).focus();
       return;
     }
     const hasHistory = known.checked && (when || odo > 0);

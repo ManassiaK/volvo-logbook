@@ -124,20 +124,25 @@ export function once(handler) {
         saved = true;
       }
     } catch (err) {
-      // The database refused (a full or broken storage). Say so, rather than
-      // look as if nothing happened.
-      console.error(err);
-      play('error');
-      const line = form.querySelector('.problem');
-      if (line && form.isConnected) {
-        line.textContent = `That could not be saved. ${err.message || ''}`.trim();
-        shake(line);
-      }
+      // The database refused (a full or broken storage).
+      sayFailed(form.querySelector('.problem'), err, 'That could not be saved.');
     } finally {
       if (saved) setTimeout(() => { busy = false; }, 1000);
       else busy = false;
     }
   };
+}
+
+/**
+ * Says in a red "problem" line that something failed, rather than look as if
+ * nothing happened. `line` may be missing; then there is only the sound.
+ */
+export function sayFailed(line, err, message) {
+  console.error(err);
+  play('error');
+  if (!line || !line.isConnected) return;
+  line.textContent = `${message} ${err?.message ?? ''}`.trim();
+  shake(line);
 }
 
 // Makes an element shake once (the movement itself is "shake" in styles.css).
@@ -159,11 +164,14 @@ export function deleteButton(onDelete) {
   let busy = false;
   return el('button', {
     type: 'button', class: 'danger',
-    onclick: async () => {
+    onclick: async (event) => {
       if (busy) return;
       busy = true;
+      const line = event.target.closest('form')?.querySelector('.problem');
       try {
         await onDelete();
+      } catch (err) {
+        sayFailed(line, err, 'That could not be deleted.');
       } finally {
         busy = false;
       }

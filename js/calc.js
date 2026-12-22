@@ -338,6 +338,23 @@ export function dueStatus(item, { odometer, dailyRate: rate, now }) {
 }
 
 /**
+ * What is still missing before a "last done" is any use for an item, or null
+ * if there is enough to work out when it is next due:
+ *   'odometer'  it goes by mileage alone
+ *   'date'      it goes by time alone
+ *   'either'    it goes by both, and one of the two would do
+ * Setup and the schedule form ask this before saving, because an item without
+ * enough to go on stays "no record", whatever was ticked.
+ */
+export function historyGap({ intervalMiles, intervalMonths }, { date, odometer }) {
+  const byMiles = intervalMiles > 0 && odometer > 0;
+  const byTime = intervalMonths > 0 && Boolean(date);
+  if (byMiles || byTime) return null;
+  if (intervalMiles > 0 && intervalMonths > 0) return 'either';
+  return intervalMiles > 0 ? 'odometer' : 'date';
+}
+
+/**
  * Sorts rows of { item, due } by urgency: overdue first, then coming up,
  * then unknown ("assume due"), then fine. Within a group, the soonest
  * due date comes first; ties keep the schedule's own order.

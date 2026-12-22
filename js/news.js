@@ -15,6 +15,14 @@ export const SEEN_KEY = 'local:seenVersion';
 export const BEFORE_NEWS = 21;
 
 export const CHANGES = [
+  { version: 27, date: '2026-12-22', items: [
+    ['Receipts stay put', 'Changing a service on one device no longer loses its receipt photo when the photo is only on the other one.'],
+    ['Sync tells the truth', 'Deleting or correcting a service on one device now also corrects when that job was last done, even if the other device changed the job meanwhile. An edit no longer gets lost because the two clocks disagree.'],
+    ['Safer updates and imports', 'If the signal drops during an update, the app keeps the version it has until it has all of the new one. An import that fails leaves your logbook as it was, and says so.'],
+    ['Fewer dead ends', 'If the phone closes the app\'s storage in the background, the app opens it again by itself. A sync that gets no answer gives up after a minute, and a token pasted with a stray character is questioned.'],
+    ['Up to date in the morning', 'Leave the app open overnight and Due is worked out afresh when you come back.'],
+    ['Setup asks', 'Ticking a job as done without a date or odometer to go by is now questioned, where it used to be quietly forgotten.'],
+  ] },
   { version: 26, date: '2026-12-21', items: [
     ['Saved once', 'A quick double tap on Save no longer saves the same entry twice.'],
     ['Sync holds together', 'If the sync file is deleted on GitHub, your devices find the new one instead of each making their own. Edits made on both before they sync no longer bring back an old "last done" date.'],

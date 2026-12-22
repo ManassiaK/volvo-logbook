@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeRecords, mergeAll, settleLastDone, syncStores, syncSummary } from '../js/sync.js';
+import { mergeRecords, mergeAll, settleLastDone, stampAfter, syncStores, syncSummary } from '../js/sync.js';
 
 const STORES = ['fillups', 'services', 'scheduleItems', 'settings'];
 const day = (d, h = 12) => new Date(2026, 0, d, h).toISOString();
@@ -222,4 +222,75 @@ test('a sync file from before problems existed takes none away, and they are sen
 
 test('problems are named in the report after Receive', () => {
   assert.equal(syncSummary({ problems: { added: 1, updated: 0, deleted: 2 } }), '1 problem added, 2 problems deleted.');
+});
+
+// ---------- a service changed on one device, its item on the other ----------
+
+const done = (updated, service, extra = {}) => item(updated, {
+  lastDoneDate: service.date, lastDoneOdometer: service.odometer, historyUnknown: false, ...extra,
+});
+const device = (services, scheduleItems) => ({ fillups: [], settings: [], services, scheduleItems });
+
+// Syncs both ways round, checks both devices agree either way, and returns the item.
+function settled(one, other) {
+  const a1 = sync(one, other);
+  const b1 = sync(other, a1);
+  const b2 = sync(other, one);
+  const a2 = sync(one, b2);
+  assert.deepEqual(a1, b1);
+  assert.deepEqual(a2, b2);
+  assert.deepEqual(a1, a2);
+  return a1.scheduleItems[0];
+}
+
+test('a deleted service does not live on in its item because the other device touched the item later', () => {
+  const service = oilChange(3, 98000);
+  const phone = device([{ ...service, deletedAt: day(5), updatedAt: day(5) }], [item(5)]);
+  const desktop = device([service], [done(6, service, { calendarDate: day(20) })]);
+  const result = settled(phone, desktop);
+  assert.equal(result.historyUnknown, true);
+  assert.equal(result.lastDoneDate, null);
+  assert.equal(result.calendarDate, day(20)); // the later edit is kept
+});
+
+test('with an older service still there, the item goes back to that one', () => {
+  const older = oilChange(1, 90000);
+  const service = oilChange(3, 98000);
+  const phone = device([older, { ...service, deletedAt: day(5), updatedAt: day(5) }], [done(5, older)]);
+  const result = settled(phone, device([older, service], [done(6, service)]));
+  assert.equal(result.lastDoneOdometer, 90000);
+});
+
+test('a corrected date or odometer reaches the item too', () => {
+  const service = oilChange(9, 98000);
+  const corrected = { ...service, date: day(2), odometer: 97000, updatedAt: day(10) };
+  const result = settled(device([corrected], [done(10, corrected)]), device([service], [done(11, service)]));
+  assert.equal(result.lastDoneDate, day(2));
+  assert.equal(result.lastDoneOdometer, 97000);
+});
+
+test('a "last done" typed in by hand is not taken for one that came from a changed service', () => {
+  const service = oilChange(3, 98000);
+  const phone = device([{ ...service, deletedAt: day(5), updatedAt: day(5) }], [item(5)]);
+  const byHand = item(6, { lastDoneDate: day(4), lastDoneOdometer: 98100, historyUnknown: false });
+  assert.equal(settled(phone, device([service], [byHand])).lastDoneOdometer, 98100);
+});
+
+test('a newer photo record without its picture does not throw ours away', () => {
+  const ours = rec('p', 1, { blob: 'picture' });
+  const theirs = rec('p', 5, { blob: null, linkedTo: 'x' });
+  const [kept] = mergeRecords([ours], [theirs]).toWrite;
+  assert.equal(kept.blob, 'picture');
+  assert.equal(kept.linkedTo, 'x');
+  // Deleted on the other device: then the picture does go.
+  assert.equal(mergeRecords([ours], [{ ...theirs, deletedAt: day(5) }]).toWrite[0].blob, null);
+});
+
+test('a save is always stamped later than the copy it replaces, whatever the clocks say', () => {
+  const now = new Date(day(5));
+  assert.equal(stampAfter(null, now), day(5));
+  assert.equal(stampAfter(day(4), now), day(5));
+  assert.ok(stampAfter(day(6), now) > day(6)); // the other device's clock runs ahead
+  assert.ok(stampAfter(day(5), now) > day(5));
+  assert.equal(stampAfter('nonsense', now), day(5));
 });

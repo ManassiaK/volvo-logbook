@@ -29,6 +29,18 @@ const isMissingPicture = (ours, theirs) =>
   !ours.deletedAt && !theirs.deletedAt && 'blob' in ours && !ours.blob && Boolean(theirs.blob);
 
 /**
+ * The time to stamp on a record being saved. Normally that is now. But two
+ * devices' clocks never quite agree, and the later stamp wins a merge: if the
+ * copy being replaced came from a device whose clock runs ahead, "now" could
+ * be earlier than its stamp, and the next sync would quietly undo the edit.
+ * So a save is always stamped later than what it replaces.
+ *   replaced  the updatedAt of the copy being replaced, if there is one
+ */
+export function stampAfter(replaced, now) {
+  return new Date(Math.max(+now, time(replaced) + 1 || 0)).toISOString();
+}
+
+/**
  * Merges one store. Returns the records that need writing on this device and
  * a tally of what they mean to the user.
  */
@@ -45,7 +57,8 @@ export function mergeRecords(local, incoming, keyField = 'id') {
       // the deletion is remembered, but it is not news worth reporting.
       if (!theirs.deletedAt) tally.added += 1;
     } else if (time(theirs.updatedAt) > time(ours.updatedAt) || isMissingPicture(ours, theirs)) {
-      toWrite.push(theirs);
+      // Theirs may be newer and still lack the picture. Then ours is kept in it.
+      toWrite.push(isMissingPicture(theirs, ours) ? { ...theirs, blob: ours.blob } : theirs);
       if (theirs.deletedAt && !ours.deletedAt) tally.deleted += 1;
       else if (!theirs.deletedAt && ours.deletedAt) tally.added += 1; // brought back
       else if (!theirs.deletedAt) tally.updated += 1;
@@ -56,15 +69,23 @@ export function mergeRecords(local, incoming, keyField = 'id') {
 }
 
 /**
- * After a merge, a schedule item's "last done" can lag behind: one device
- * logged the service, the other edited the item afterwards and won. This
- * brings each item up to its newest service record.
+ * After a merge, a schedule item's "last done" can be out of step: one device
+ * logged, changed or deleted a service, the other edited the item afterwards
+ * (putting it on the calendar is enough) and won. This brings each item back
+ * into line with its service records.
  *
- * The corrected item is stamped just after the later of the two change times
+ *   services  as they are after the merge, deleted ones included
+ *   outdated  the copies of services that lost the merge. An item whose "last
+ *             done" is exactly what one of these says got it from there, and
+ *             it is no longer true. With no other service to go by, the item
+ *             goes back to "unknown", as it does when a service is deleted.
+ *
+ * The corrected item is stamped just after the latest of the change times
  * rather than "now", so both devices arrive at exactly the same record, and it
  * beats a copy that has not been corrected yet.
  */
-export function settleLastDone(items, services) {
+export function settleLastDone(items, services, outdated = []) {
+  const byId = new Map(services.map((service) => [service.id, service]));
   const newest = new Map();
   for (const service of services) {
     if (service.deletedAt || !service.scheduleItemId) continue;
@@ -73,19 +94,28 @@ export function settleLastDone(items, services) {
   }
   const fixed = [];
   for (const item of items) {
+    if (item.deletedAt) continue;
     const service = newest.get(item.id);
-    if (!service || item.deletedAt) continue;
-    if (item.historyUnknown || !item.lastDoneDate || time(service.date) > time(item.lastDoneDate)) {
-      fixed.push({
-        ...item,
-        lastDoneDate: service.date,
-        lastDoneOdometer: service.odometer,
-        historyUnknown: false,
-        updatedAt: new Date(Math.max(time(service.updatedAt), time(item.updatedAt)) + 1).toISOString(),
-      });
-    }
+    const cameFrom = outdated.filter((old) => old.scheduleItemId === item.id && !item.historyUnknown &&
+      old.date === item.lastDoneDate && (old.odometer ?? null) === (item.lastDoneOdometer ?? null));
+    const isNewer = service &&
+      (item.historyUnknown || !item.lastDoneDate || time(service.date) > time(item.lastDoneDate));
+    if (!isNewer && cameFrom.length === 0) continue;
+
+    const next = service
+      ? { lastDoneDate: service.date, lastDoneOdometer: service.odometer ?? null, historyUnknown: false }
+      : { lastDoneDate: null, lastDoneOdometer: null, historyUnknown: true };
+    if (next.lastDoneDate === item.lastDoneDate && next.lastDoneOdometer === (item.lastDoneOdometer ?? null)) continue;
+    const changes = [item, service, ...cameFrom.map((old) => byId.get(old.id))];
+    const latest = Math.max(...changes.map((record) => time(record?.updatedAt)));
+    fixed.push({ ...item, ...next, updatedAt: new Date(latest + 1).toISOString() });
   }
   return fixed;
+}
+
+/** The copies of records that lost a merge: ours or theirs, whichever is not what `merged` has. */
+function losers(ours, theirs, merged) {
+  return [...ours, ...theirs].filter((record) => merged.get(record.id)?.updatedAt !== record.updatedAt);
 }
 
 /** Ids of schedule items that have a service the two sides do not share. */
@@ -127,7 +157,9 @@ export function mergeAll(local, incoming, storeNames) {
     // an older date was set that way on purpose, and must be left alone.
     const unseen = itemsWithUnseenServices(local.services ?? [], incoming.services ?? []);
     const candidates = [...items.values()].filter((item) => unseen.has(item.id));
-    for (const item of settleLastDone(candidates, [...after('services').values()])) {
+    const services = after('services');
+    const outdated = losers(local.services ?? [], incoming.services ?? [], services);
+    for (const item of settleLastDone(candidates, [...services.values()], outdated)) {
       items.set(item.id, item);
       writes.scheduleItems = [...writes.scheduleItems.filter((r) => r.id !== item.id), item];
     }

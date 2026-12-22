@@ -15,6 +15,8 @@
 // the deletion can be passed to the other device during a sync; if the record
 // simply vanished, the other device would just add it back.
 
+import { stampAfter } from './sync.js';
+
 const DB_NAME = 'volvo-logbook';
 // Goes up by one when a store is added below, which is what makes the browser
 // run "onupgradeneeded" and create it. It must never go back down: a browser
@@ -85,26 +87,61 @@ export function openDb() {
         }
       };
       request.onblocked = () => { if (blockedListener) blockedListener(); };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        // The browser may close the database by itself, as an iPhone does to
+        // an app left in the background for long. Forget it, so that the next
+        // thing asked for opens it again.
+        request.result.onclose = forgetDb;
+        resolve(request.result);
+      };
+      request.onerror = () => { forgetDb(); reject(request.error); };
     });
   }
   return dbPromise;
+}
+
+function forgetDb() {
+  dbPromise = null;
+}
+
+/**
+ * Runs `work` in one transaction: everything it does is saved, or none of it.
+ *   stores  the name of a store, or a list of them
+ *   work    is given the transaction, and returns a function that gives the
+ *           result once everything is truly on disk
+ */
+async function inTransaction(stores, mode, work) {
+  let tx;
+  try {
+    tx = (await openDb()).transaction(stores, mode);
+  } catch {
+    // The database was closed behind our back (see openDb). Open it afresh.
+    forgetDb();
+    tx = (await openDb()).transaction(stores, mode);
+  }
+  return new Promise((resolve, reject) => {
+    let result;
+    tx.oncomplete = () => resolve(result());
+    // A step that fails takes the whole transaction with it, and ends here too.
+    tx.onabort = () => reject(tx.error ?? new Error('The storage did not answer.'));
+    try {
+      result = work(tx);
+    } catch (err) {
+      // What was asked for so far would still be saved, so call it off.
+      reject(err);
+      tx.abort();
+    }
+  });
 }
 
 /**
  * Runs one database operation and returns its result as a Promise.
  * `work` receives the store and returns an IndexedDB request.
  */
-async function run(storeName, mode, work) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, mode);
+function run(storeName, mode, work) {
+  return inTransaction(storeName, mode, (tx) => {
     const request = work(tx.objectStore(storeName));
-    // Wait for the whole transaction, so a save is truly on disk when we return.
-    tx.oncomplete = () => resolve(request.result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    return () => request.result;
   });
 }
 
@@ -201,13 +238,15 @@ export async function undoChanges(changes) {
  * Fills in the housekeeping fields so callers never have to think about them.
  */
 export async function save(storeName, record) {
-  const now = new Date().toISOString();
+  const now = new Date();
+  const id = storeName === 'settings' ? record.key : record.id;
+  const replaced = id ? await get(storeName, id) : null;
   const saved = {
     vehicleId: DEFAULT_VEHICLE_ID,
-    createdAt: now,
+    createdAt: now.toISOString(),
     deletedAt: null,
     ...record,
-    updatedAt: now,
+    updatedAt: stampAfter(replaced?.updatedAt, now),
   };
   if (storeName !== 'settings' && !saved.id) saved.id = newId();
   if (journal && storeName !== 'settings') await noteChange(journal, storeName, saved);
@@ -269,9 +308,7 @@ export async function ensureVehicle() {
  * Returns { skipped }, the number left alone that way.
  */
 export async function putMany(data, { unlessChangedSince = null } = {}) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORES, 'readwrite');
+  const result = await inTransaction(STORES, 'readwrite', (tx) => {
     let skipped = 0;
     for (const name of STORES) {
       const store = tx.objectStore(name);
@@ -293,10 +330,10 @@ export async function putMany(data, { unlessChangedSince = null } = {}) {
         };
       }
     }
-    tx.oncomplete = () => { wrote(); resolve({ skipped }); };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    return () => ({ skipped });
   });
+  wrote();
+  return result;
 }
 
 /**
@@ -305,16 +342,13 @@ export async function putMany(data, { unlessChangedSince = null } = {}) {
  * database is left exactly as it was. Used only by Import.
  */
 export async function replaceEverything(data) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORES, 'readwrite');
+  await inTransaction(STORES, 'readwrite', (tx) => {
     for (const name of STORES) {
       const store = tx.objectStore(name);
       store.clear();
       for (const record of data[name] || []) store.put(record);
     }
-    tx.oncomplete = () => { wrote(); resolve(); };
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error);
+    return () => {};
   });
+  wrote();
 }

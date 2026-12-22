@@ -83,8 +83,19 @@ export async function exportServicesCsv() {
 
 /** Reads a picked file and checks it, without changing anything yet. */
 export async function checkBackupFile(file) {
-  const backup = readBackup(await file.text(), STORES);
-  if (backup.ok) backup.stores.photos = await photosFromText(backup.stores.photos);
+  let text;
+  try {
+    text = await file.text();
+  } catch {
+    return { ok: false, error: 'That file could not be opened. If it is in iCloud or on a drive, download it first.' };
+  }
+  const backup = readBackup(text, STORES);
+  if (!backup.ok) return backup;
+  try {
+    backup.stores.photos = await photosFromText(backup.stores.photos);
+  } catch {
+    return { ok: false, error: 'That backup is damaged (a photo in it cannot be read).' };
+  }
   return backup;
 }
 

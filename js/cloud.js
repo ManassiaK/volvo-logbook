@@ -38,7 +38,14 @@ export async function cloudStatus() {
 
 /** Saves the token and tries a first sync. Returns the same as syncNow. */
 export async function turnOn(token) {
-  await setSetting(TOKEN_KEY, token.trim());
+  const pasted = token.trim();
+  // A token is plain letters, digits and underscores. Anything else (an
+  // invisible character that came along with the paste, say) cannot be sent
+  // at all, which would look just like having no signal, for ever.
+  if (!/^[\w.-]+$/.test(pasted)) {
+    return { ok: false, refused: true, error: 'That does not look like an access token. Copy it again and paste only that.' };
+  }
+  await setSetting(TOKEN_KEY, pasted);
   const result = await syncNow();
   // A token GitHub refuses is no use; do not leave it switched on.
   if (result.refused || result.forbidden) await turnOff();
@@ -56,12 +63,29 @@ export async function turnOff() {
 
 class CloudError extends Error {}
 
+// How long to wait for GitHub, in thousandths of a second. Without a limit, a
+// request that never gets an answer would hold up every sync after it.
+const PATIENCE = 60000;
+
+// Reads what GitHub sent, as 'json' or 'text'. The signal can drop between the
+// start of an answer and its end, and that is no more of a problem than having
+// no signal to begin with.
+async function read(response, as) {
+  try {
+    return await response[as]();
+  } catch (err) {
+    if (err instanceof SyntaxError) throw err; // it all came, but it is not JSON
+    throw new CloudError('offline');
+  }
+}
+
 async function github(token, path, options = {}) {
   let response;
   try {
     response = await fetch(API + path, {
       ...options,
       cache: 'no-store',
+      signal: AbortSignal.timeout?.(PATIENCE),
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
@@ -83,7 +107,7 @@ async function github(token, path, options = {}) {
 async function findGist(token) {
   const known = await getSetting(GIST_KEY);
   if (known) return known;
-  const list = await (await github(token, '/gists?per_page=100')).json();
+  const list = await read(await github(token, '/gists?per_page=100'), 'json');
   const found = list.find((gist) => gist.files && gist.files[FILE_NAME]);
   if (found) await setSetting(GIST_KEY, found.id);
   return found ? found.id : null;
@@ -101,7 +125,7 @@ async function readGist(token, id) {
     known ? { allowUnchanged: true, headers: { 'If-None-Match': known.etag } } : {});
   if (response.status === 304) return known.text;
   const etag = response.headers.get('ETag');
-  const text = await fileFrom(await response.json());
+  const text = await fileFrom(await read(response, 'json'));
   lastRead = etag ? { id, etag, text } : null;
   return text;
 }
@@ -113,13 +137,13 @@ async function fileFrom(gist) {
   if (!file.truncated) return file.content;
   let rest;
   try {
-    rest = await fetch(file.raw_url, { cache: 'no-store' });
+    rest = await fetch(file.raw_url, { cache: 'no-store', signal: AbortSignal.timeout?.(PATIENCE) });
   } catch {
     throw new CloudError('offline');
   }
   // An error page is not the logbook. Stop here rather than try to read it.
   if (!rest.ok) throw new CloudError(`GitHub answered with an error (${rest.status}).`);
-  return rest.text();
+  return read(rest, 'text');
 }
 
 async function localStores() {
@@ -213,7 +237,7 @@ async function syncOnce() {
       if (id) {
         await github(token, `/gists/${id}`, { method: 'PATCH', body });
       } else {
-        const made = await (await github(token, '/gists', { method: 'POST', body })).json();
+        const made = await read(await github(token, '/gists', { method: 'POST', body }), 'json');
         await setSetting(GIST_KEY, made.id);
       }
       lastRead = null; // the file has changed, so the next read fetches it whole

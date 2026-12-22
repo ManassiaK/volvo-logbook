@@ -92,6 +92,8 @@ let edgeTouchAt = 0;
 let navigating = false;
 // A redraw asked for while that was going on, to be done once it is over.
 let redrawWanted = false;
+// The day the screen on show was drawn. Due dates are worked out for that day.
+let drawnOn = null;
 
 // `keepScroll` is for redrawing the screen you are already on (new entries
 // arrived from the other device): the page stays where you had scrolled to.
@@ -205,6 +207,7 @@ async function showScreen({ keepScroll = false } = {}) {
   // means anything the screen draws later (the form after a save) just appears.
   setTimeout(() => box.classList.remove('screen-in', 'arriving'), 900);
   shown = { address, depth };
+  drawnOn = new Date().toDateString();
   if (!afterSwap) settled(); // a screen that moves in settles when the move ends
 }
 
@@ -343,6 +346,11 @@ async function start() {
   startKeyboardBar();
   goOffline();
   startCloudSync();
+  // An installed app can stay open for days. Coming back to it on another day,
+  // what is due may have changed since the screen was drawn.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && drawnOn !== new Date().toDateString()) redrawIfSafe({ newDay: true });
+  });
 }
 
 // The first time this device meets the "What's new" card it has no note of
@@ -428,10 +436,11 @@ function feelTaps() {
 }
 
 // Draws the current screen again because the records behind it have changed:
-// the other device's entries arrived, or something was undone. Only screens
+// the other device's entries arrived, or something was undone, or because it is
+// another day (when a cursor left in a box is no sign of typing). Only screens
 // that list things are redrawn, and a form nobody has touched. A form with
 // something typed into it is left alone, so that nothing is lost.
-function redrawIfSafe({ afterUndo = false } = {}) {
+function redrawIfSafe({ afterUndo = false, newDay = false } = {}) {
   const { name, param } = currentRoute();
   if (param && name !== 'chart') return; // a form being filled in is left alone
   const untouched = [...screenEl.querySelectorAll('input')].every((input) =>
@@ -441,7 +450,7 @@ function redrawIfSafe({ afterUndo = false } = {}) {
   // News from the other device can wait while you are typing (a search, or
   // a fill-up you have just put the cursor in): drawing the screen again
   // would take the box away from under you, and the keyboard with it.
-  const typing = !afterUndo && screenEl.contains(document.activeElement) &&
+  const typing = !afterUndo && !newDay && screenEl.contains(document.activeElement) &&
     document.activeElement.matches('input:not([type="checkbox"]), textarea, select');
   if (typing) return;
   const list = ['due', 'summary', 'chart', 'inbox', 'schedule', 'car'].includes(name);

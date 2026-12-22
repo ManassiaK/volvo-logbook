@@ -8,7 +8,7 @@
 // It only ever handles the app's own files. Your logbook data is not stored
 // here; that lives in the database (see js/db.js) and never leaves the device.
 
-const CACHE = 'volvo-logbook-v26';
+const CACHE = 'volvo-logbook-v27';
 
 // Every file the app needs to run. tests/sw.test.js fails if a file is added
 // to the project and forgotten here, because a missing file would mean a
@@ -107,24 +107,20 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(DEVELOPING ? freshFirst(request) : savedFirst(event));
+  event.respondWith(DEVELOPING ? freshFirst(request) : savedFirst(request));
 });
 
-// The normal way, on the phone: answer instantly from the saved copy, and
-// quietly fetch a newer one in the background for next time. So after the
-// app is updated, the change appears the second time you open it.
-async function savedFirst(event) {
+// The normal way, on the phone: answer from the saved copy, and never change
+// it. A saved set is one version of the app, whole. An update arrives as a set
+// of its own: each release has a new CACHE name, the browser notices that this
+// script has changed, and "install" above saves every file or none of them.
+//
+// (It used to swap in newer files one at a time as they were asked for. If the
+// signal dropped half way, that left some files from the old version and some
+// from the new, and the app might not open at all.)
+async function savedFirst(request) {
   const cache = await caches.open(CACHE);
-  const saved = await cache.match(event.request, { ignoreSearch: true });
-  const refresh = fetch(event.request, { cache: 'no-cache' }).then((response) => {
-    if (response.ok) cache.put(event.request, response.clone());
-    return response;
-  });
-  if (saved) {
-    event.waitUntil(refresh.catch(() => {})); // offline: nothing to refresh, and that is fine
-    return saved;
-  }
-  return refresh;
+  return (await cache.match(request, { ignoreSearch: true })) ?? fetch(request);
 }
 
 // The development way: network first, saved copy only if the network fails.

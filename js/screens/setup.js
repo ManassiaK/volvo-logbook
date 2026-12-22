@@ -5,7 +5,7 @@
 
 import { el, numberInput, dateInput, field, checkRow, once } from '../ui.js';
 import { getAll, save, setSetting } from '../db.js';
-import { lastReading } from '../calc.js';
+import { lastReading, historyGap } from '../calc.js';
 import { loadReadings } from '../maintenance.js';
 import { parseNumber, toDateField, fromDateField, fmtInterval } from '../format.js';
 import { play } from '../sound.js';
@@ -32,7 +32,7 @@ export async function render(root) {
     const date = dateInput(`date-${item.id}`, toDateField(item.lastDoneDate));
     const odo = numberInput(`odo-${item.id}`, 'numeric', item.lastDoneOdometer ?? '');
     const itemProblem = el('div', { class: 'problem small', role: 'alert' });
-    odo.addEventListener('input', () => { itemProblem.textContent = ''; });
+    for (const box of [date, odo]) box.addEventListener('input', () => { itemProblem.textContent = ''; });
     const details = el('div', { class: 'setup-details', hidden: item.historyUnknown },
       field('Date it was last done', date),
       field('Odometer then', odo, 'mi'),
@@ -69,13 +69,14 @@ export async function render(root) {
       odometer.focus();
       return;
     }
-    // An item that goes by mileage alone cannot be worked out from a date.
-    const lacking = blocks.find(({ item, known, odo }) =>
-      known.checked && item.intervalMiles && !item.intervalMonths && !(parseNumber(odo.value) > 0));
-    if (lacking) {
-      // The grey line under the box already says why (it goes by mileage).
-      lacking.problem.textContent = 'Enter the odometer from when it was done, or untick this item.';
-      lacking.odo.focus();
+    // A ticked item with too little to go on would be saved as "no record".
+    for (const { item, known, date, odo, problem: line } of blocks) {
+      const gap = known.checked && historyGap(item, { date: date.value, odometer: parseNumber(odo.value) });
+      if (!gap) continue;
+      // The grey line under the box already says why (it goes by mileage, say).
+      const missing = { odometer: 'the odometer from when it was done', date: 'the date it was done', either: 'the date it was done or the odometer then' };
+      line.textContent = `Enter ${missing[gap]}, or untick this item.`;
+      (gap === 'odometer' ? odo : date).focus();
       return;
     }
     // All of it inside withUndo, so one tap on Undo puts every item back as
